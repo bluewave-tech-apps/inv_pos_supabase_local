@@ -35,6 +35,7 @@ describe('Organization: Company Profile Schema & Service', () => {
         code: `TST-PROF-${stamp}`,
         legalName: 'Test Profile Company LLC',
         commercialName: 'Test Profile',
+        email: 'initial@test-profile.example',
         countryId,
         defaultCurrencyId: primaryCurrencyId,
         isActive: true,
@@ -154,21 +155,21 @@ describe('Organization: Company Profile Schema & Service', () => {
   })
 
   describe('OrganizationService.saveCompanyProfile', () => {
-    it('updates the existing company by ID even when code changes (without creating a duplicate row)', async () => {
+    it('updates mutable fields by ID without creating a duplicate row and preserves immutable fields and status', async () => {
       const countBefore = await prisma.company.count()
-      const newCode = `TST-RENAMED-${Date.now().toString().slice(-6)}`
+      const current = await prisma.company.findUniqueOrThrow({ where: { id: testCompanyId } })
 
       const updated = await OrganizationService.saveCompanyProfile(
         {
           id: testCompanyId.toString(),
-          code: newCode,
-          legalName: 'Updated Legal Entity S.A.E',
+          code: current.code,
+          legalName: current.legalName,
           commercialName: 'Updated Trade Name',
           taxNumber: 'TAX-12345',
           registrationNumber: 'CR-98765',
           countryId,
           defaultCurrencyId: primaryCurrencyId,
-          email: 'info@updated-entity.example',
+          email: current.email,
           phone: '+20212345678',
           website: 'https://updated-entity.example',
           isActive: false, // Existing status is preserved on profile edit
@@ -179,12 +180,19 @@ describe('Organization: Company Profile Schema & Service', () => {
       const countAfter = await prisma.company.count()
       expect(countAfter).toBe(countBefore)
       expect(updated.id).toBe(testCompanyId.toString())
-      expect(updated.code).toBe(newCode)
-      expect(updated.legalName).toBe('Updated Legal Entity S.A.E')
+      expect(updated.code).toBe(current.code)
+      expect(updated.legalName).toBe(current.legalName)
+      expect(updated.email).toBe(current.email)
+      expect(updated.commercialName).toBe('Updated Trade Name')
+      expect(updated.taxNumber).toBe('TAX-12345')
+      expect(updated.registrationNumber).toBe('CR-98765')
+      expect(updated.phone).toBe('+20212345678')
+      expect(updated.website).toBe('https://updated-entity.example')
       expect(updated.isActive).toBe(true)
     })
 
-    it('rejects changing code to one already used by another company', async () => {
+    it('rejects modifying company code (including to another company code) and leaves DB unchanged', async () => {
+      const current = await prisma.company.findUniqueOrThrow({ where: { id: testCompanyId } })
       const other = await prisma.company.findUniqueOrThrow({ where: { id: otherCompanyId } })
 
       await expect(
@@ -192,14 +200,124 @@ describe('Organization: Company Profile Schema & Service', () => {
           {
             id: testCompanyId.toString(),
             code: other.code,
-            legalName: 'Updated Legal Entity S.A.E',
+            legalName: current.legalName,
             countryId,
             defaultCurrencyId: primaryCurrencyId,
+            email: current.email,
             isActive: true,
           },
           { expectedCompanyId: testCompanyId },
         ),
-      ).rejects.toThrow(/already in use/)
+      ).rejects.toThrow(/Cannot modify immutable company identity field\(s\): Company code/)
+
+      const persisted = await prisma.company.findUniqueOrThrow({ where: { id: testCompanyId } })
+      expect(persisted.code).toBe(current.code)
+    })
+
+    it('rejects modifying legal registered name and leaves DB unchanged', async () => {
+      const current = await prisma.company.findUniqueOrThrow({ where: { id: testCompanyId } })
+
+      await expect(
+        OrganizationService.saveCompanyProfile(
+          {
+            id: testCompanyId.toString(),
+            code: current.code,
+            legalName: 'Updated Legal Entity S.A.E',
+            countryId,
+            defaultCurrencyId: primaryCurrencyId,
+            email: current.email,
+            isActive: true,
+          },
+          { expectedCompanyId: testCompanyId },
+        ),
+      ).rejects.toThrow(/Cannot modify immutable company identity field\(s\): Legal registered name/)
+
+      const persisted = await prisma.company.findUniqueOrThrow({ where: { id: testCompanyId } })
+      expect(persisted.legalName).toBe(current.legalName)
+    })
+
+    it('rejects modifying company email (non-null -> changed, non-null -> null, null -> non-null) and leaves DB unchanged', async () => {
+      const current = await prisma.company.findUniqueOrThrow({ where: { id: testCompanyId } })
+      const other = await prisma.company.findUniqueOrThrow({ where: { id: otherCompanyId } })
+      expect(other.email).toBeNull()
+
+      await expect(
+        OrganizationService.saveCompanyProfile(
+          {
+            id: testCompanyId.toString(),
+            code: current.code,
+            legalName: current.legalName,
+            countryId,
+            defaultCurrencyId: primaryCurrencyId,
+            email: 'changed@test-profile.example',
+            isActive: true,
+          },
+          { expectedCompanyId: testCompanyId },
+        ),
+      ).rejects.toThrow(/Cannot modify immutable company identity field\(s\): Company email/)
+
+      await expect(
+        OrganizationService.saveCompanyProfile(
+          {
+            id: testCompanyId.toString(),
+            code: current.code,
+            legalName: current.legalName,
+            countryId,
+            defaultCurrencyId: primaryCurrencyId,
+            email: null,
+            isActive: true,
+          },
+          { expectedCompanyId: testCompanyId },
+        ),
+      ).rejects.toThrow(/Cannot modify immutable company identity field\(s\): Company email/)
+
+      await expect(
+        OrganizationService.saveCompanyProfile(
+          {
+            id: otherCompanyId.toString(),
+            code: other.code,
+            legalName: other.legalName,
+            countryId,
+            defaultCurrencyId: primaryCurrencyId,
+            email: 'new-email@other.example',
+            isActive: true,
+          },
+          { expectedCompanyId: otherCompanyId },
+        ),
+      ).rejects.toThrow(/Cannot modify immutable company identity field\(s\): Company email/)
+
+      const persistedCurrent = await prisma.company.findUniqueOrThrow({
+        where: { id: testCompanyId },
+      })
+      const persistedOther = await prisma.company.findUniqueOrThrow({
+        where: { id: otherCompanyId },
+      })
+      expect(persistedCurrent.email).toBe(current.email)
+      expect(persistedOther.email).toBeNull()
+    })
+
+    it('lists all modified immutable fields when multiple identity fields are changed', async () => {
+      const current = await prisma.company.findUniqueOrThrow({ where: { id: testCompanyId } })
+
+      await expect(
+        OrganizationService.saveCompanyProfile(
+          {
+            id: testCompanyId.toString(),
+            code: 'NEW-CODE-999',
+            legalName: 'Completely Different Name',
+            countryId,
+            defaultCurrencyId: primaryCurrencyId,
+            email: 'different@example.com',
+            isActive: true,
+          },
+          { expectedCompanyId: testCompanyId },
+        ),
+      ).rejects.toThrow(/Company code, Legal registered name, Company email/)
+
+      const persisted = await prisma.company.findUniqueOrThrow({ where: { id: testCompanyId } })
+      expect(persisted.code).toBe(current.code)
+      expect(persisted.legalName).toBe(current.legalName)
+      expect(persisted.email).toBe(current.email)
     })
 
     it('rejects updating a different company when expectedCompanyId mismatches', async () => {
@@ -219,6 +337,8 @@ describe('Organization: Company Profile Schema & Service', () => {
     })
 
     it('allows changing defaultCurrencyId when no transactional records exist and blocks it when locked', async () => {
+      const current = await prisma.company.findUniqueOrThrow({ where: { id: testCompanyId } })
+
       if (secondaryCurrencyId === primaryCurrencyId) {
         // Test lock error explicitly using spyOn even if only 1 currency exists in seed
         vi.spyOn(OrganizationService, 'hasCompanyTransactionalRecords').mockResolvedValue(true)
@@ -226,10 +346,11 @@ describe('Organization: Company Profile Schema & Service', () => {
           OrganizationService.saveCompanyProfile(
             {
               id: testCompanyId.toString(),
-              code: `TST-LOCK-${Date.now().toString().slice(-6)}`,
-              legalName: 'Updated Legal Entity S.A.E',
+              code: current.code,
+              legalName: current.legalName,
               countryId,
               defaultCurrencyId: primaryCurrencyId + 99999,
+              email: current.email,
               isActive: true,
             },
             { expectedCompanyId: testCompanyId },
@@ -238,8 +359,6 @@ describe('Organization: Company Profile Schema & Service', () => {
         return
       }
 
-      const current = await prisma.company.findUniqueOrThrow({ where: { id: testCompanyId } })
-
       const unlockedUpdate = await OrganizationService.saveCompanyProfile(
         {
           id: testCompanyId.toString(),
@@ -247,6 +366,7 @@ describe('Organization: Company Profile Schema & Service', () => {
           legalName: current.legalName,
           countryId,
           defaultCurrencyId: secondaryCurrencyId,
+          email: current.email,
           isActive: true,
         },
         { expectedCompanyId: testCompanyId },
@@ -264,6 +384,7 @@ describe('Organization: Company Profile Schema & Service', () => {
             legalName: current.legalName,
             countryId,
             defaultCurrencyId: primaryCurrencyId,
+            email: current.email,
             isActive: true,
           },
           { expectedCompanyId: testCompanyId },

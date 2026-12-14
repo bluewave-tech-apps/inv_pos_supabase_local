@@ -1489,7 +1489,9 @@
         "currencySymbolMeta": "Symbol: {{symbol}} ({{decimals}} decimal places)",
         "retryBtn": "Retry",
         "errLoad": "Failed to load enterprise profile",
-        "errUpdate": "Failed to update company profile"
+        "errUpdate": "Failed to update company profile",
+        "fieldLockedBadge": "LOCKED",
+        "identityFieldLockedHelp": "Locked after company setup and cannot be edited."
       },
       "branchTypes": {
         "title": "Branch Types",

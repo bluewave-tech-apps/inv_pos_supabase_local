@@ -285,15 +285,27 @@ export class OrganizationService {
         throw new Error(`Company with ID ${input.id} not found`)
       }
 
-      const duplicateCode = await prisma.company.findFirst({
-        where: {
-          code: normalizedCode,
-          id: { not: targetId },
-        },
-        select: { id: true },
-      })
-      if (duplicateCode) {
-        throw new Error(`Company code "${normalizedCode}" is already in use`)
+      const normalizedLegalName = input.legalName.trim()
+      const normalizedEmail = input.email?.trim() || null
+      const existingCode = existing.code.trim().toUpperCase()
+      const existingLegalName = existing.legalName.trim()
+      const existingEmail = existing.email?.trim() || null
+
+      const immutableViolations: string[] = []
+      if (normalizedCode !== existingCode) {
+        immutableViolations.push('Company code')
+      }
+      if (normalizedLegalName !== existingLegalName) {
+        immutableViolations.push('Legal registered name')
+      }
+      if (normalizedEmail !== existingEmail) {
+        immutableViolations.push('Company email')
+      }
+
+      if (immutableViolations.length > 0) {
+        throw new Error(
+          `Cannot modify immutable company identity field(s): ${immutableViolations.join(', ')}.`,
+        )
       }
 
       const isBaseCurrencyLocked =
@@ -308,14 +320,11 @@ export class OrganizationService {
       const updated = await prisma.company.update({
         where: { id: targetId },
         data: {
-          code: normalizedCode,
-          legalName: input.legalName,
           commercialName: input.commercialName ?? null,
           taxNumber: input.taxNumber ?? null,
           registrationNumber: input.registrationNumber ?? null,
           countryId: input.countryId,
           defaultCurrencyId: input.defaultCurrencyId,
-          email: input.email ?? null,
           phone: input.phone ?? null,
           website: input.website ?? null,
         },
@@ -435,13 +444,11 @@ export class OrganizationService {
     return prisma.company.upsert({
       where: { code: normalizedCode },
       update: {
-        legalName: input.legalName,
         commercialName: input.commercialName ?? null,
         taxNumber: input.taxNumber ?? null,
         registrationNumber: input.registrationNumber ?? null,
         countryId: input.countryId,
         defaultCurrencyId: input.defaultCurrencyId,
-        email: input.email ?? null,
         phone: input.phone ?? null,
         website: input.website ?? null,
         isActive: input.isActive,

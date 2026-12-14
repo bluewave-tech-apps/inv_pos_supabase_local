@@ -120,6 +120,7 @@ function CompanyProfilePage() {
 
   const isCreateMode = company === null
   const isReadOnly = isCreateMode ? !canCreate : !canUpdate
+  const isIdentityLocked = !isCreateMode
   const isCurrencyLocked = Boolean(company?.isBaseCurrencyLocked)
 
   const watchedCurrencyId = form.watch('defaultCurrencyId')
@@ -139,14 +140,14 @@ function CompanyProfilePage() {
     try {
       await saveMutation.mutateAsync({
         ...(company?.id ? { id: company.id } : {}),
-        code: values.code.trim().toUpperCase(),
-        legalName: values.legalName.trim(),
+        code: company ? company.code.trim().toUpperCase() : values.code.trim().toUpperCase(),
+        legalName: company ? company.legalName.trim() : values.legalName.trim(),
         commercialName: values.commercialName.trim() || null,
         taxNumber: values.taxNumber.trim() || null,
         registrationNumber: values.registrationNumber.trim() || null,
         countryId: values.countryId,
         defaultCurrencyId: values.defaultCurrencyId,
-        email: values.email.trim() || null,
+        email: company ? (company.email?.trim() || null) : (values.email.trim() || null),
         phone: values.phone.trim() || null,
         website: values.website.trim() || null,
         isActive: company ? company.isActive : true,
@@ -266,16 +267,25 @@ function CompanyProfilePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label
-                  htmlFor="company-code"
-                  className="block text-xs font-medium text-muted-foreground mb-1"
-                >
-                  {t('lookups.pages.company.codeLabel')} <span className="text-rose-500">*</span>
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label
+                    htmlFor="company-code"
+                    className="block text-xs font-medium text-muted-foreground"
+                  >
+                    {t('lookups.pages.company.codeLabel')} <span className="text-rose-500">*</span>
+                  </label>
+                  {isIdentityLocked && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-semibold">
+                      <Lock className="h-2.5 w-2.5" />
+                      {t('lookups.pages.company.fieldLockedBadge')}
+                    </span>
+                  )}
+                </div>
                 <Input
                   id="company-code"
                   type="text"
-                  disabled={isReadOnly}
+                  disabled={isReadOnly || isIdentityLocked}
+                  aria-readonly={isIdentityLocked || undefined}
                   className="font-mono text-xs uppercase"
                   {...form.register('code', {
                     onChange: (e) => {
@@ -283,26 +293,45 @@ function CompanyProfilePage() {
                     },
                   })}
                 />
+                {isIdentityLocked && (
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    {t('lookups.pages.company.identityFieldLockedHelp')}
+                  </p>
+                )}
                 {errors.code && (
                   <p className="mt-1 text-[11px] text-rose-500">{errors.code.message}</p>
                 )}
               </div>
 
               <div>
-                <label
-                  htmlFor="company-legal-name"
-                  className="block text-xs font-medium text-muted-foreground mb-1"
-                >
-                  {t('lookups.pages.company.legalNameLabel')}{' '}
-                  <span className="text-rose-500">*</span>
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label
+                    htmlFor="company-legal-name"
+                    className="block text-xs font-medium text-muted-foreground"
+                  >
+                    {t('lookups.pages.company.legalNameLabel')}{' '}
+                    <span className="text-rose-500">*</span>
+                  </label>
+                  {isIdentityLocked && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-semibold">
+                      <Lock className="h-2.5 w-2.5" />
+                      {t('lookups.pages.company.fieldLockedBadge')}
+                    </span>
+                  )}
+                </div>
                 <Input
                   id="company-legal-name"
                   type="text"
-                  disabled={isReadOnly}
+                  disabled={isReadOnly || isIdentityLocked}
+                  aria-readonly={isIdentityLocked || undefined}
                   className="text-xs"
                   {...form.register('legalName')}
                 />
+                {isIdentityLocked && (
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    {t('lookups.pages.company.identityFieldLockedHelp')}
+                  </p>
+                )}
                 {errors.legalName && (
                   <p className="mt-1 text-[11px] text-rose-500">{errors.legalName.message}</p>
                 )}
@@ -505,19 +534,33 @@ function CompanyProfilePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label
-                  htmlFor="company-email"
-                  className="block text-xs font-medium text-muted-foreground mb-1"
-                >
-                  {t('lookups.pages.company.emailLabel')}
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label
+                    htmlFor="company-email"
+                    className="block text-xs font-medium text-muted-foreground"
+                  >
+                    {t('lookups.pages.company.emailLabel')}
+                  </label>
+                  {isIdentityLocked && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-semibold">
+                      <Lock className="h-2.5 w-2.5" />
+                      {t('lookups.pages.company.fieldLockedBadge')}
+                    </span>
+                  )}
+                </div>
                 <Input
                   id="company-email"
                   type="email"
-                  disabled={isReadOnly}
+                  disabled={isReadOnly || isIdentityLocked}
+                  aria-readonly={isIdentityLocked || undefined}
                   className="text-xs"
                   {...form.register('email')}
                 />
+                {isIdentityLocked && (
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    {t('lookups.pages.company.identityFieldLockedHelp')}
+                  </p>
+                )}
                 {errors.email && (
                   <p className="mt-1 text-[11px] text-rose-500">{errors.email.message}</p>
                 )}

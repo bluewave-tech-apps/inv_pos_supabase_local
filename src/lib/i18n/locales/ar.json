@@ -1489,7 +1489,9 @@
         "currencySymbolMeta": "الرمز: {{symbol}} ({{decimals}} خانات عشرية)",
         "retryBtn": "إعادة المحاولة",
         "errLoad": "فشل تحميل ملف الشركة",
-        "errUpdate": "فشل تحديث ملف الشركة"
+        "errUpdate": "فشل تحديث ملف الشركة",
+        "fieldLockedBadge": "مقفل",
+        "identityFieldLockedHelp": "مقفل بعد إعداد الشركة ولا يمكن تعديله."
       },
       "branchTypes": {
         "title": "أنواع الفروع",
