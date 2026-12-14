@@ -221,3 +221,20 @@
 - **Status**: Fixed
 
 ---
+
+## [2026-12-14 21:22] - `pnpm run dev` Blocked Before Port `3055` (`@prisma/config` `TypeError: Cannot read properties of undefined (reading 'right')`)
+
+- **Type**: Dependency Resolution & Tooling
+- **Severity**: Critical
+- **File**: `package.json:123`, `pnpm-lock.yaml`
+- **Agent**: `@software-engineer`
+- **Root Cause**: Commit `1c6f2c0` added unbounded `>=` ranges in `pnpm.overrides` (`"effect": ">=3.22.1"`, etc.). pnpm resolved `@prisma/config@7.10.1`'s `effect` dependency across a breaking major version to `effect@4.2.1`, where `Either` was removed. Running `pnpm run dev` triggered `predev` (`prisma generate`), which crashed in `@prisma/config/dist/index.js:254` (`import_effect.Either.right(config)`) before Vite could bind to port `3055`. The same unbounded `>=` ranges also pushed `cross-spawn` (`8.0.0`), `glob` (`15.0.5`), and `uuid` (`14.0.3`) across major versions.
+- **Error Message**:
+  ```text
+  Failed to load config file "E:\web-projects\web-mobile-work-apps\inventory_marketplace\inv_pos_supabase_local" as a TypeScript/JavaScript module. Error: TypeError: Cannot read properties of undefined (reading 'right')
+  ```
+- **Fix Applied**: Replaced all 8 unbounded `>=` overrides in [package.json](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/package.json) with caret (`^`) major-bounded ranges (`^3.22.1`, `^7.1.1`, `^14.0.6`, `^11.1.1`, `^11.0.8`, `^5.51.3`, `^2.1.2`, `^0.12.5`) and regenerated [pnpm-lock.yaml](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/pnpm-lock.yaml) via `pnpm install`.
+- **Prevention**: Always use major-bounded version ranges (`^x.y.z` or `>=x.y.z <nextMajor.0.0`) in `pnpm.overrides`; never use unbounded `>=` overrides that can silently cross breaking major versions.
+- **Status**: Fixed
+
+---
