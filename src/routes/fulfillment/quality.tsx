@@ -7,6 +7,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { FulfillmentErrorBoundary } from '@/modules/fulfillment/components/FulfillmentErrorBoundary';
 import { translateFulfillmentEnum } from '@/modules/fulfillment/utils/fulfillment-i18n';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -36,6 +37,7 @@ const QualitySearchSchema = z.object({
 export const Route = createFileRoute('/fulfillment/quality')({
   validateSearch: (search) => QualitySearchSchema.parse(search),
   component: QualityInspectionPage,
+  errorComponent: FulfillmentErrorBoundary,
 });
 
 function QualityInspectionPage() {

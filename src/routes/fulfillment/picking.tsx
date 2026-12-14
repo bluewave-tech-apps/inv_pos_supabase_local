@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { FulfillmentErrorBoundary } from '@/modules/fulfillment/components/FulfillmentErrorBoundary';
 import { translateFulfillmentEnum } from '@/modules/fulfillment/utils/fulfillment-i18n';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -32,6 +33,7 @@ import type { PickingTaskDTO } from '@/modules/fulfillment/types/fulfillment.typ
 
 export const Route = createFileRoute('/fulfillment/picking')({
   component: PickingOperationsPage,
+  errorComponent: FulfillmentErrorBoundary,
 });
 
 function PickingOperationsPage() {

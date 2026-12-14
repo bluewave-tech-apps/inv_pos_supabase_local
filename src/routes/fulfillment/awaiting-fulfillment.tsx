@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { FulfillmentErrorBoundary } from '@/modules/fulfillment/components/FulfillmentErrorBoundary';
 import { translateFulfillmentEnum } from '@/modules/fulfillment/utils/fulfillment-i18n';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -33,6 +34,7 @@ const AwaitingFulfillmentSearchSchema = z.object({
 export const Route = createFileRoute('/fulfillment/awaiting-fulfillment')({
   validateSearch: (search) => AwaitingFulfillmentSearchSchema.parse(search),
   component: AwaitingFulfillmentPage,
+  errorComponent: FulfillmentErrorBoundary,
 });
 
 function AwaitingFulfillmentPage() {

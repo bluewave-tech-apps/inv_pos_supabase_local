@@ -8,6 +8,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { createFileRoute } from '@tanstack/react-router';
+import { FulfillmentErrorBoundary } from '@/modules/fulfillment/components/FulfillmentErrorBoundary';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   getFulfillmentSettingsFn,
@@ -19,6 +20,7 @@ import { toast } from 'sonner';
 
 export const Route = createFileRoute('/fulfillment/settings')({
   component: FulfillmentSettingsPage,
+  errorComponent: FulfillmentErrorBoundary,
 });
 
 function FulfillmentSettingsPage() {

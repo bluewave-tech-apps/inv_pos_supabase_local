@@ -8,6 +8,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { FulfillmentErrorBoundary } from '@/modules/fulfillment/components/FulfillmentErrorBoundary';
 import { useQuery } from '@tanstack/react-query';
 import { getFulfillmentDashboardKPIsFn } from '@/modules/fulfillment/api/fulfillment-dashboard.server';
 import { FulfillmentKpiCards } from '@/modules/fulfillment/components/dashboard/FulfillmentKpiCards';
@@ -28,6 +29,7 @@ import {
 
 export const Route = createFileRoute('/fulfillment/')({
   component: FulfillmentDashboardPage,
+  errorComponent: FulfillmentErrorBoundary,
 });
 
 function FulfillmentDashboardPage() {

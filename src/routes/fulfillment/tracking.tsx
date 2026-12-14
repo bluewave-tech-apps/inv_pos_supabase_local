@@ -8,6 +8,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createFileRoute } from '@tanstack/react-router';
+import { FulfillmentErrorBoundary } from '@/modules/fulfillment/components/FulfillmentErrorBoundary';
 import { translateFulfillmentEnum } from '@/modules/fulfillment/utils/fulfillment-i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -32,6 +33,7 @@ const TrackingSearchSchema = z.object({
 export const Route = createFileRoute('/fulfillment/tracking')({
   validateSearch: (search) => TrackingSearchSchema.parse(search),
   component: DeliveryTrackingPage,
+  errorComponent: FulfillmentErrorBoundary,
 });
 
 type StatusFilterTab = 'ACTIVE' | 'COMPLETED' | 'ALL';

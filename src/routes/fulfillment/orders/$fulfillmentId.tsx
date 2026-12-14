@@ -8,6 +8,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { FulfillmentErrorBoundary } from '@/modules/fulfillment/components/FulfillmentErrorBoundary';
 import { formatLocaleDate, formatLocaleDateTime } from '@/lib/i18n/format';
 import { translateFulfillmentEnum } from '@/modules/fulfillment/utils/fulfillment-i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -36,6 +37,7 @@ import { toast } from 'sonner';
 
 export const Route = createFileRoute('/fulfillment/orders/$fulfillmentId')({
   component: FulfillmentDetailsPage,
+  errorComponent: FulfillmentErrorBoundary,
 });
 
 function FulfillmentDetailsPage() {

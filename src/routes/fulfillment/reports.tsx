@@ -8,6 +8,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { createFileRoute } from '@tanstack/react-router';
+import { FulfillmentErrorBoundary } from '@/modules/fulfillment/components/FulfillmentErrorBoundary';
 import { formatLocaleNumber } from '@/lib/i18n/format';
 import { translateFulfillmentEnum } from '@/modules/fulfillment/utils/fulfillment-i18n';
 import { useQuery } from '@tanstack/react-query';
@@ -18,6 +19,7 @@ import { BarChart3, Download, TrendingUp, CheckCircle, AlertTriangle } from 'luc
 
 export const Route = createFileRoute('/fulfillment/reports')({
   component: FulfillmentReportsPage,
+  errorComponent: FulfillmentErrorBoundary,
 });
 
 function FulfillmentReportsPage() {

@@ -8,6 +8,7 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { FulfillmentErrorBoundary } from "@/modules/fulfillment/components/FulfillmentErrorBoundary";
 import { translateFulfillmentEnum } from "@/modules/fulfillment/utils/fulfillment-i18n";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -61,6 +62,7 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/fulfillment/fleetbase")({
   component: FleetbaseHubPage,
+  errorComponent: FulfillmentErrorBoundary,
 });
 
 function FleetbaseHubPage() {

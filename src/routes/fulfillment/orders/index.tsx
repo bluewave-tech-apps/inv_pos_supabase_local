@@ -8,6 +8,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { FulfillmentErrorBoundary } from '@/modules/fulfillment/components/FulfillmentErrorBoundary';
 import { useQuery } from '@tanstack/react-query';
 import { formatLocaleDate } from '@/lib/i18n/format';
 import { translateFulfillmentEnum } from '@/modules/fulfillment/utils/fulfillment-i18n';
@@ -21,6 +22,7 @@ import { Search, Eye, Package, ArrowLeft } from 'lucide-react';
 
 export const Route = createFileRoute('/fulfillment/orders/')({
   component: FulfillmentOrdersListPage,
+  errorComponent: FulfillmentErrorBoundary,
 });
 
 function FulfillmentOrdersListPage() {
