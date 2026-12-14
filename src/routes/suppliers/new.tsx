@@ -4,93 +4,101 @@
  * @module routes/suppliers/new
  */
 
-import React, { useEffect, useState } from 'react';
-import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
-import { useQuery, useMutation } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
-import i18n from '@/lib/i18n';
-import { generateSeoMeta } from '@/lib/seo/meta';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { ArrowLeft, Building2, User, CreditCard, AlertCircle } from 'lucide-react';
-import { createSupplierServerFn, listSupplierCategoriesServerFn } from '@/modules/suppliers/api/suppliers.api';
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
-import type { SupplierType, PaymentMode } from '@/modules/suppliers/types/supplier.types';
-import type { CreateSupplierRequestInput } from '@/modules/suppliers/schemas/supplier.schema';
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { AlertCircle, ArrowLeft, Building2, CreditCard, User } from 'lucide-react'
+import type React from 'react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import i18n from '@/lib/i18n'
+import { generateSeoMeta } from '@/lib/seo/meta'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
+import {
+  createSupplierServerFn,
+  listSupplierCategoriesServerFn,
+} from '@/modules/suppliers/api/suppliers.api'
+import type { CreateSupplierRequestInput } from '@/modules/suppliers/schemas/supplier.schema'
+import type { PaymentMode, SupplierType } from '@/modules/suppliers/types/supplier.types'
 
 export const Route = createFileRoute('/suppliers/new')({
   head: () => ({
     meta: generateSeoMeta({
       title: i18n.t('suppliers:seo.newTitle'),
       description: i18n.t('suppliers:seo.newDesc'),
-      path: '/suppliers/new',
     }),
   }),
   component: NewSupplierPage,
-});
+})
 
 function NewSupplierPage() {
-  const { t } = useTranslation('suppliers');
-  const navigate = useNavigate();
-  const { hasPermission, isLoading: isAuthLoading } = useAuthorization();
+  const { t } = useTranslation('suppliers')
+  const navigate = useNavigate()
+  const { hasPermission, isLoading: isAuthLoading } = useAuthorization()
 
   // Deterministic initial SSR state (client generates default code after mount)
-  const [code, setCode] = useState('');
-  const [name, setName] = useState('');
-  const [legalName, setLegalName] = useState('');
-  const [supplierType, setSupplierType] = useState<SupplierType>('COMPANY');
-  const [categoryId, setCategoryId] = useState('');
-  const [taxNumber, setTaxNumber] = useState('');
-  const [commercialRegister, setCommercialRegister] = useState('');
-  const [paymentMode, setPaymentMode] = useState<PaymentMode>('CREDIT');
+  const [code, setCode] = useState('')
+  const [name, setName] = useState('')
+  const [legalName, setLegalName] = useState('')
+  const [supplierType, setSupplierType] = useState<SupplierType>('COMPANY')
+  const [categoryId, setCategoryId] = useState('')
+  const [taxNumber, setTaxNumber] = useState('')
+  const [commercialRegister, setCommercialRegister] = useState('')
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('CREDIT')
   const [paymentTerms, setPaymentTerms] = useState(() =>
-    i18n.t('suppliers:newPage.defaultPaymentTerms')
-  );
-  const [creditLimit, setCreditLimit] = useState('0.0000');
-  const [creditPeriodDays, setCreditPeriodDays] = useState(30);
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [website, setWebsite] = useState('');
-  const [notes, setNotes] = useState('');
-  const [error, setError] = useState<string | null>(null);
+    i18n.t('suppliers:newPage.defaultPaymentTerms'),
+  )
+  const [creditLimit, setCreditLimit] = useState('0.0000')
+  const [creditPeriodDays, setCreditPeriodDays] = useState(30)
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [website, setWebsite] = useState('')
+  const [notes, setNotes] = useState('')
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    setCode((prev) => prev || `SUP-${Date.now().toString().slice(-6)}`);
-  }, []);
+    setCode((prev) => prev || `SUP-${Date.now().toString().slice(-6)}`)
+  }, [])
 
   // Fetch categories
   const { data: categories = [] } = useQuery({
     queryKey: ['supplier-categories'],
     queryFn: () => listSupplierCategoriesServerFn({ data: undefined }),
-  });
+  })
 
   const createMutation = useMutation({
-    mutationFn: (payload: CreateSupplierRequestInput) =>
-      createSupplierServerFn({ data: payload }),
+    mutationFn: (payload: CreateSupplierRequestInput) => createSupplierServerFn({ data: payload }),
     onSuccess: (created) => {
-      toast.success(t('dialogs.createTitle'));
+      toast.success(t('dialogs.createTitle'))
       navigate({
         to: '/suppliers/$supplierId',
         params: { supplierId: created.id },
-      });
+      })
     },
     onError: (err: unknown) => {
-      const msg =
-        err instanceof Error && err.message ? err.message : t('newPage.failedError');
-      setError(msg);
-      toast.error(msg);
+      const msg = err instanceof Error && err.message ? err.message : t('newPage.failedError')
+      setError(msg)
+      toast.error(msg)
     },
-  });
+  })
 
   const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
+    e.preventDefault()
+    setError(null)
 
     if (!code.trim() || !name.trim()) {
-      setError(t('newPage.validationRequired'));
-      return;
+      setError(t('newPage.validationRequired'))
+      return
     }
 
     createMutation.mutate({
@@ -109,8 +117,8 @@ function NewSupplierPage() {
       phone: phone.trim() || null,
       website: website.trim() || null,
       notes: notes.trim() || null,
-    });
-  };
+    })
+  }
 
   if (!isAuthLoading && !hasPermission('suppliers.supplier.create')) {
     return (
@@ -118,9 +126,7 @@ function NewSupplierPage() {
         <div className="inline-flex p-3 rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/50">
           <AlertCircle className="h-6 w-6" />
         </div>
-        <h2 className="text-lg font-semibold text-foreground">
-          {t('newPage.accessDeniedTitle')}
-        </h2>
+        <h2 className="text-lg font-semibold text-foreground">{t('newPage.accessDeniedTitle')}</h2>
         <p className="text-sm text-muted-foreground">
           {t('newPage.accessDeniedDesc', { perm: 'suppliers.supplier.create' })}
         </p>
@@ -128,7 +134,7 @@ function NewSupplierPage() {
           <Link to="/suppliers">{t('newPage.returnToDirectory')}</Link>
         </Button>
       </div>
-    );
+    )
   }
 
   return (
@@ -144,9 +150,7 @@ function NewSupplierPage() {
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
           {t('newPage.heading')}
         </h1>
-        <p className="text-sm text-muted-foreground mt-0.5">
-          {t('newPage.description')}
-        </p>
+        <p className="text-sm text-muted-foreground mt-0.5">{t('newPage.description')}</p>
       </div>
 
       {error && (
@@ -168,9 +172,7 @@ function NewSupplierPage() {
                 <Building2 className="h-4 w-4 text-primary" />
                 <CardTitle className="text-base">{t('newPage.identityCardTitle')}</CardTitle>
               </div>
-              <CardDescription className="text-xs">
-                {t('newPage.identityCardDesc')}
-              </CardDescription>
+              <CardDescription className="text-xs">{t('newPage.identityCardDesc')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -420,6 +422,5 @@ function NewSupplierPage() {
         </div>
       </form>
     </div>
-  );
+  )
 }
-

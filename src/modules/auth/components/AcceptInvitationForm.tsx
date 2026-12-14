@@ -56,7 +56,7 @@ export function AcceptInvitationForm({
     }
   }, [])
 
-  const schema = useMemo(() => createAcceptInvitationSchema((key) => t(key)), [t, i18n.language])
+  const schema = useMemo(() => createAcceptInvitationSchema((key) => t(key)), [t])
 
   const {
     register,

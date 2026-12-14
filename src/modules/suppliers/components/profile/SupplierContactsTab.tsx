@@ -4,19 +4,12 @@
  * @module modules/suppliers/components/profile/SupplierContactsTab
  */
 
-import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableCell,
-} from '@/components/ui/table';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Edit2, Mail, Phone, Plus, Smartphone, Star, Trash2, Users } from 'lucide-react'
+import type React from 'react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,50 +19,58 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Plus, Edit2, Trash2, Star, Mail, Phone, Smartphone, Users } from 'lucide-react';
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
 import {
-  listSupplierContactsServerFn,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
+import {
   createSupplierContactServerFn,
-  updateSupplierContactServerFn,
   deleteSupplierContactServerFn,
-} from '../../api/supplier-contacts.api';
-import { ContactDialog } from './ContactDialog';
-import type { SupplierContactDTO } from '../../types/supplier.types';
+  listSupplierContactsServerFn,
+  updateSupplierContactServerFn,
+} from '../../api/supplier-contacts.api'
+import type { SupplierContactDTO } from '../../types/supplier.types'
+import { ContactDialog } from './ContactDialog'
 
 interface SupplierContactsTabProps {
-  supplierId: string;
+  supplierId: string
 }
 
 export const SupplierContactsTab: React.FC<SupplierContactsTabProps> = ({ supplierId }) => {
-  const { t } = useTranslation('suppliers');
-  const queryClient = useQueryClient();
-  const { hasPermission } = useAuthorization();
+  const { t } = useTranslation('suppliers')
+  const queryClient = useQueryClient()
+  const { hasPermission } = useAuthorization()
   const canManage =
-    hasPermission('suppliers.contact.manage') || hasPermission('suppliers.supplier.manage');
+    hasPermission('suppliers.contact.manage') || hasPermission('suppliers.supplier.manage')
 
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [selectedContact, setSelectedContact] = useState<SupplierContactDTO | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<SupplierContactDTO | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [selectedContact, setSelectedContact] = useState<SupplierContactDTO | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<SupplierContactDTO | null>(null)
 
   const { data: contacts = [], isLoading } = useQuery({
     queryKey: ['supplier-contacts', supplierId],
     queryFn: () => listSupplierContactsServerFn({ data: supplierId }),
-  });
+  })
 
   const saveMutation = useMutation({
     mutationFn: async (payload: {
-      id?: string;
-      name: string;
-      title?: string | null;
-      department?: string | null;
-      email?: string | null;
-      phone?: string | null;
-      mobile?: string | null;
-      isPrimary: boolean;
-      isActive?: boolean;
-      notes?: string | null;
+      id?: string
+      name: string
+      title?: string | null
+      department?: string | null
+      email?: string | null
+      phone?: string | null
+      mobile?: string | null
+      isPrimary: boolean
+      isActive?: boolean
+      notes?: string | null
     }) => {
       if (payload.id) {
         return await updateSupplierContactServerFn({
@@ -85,61 +86,61 @@ export const SupplierContactsTab: React.FC<SupplierContactsTabProps> = ({ suppli
             isActive: payload.isActive,
             notes: payload.notes,
           },
-        });
+        })
       }
       return await createSupplierContactServerFn({
         data: {
           ...payload,
           supplierId,
         },
-      });
+      })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-contacts', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      toast.success(t('contacts.savedToast'));
-      setIsDialogOpen(false);
-      setSelectedContact(null);
+      queryClient.invalidateQueries({ queryKey: ['supplier-contacts', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      toast.success(t('contacts.savedToast'))
+      setIsDialogOpen(false)
+      setSelectedContact(null)
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error && err.message ? err.message : t('contacts.saveFailedError'));
+      toast.error(err instanceof Error && err.message ? err.message : t('contacts.saveFailedError'))
     },
-  });
+  })
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteSupplierContactServerFn({ data: id }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-contacts', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      toast.success(t('contacts.deletedToast'));
-      setDeleteTarget(null);
+      queryClient.invalidateQueries({ queryKey: ['supplier-contacts', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      toast.success(t('contacts.deletedToast'))
+      setDeleteTarget(null)
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error && err.message ? err.message : t('contacts.saveFailedError'));
+      toast.error(err instanceof Error && err.message ? err.message : t('contacts.saveFailedError'))
     },
-  });
+  })
 
   const makePrimaryMutation = useMutation({
     mutationFn: (id: string) => updateSupplierContactServerFn({ data: { id, isPrimary: true } }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-contacts', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      toast.success(t('contacts.primaryUpdatedToast'));
+      queryClient.invalidateQueries({ queryKey: ['supplier-contacts', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      toast.success(t('contacts.primaryUpdatedToast'))
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error && err.message ? err.message : t('contacts.saveFailedError'));
+      toast.error(err instanceof Error && err.message ? err.message : t('contacts.saveFailedError'))
     },
-  });
+  })
 
   const handleEdit = (contact: SupplierContactDTO) => {
-    setSelectedContact(contact);
-    setIsDialogOpen(true);
-  };
+    setSelectedContact(contact)
+    setIsDialogOpen(true)
+  }
 
   const handleCreate = () => {
-    setSelectedContact(null);
-    setIsDialogOpen(true);
-  };
+    setSelectedContact(null)
+    setIsDialogOpen(true)
+  }
 
   return (
     <div className="space-y-4">
@@ -149,9 +150,7 @@ export const SupplierContactsTab: React.FC<SupplierContactsTabProps> = ({ suppli
             <Users className="h-4 w-4 text-primary" />
             {t('contacts.title')}
           </h3>
-          <p className="text-xs text-muted-foreground">
-            {t('contacts.subtitle')}
-          </p>
+          <p className="text-xs text-muted-foreground">{t('contacts.subtitle')}</p>
         </div>
         {canManage && (
           <Button size="sm" onClick={handleCreate}>
@@ -170,7 +169,9 @@ export const SupplierContactsTab: React.FC<SupplierContactsTabProps> = ({ suppli
               <TableHead className="text-xs font-semibold">{t('contacts.colEmail')}</TableHead>
               <TableHead className="text-xs font-semibold">{t('contacts.colPhone')}</TableHead>
               <TableHead className="text-xs font-semibold">{t('contacts.colStatus')}</TableHead>
-              <TableHead className="text-end text-xs font-semibold">{t('contacts.colActions')}</TableHead>
+              <TableHead className="text-end text-xs font-semibold">
+                {t('contacts.colActions')}
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -201,7 +202,9 @@ export const SupplierContactsTab: React.FC<SupplierContactsTabProps> = ({ suppli
                             </span>
                           )}
                         </div>
-                        {c.title && <div className="text-[11px] text-muted-foreground">{c.title}</div>}
+                        {c.title && (
+                          <div className="text-[11px] text-muted-foreground">{c.title}</div>
+                        )}
                       </div>
                     </div>
                   </TableCell>
@@ -299,11 +302,11 @@ export const SupplierContactsTab: React.FC<SupplierContactsTabProps> = ({ suppli
         <ContactDialog
           isOpen={isDialogOpen}
           onClose={() => {
-            setIsDialogOpen(false);
-            setSelectedContact(null);
+            setIsDialogOpen(false)
+            setSelectedContact(null)
           }}
           onSave={async (payload) => {
-            await saveMutation.mutateAsync(payload);
+            await saveMutation.mutateAsync(payload)
           }}
           contact={selectedContact}
           isLoading={saveMutation.isPending}
@@ -318,9 +321,7 @@ export const SupplierContactsTab: React.FC<SupplierContactsTabProps> = ({ suppli
           <AlertDialogHeader>
             <AlertDialogTitle>{t('contacts.deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {deleteTarget
-                ? t('contacts.deleteDesc', { name: deleteTarget.name })
-                : ''}
+              {deleteTarget ? t('contacts.deleteDesc', { name: deleteTarget.name }) : ''}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -338,6 +339,5 @@ export const SupplierContactsTab: React.FC<SupplierContactsTabProps> = ({ suppli
         </AlertDialogContent>
       </AlertDialog>
     </div>
-  );
-};
-
+  )
+}

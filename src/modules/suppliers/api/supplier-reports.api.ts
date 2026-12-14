@@ -4,15 +4,15 @@
  * @module modules/suppliers/api/supplier-reports.api
  */
 
-import { createServerFn } from '@tanstack/react-start';
-import { requireAuthorizedSupplierContext } from '../utils/supplier-auth.server';
-import { SupplierReportsService } from '../services/supplier-reports.service';
+import { createServerFn } from '@tanstack/react-start'
 import {
-  SupplierReportFilterSchema,
   ExportSupplierReportSchema,
-} from '../schemas/supplier-reports.schema';
+  SupplierReportFilterSchema,
+} from '../schemas/supplier-reports.schema'
+import { SupplierReportsService } from '../services/supplier-reports.service'
+import { requireAuthorizedSupplierContext } from '../utils/supplier-auth.server'
 
-const getReportsService = () => new SupplierReportsService();
+const getReportsService = () => new SupplierReportsService()
 
 /**
  * Get supplier spend aggregation summary
@@ -20,9 +20,9 @@ const getReportsService = () => new SupplierReportsService();
 export const getSupplierSpendSummaryServerFn = createServerFn({ method: 'GET' })
   .validator((filter: unknown) => SupplierReportFilterSchema.optional().parse(filter))
   .handler(async ({ data: filter }) => {
-    const ctx = await requireAuthorizedSupplierContext('suppliers.reports.view');
-    return await getReportsService().getSupplierSpendSummary(ctx.companyId, filter);
-  });
+    const ctx = await requireAuthorizedSupplierContext('suppliers.reports.view')
+    return await getReportsService().getSupplierSpendSummary(ctx.companyId, filter)
+  })
 
 /**
  * Get supplier statutory compliance matrix
@@ -30,9 +30,9 @@ export const getSupplierSpendSummaryServerFn = createServerFn({ method: 'GET' })
 export const getSupplierComplianceMatrixServerFn = createServerFn({ method: 'GET' })
   .validator((filter: unknown) => SupplierReportFilterSchema.optional().parse(filter))
   .handler(async ({ data: filter }) => {
-    const ctx = await requireAuthorizedSupplierContext('suppliers.reports.view');
-    return await getReportsService().getComplianceMatrix(ctx.companyId, filter);
-  });
+    const ctx = await requireAuthorizedSupplierContext('suppliers.reports.view')
+    return await getReportsService().getComplianceMatrix(ctx.companyId, filter)
+  })
 
 /**
  * Get performance leaderboard ranked by evaluation score
@@ -40,9 +40,9 @@ export const getSupplierComplianceMatrixServerFn = createServerFn({ method: 'GET
 export const getSupplierLeaderboardServerFn = createServerFn({ method: 'GET' })
   .validator((filter: unknown) => SupplierReportFilterSchema.optional().parse(filter))
   .handler(async ({ data: filter }) => {
-    const ctx = await requireAuthorizedSupplierContext('suppliers.reports.view');
-    return await getReportsService().getPerformanceLeaderboard(ctx.companyId, filter);
-  });
+    const ctx = await requireAuthorizedSupplierContext('suppliers.reports.view')
+    return await getReportsService().getPerformanceLeaderboard(ctx.companyId, filter)
+  })
 
 /**
  * Get high-level executive analytics dashboard metrics
@@ -50,9 +50,9 @@ export const getSupplierLeaderboardServerFn = createServerFn({ method: 'GET' })
 export const getSupplierAnalyticsDashboardServerFn = createServerFn({ method: 'GET' })
   .validator((filter: unknown) => SupplierReportFilterSchema.optional().parse(filter))
   .handler(async ({ data: filter }) => {
-    const ctx = await requireAuthorizedSupplierContext('suppliers.reports.view');
-    return await getReportsService().getAnalyticsDashboard(ctx.companyId, filter);
-  });
+    const ctx = await requireAuthorizedSupplierContext('suppliers.reports.view')
+    return await getReportsService().getAnalyticsDashboard(ctx.companyId, filter)
+  })
 
 /**
  * Export report dataset as CSV
@@ -62,7 +62,6 @@ export const exportSupplierReportServerFn = createServerFn({ method: 'POST' })
   .handler(async ({ data: options }) => {
     const ctx = await requireAuthorizedSupplierContext('suppliers.export.data', {
       isMutation: true,
-    });
-    return await getReportsService().generateExportData(ctx.companyId, options);
-  });
-
+    })
+    return await getReportsService().generateExportData(ctx.companyId, options)
+  })

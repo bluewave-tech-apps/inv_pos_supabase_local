@@ -80,10 +80,7 @@ vi.mock('@/modules/rbac/services/operation-authorizer.server', () => ({
   authorizeOperation: vi.fn(),
 }))
 
-import {
-  getAdminMetricsServerFn,
-  getSystemAuditServerFn,
-} from '@/modules/admin/api/admin.server'
+import { getAdminMetricsServerFn, getSystemAuditServerFn } from '@/modules/admin/api/admin.server'
 import {
   getCompanyRelatedUsersServerFn,
   listBranchesServerFn,
@@ -186,7 +183,7 @@ describe('Admin & Organization Server Guards', () => {
           ],
         },
         take: 50,
-      })
+      }),
     )
     expect(logs).toEqual([
       {
@@ -220,7 +217,7 @@ describe('Admin & Organization Server Guards', () => {
 
     // Cross-tenant directory lookup blocked for non-system_admin
     await expect(
-      getCompanyRelatedUsersServerFn({ data: { companyId: '88' } })
+      getCompanyRelatedUsersServerFn({ data: { companyId: '88' } }),
     ).rejects.toMatchObject({
       code: 'FORBIDDEN',
       status: 403,
@@ -236,7 +233,7 @@ describe('Admin & Organization Server Guards', () => {
 
     await getCompanyRelatedUsersServerFn({ data: { companyId: '88' } })
     expect(mockOrgGetRelatedUsers).toHaveBeenCalledWith(
-      expect.objectContaining({ companyId: '88' })
+      expect.objectContaining({ companyId: '88' }),
     )
   })
 })

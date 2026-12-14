@@ -6,25 +6,25 @@
  * @module modules/suppliers/services/supplier-audit.service
  */
 
-import { prisma } from '@/lib/db/prisma';
+import { prisma } from '@/lib/db/prisma'
 
 export class SupplierAuditService {
   /**
    * Log supplier lifecycle status transition to both supplier_status_history and security_audit_log
    */
   async logStatusTransition(params: {
-    supplierId: string;
-    fromStatus: string;
-    toStatus: string;
-    reason: string;
-    employeeId: string;
-    recordHistory?: boolean;
+    supplierId: string
+    fromStatus: string
+    toStatus: string
+    reason: string
+    employeeId: string
+    recordHistory?: boolean
   }) {
-    const supplierId = BigInt(params.supplierId);
-    const employeeId = BigInt(params.employeeId);
+    const supplierId = BigInt(params.supplierId)
+    const employeeId = BigInt(params.employeeId)
 
     // 1. Insert into append-only supplier_status_history unless caller already inserted it in a transaction
-    let historyRecord = null;
+    let historyRecord = null
     if (params.recordHistory !== false) {
       historyRecord = await (prisma as any).supplierStatusHistory.create({
         data: {
@@ -34,7 +34,7 @@ export class SupplierAuditService {
           reason: params.reason,
           changedByEmployeeId: employeeId,
         },
-      });
+      })
     }
 
     // 2. Insert into enterprise security_audit_log
@@ -48,18 +48,18 @@ export class SupplierAuditService {
         oldValues: { status: params.fromStatus },
         newValues: { status: params.toStatus },
       },
-    });
+    })
 
-    return historyRecord;
+    return historyRecord
   }
 
   /**
    * Log sensitive banking coordinates unmask event
    */
   async logBankingUnmask(params: {
-    supplierId: string;
-    bankAccountId: string;
-    employeeId?: string | null;
+    supplierId: string
+    bankAccountId: string
+    employeeId?: string | null
   }) {
     return await prisma.securityAuditLog.create({
       data: {
@@ -74,18 +74,18 @@ export class SupplierAuditService {
           timestamp: new Date().toISOString(),
         },
       },
-    });
+    })
   }
 
   /**
    * Log bank account verification decision
    */
   async logBankVerification(params: {
-    supplierId: string;
-    bankAccountId: string;
-    decision: 'VERIFIED' | 'REJECTED';
-    rejectionReason?: string;
-    employeeId?: string | null;
+    supplierId: string
+    bankAccountId: string
+    decision: 'VERIFIED' | 'REJECTED'
+    rejectionReason?: string
+    employeeId?: string | null
   }) {
     return await prisma.securityAuditLog.create({
       data: {
@@ -100,19 +100,19 @@ export class SupplierAuditService {
           verifiedAt: new Date().toISOString(),
         },
       },
-    });
+    })
   }
 
   /**
    * Log statutory compliance document verification
    */
   async logDocumentVerification(params: {
-    supplierId: string;
-    documentId: string;
-    documentType: string;
-    decision: 'VERIFIED' | 'REJECTED';
-    rejectionReason?: string;
-    employeeId?: string | null;
+    supplierId: string
+    documentId: string
+    documentType: string
+    decision: 'VERIFIED' | 'REJECTED'
+    rejectionReason?: string
+    employeeId?: string | null
   }) {
     return await prisma.securityAuditLog.create({
       data: {
@@ -128,18 +128,18 @@ export class SupplierAuditService {
           verifiedAt: new Date().toISOString(),
         },
       },
-    });
+    })
   }
 
   /**
    * Log price schedule approval or rejection
    */
   async logPriceScheduleApproval(params: {
-    supplierId: string;
-    priceScheduleId: string;
-    decision: 'APPROVED' | 'REJECTED';
-    comments?: string;
-    employeeId?: string | null;
+    supplierId: string
+    priceScheduleId: string
+    decision: 'APPROVED' | 'REJECTED'
+    comments?: string
+    employeeId?: string | null
   }) {
     return await prisma.securityAuditLog.create({
       data: {
@@ -154,20 +154,20 @@ export class SupplierAuditService {
           decision: params.decision,
         },
       },
-    });
+    })
   }
 
   /**
    * Log performance evaluation approval
    */
   async logEvaluationApproval(params: {
-    supplierId: string;
-    evaluationId: string;
-    decision: 'APPROVED' | 'REJECTED';
-    overallScore: number;
-    grade: string;
-    comments?: string;
-    employeeId?: string | null;
+    supplierId: string
+    evaluationId: string
+    decision: 'APPROVED' | 'REJECTED'
+    overallScore: number
+    grade: string
+    comments?: string
+    employeeId?: string | null
   }) {
     return await prisma.securityAuditLog.create({
       data: {
@@ -183,19 +183,19 @@ export class SupplierAuditService {
           grade: params.grade,
         },
       },
-    });
+    })
   }
 
   /**
    * Log generic security or auditing event for supplier domain
    */
   async logSecurityEvent(params: {
-    supplierId: bigint | string;
-    action: string;
-    actorEmployeeId?: bigint | string | null;
-    details?: string | null;
-    oldValues?: any;
-    newValues?: any;
+    supplierId: bigint | string
+    action: string
+    actorEmployeeId?: bigint | string | null
+    details?: string | null
+    oldValues?: any
+    newValues?: any
   }) {
     return await prisma.securityAuditLog.create({
       data: {
@@ -207,6 +207,6 @@ export class SupplierAuditService {
         oldValues: params.oldValues ?? undefined,
         newValues: params.newValues ?? undefined,
       },
-    });
+    })
   }
 }

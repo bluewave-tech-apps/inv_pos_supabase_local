@@ -4,30 +4,31 @@
  * @module modules/suppliers/components/profile/DocumentVerificationDialog
  */
 
-import React, { useEffect, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { AlertCircle, CheckCircle2, ShieldCheck, XCircle } from 'lucide-react'
+import type React from 'react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
-import { AlertCircle, ShieldCheck, CheckCircle2, XCircle } from 'lucide-react';
-import { verifySupplierDocumentServerFn } from '../../api/supplier-documents.api';
-import { formatLocaleDate } from '@/lib/i18n/format';
-import type { SupplierDocumentDTO } from '../../types/supplier.types';
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { formatLocaleDate } from '@/lib/i18n/format'
+import { verifySupplierDocumentServerFn } from '../../api/supplier-documents.api'
+import type { SupplierDocumentDTO } from '../../types/supplier.types'
 
 interface DocumentVerificationDialogProps {
-  supplierId: string;
-  document: SupplierDocumentDTO | null;
-  isOpen: boolean;
-  onClose: () => void;
+  supplierId: string
+  document: SupplierDocumentDTO | null
+  isOpen: boolean
+  onClose: () => void
 }
 
 export const DocumentVerificationDialog: React.FC<DocumentVerificationDialogProps> = ({
@@ -36,47 +37,47 @@ export const DocumentVerificationDialog: React.FC<DocumentVerificationDialogProp
   isOpen,
   onClose,
 }) => {
-  const { t, i18n } = useTranslation('suppliers');
-  const queryClient = useQueryClient();
-  const [decision, setDecision] = useState<'VERIFIED' | 'REJECTED'>('VERIFIED');
-  const [rejectionReason, setRejectionReason] = useState('');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { t, i18n } = useTranslation('suppliers')
+  const queryClient = useQueryClient()
+  const [decision, setDecision] = useState<'VERIFIED' | 'REJECTED'>('VERIFIED')
+  const [rejectionReason, setRejectionReason] = useState('')
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   useEffect(() => {
     if (isOpen) {
-      setDecision('VERIFIED');
-      setRejectionReason('');
-      setErrorMsg(null);
+      setDecision('VERIFIED')
+      setRejectionReason('')
+      setErrorMsg(null)
     }
-  }, [isOpen, document?.id]);
+  }, [isOpen, document?.id])
 
   const mutation = useMutation({
     mutationFn: async () => {
-      if (!document) return;
-      setErrorMsg(null);
+      if (!document) return
+      setErrorMsg(null)
       return await verifySupplierDocumentServerFn({
         data: {
           documentId: document.id,
           decision,
           rejectionReason: decision === 'REJECTED' ? rejectionReason.trim() : undefined,
         },
-      });
+      })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-documents', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      toast.success(t('documents.verifyDialog.successToast'));
-      onClose();
+      queryClient.invalidateQueries({ queryKey: ['supplier-documents', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      toast.success(t('documents.verifyDialog.successToast'))
+      onClose()
     },
     onError: (err: unknown) => {
       const msg =
-        err instanceof Error && err.message ? err.message : t('documents.verifyDialog.failedError');
-      setErrorMsg(msg);
-      toast.error(msg);
+        err instanceof Error && err.message ? err.message : t('documents.verifyDialog.failedError')
+      setErrorMsg(msg)
+      toast.error(msg)
     },
-  });
+  })
 
-  if (!document) return null;
+  if (!document) return null
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !mutation.isPending && onClose()}>
@@ -189,5 +190,5 @@ export const DocumentVerificationDialog: React.FC<DocumentVerificationDialogProp
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-};
+  )
+}

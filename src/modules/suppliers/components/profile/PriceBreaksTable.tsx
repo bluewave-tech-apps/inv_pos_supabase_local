@@ -4,86 +4,83 @@
  * @module modules/suppliers/components/profile/PriceBreaksTable
  */
 
-import React from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Calendar, CheckCircle2, XCircle } from 'lucide-react'
+import type React from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import {
   Table,
-  TableHeader,
   TableBody,
-  TableHead,
-  TableRow,
   TableCell,
-} from '@/components/ui/table';
-import { Button } from '@/components/ui/button';
-import { CheckCircle2, XCircle, Calendar } from 'lucide-react';
-import { approvePriceScheduleServerFn } from '../../api/supplier-pricing.api';
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
-import { formatLocaleCurrency, formatLocaleDate, formatLocaleNumber } from '@/lib/i18n/format';
-import type { SupplierProductPriceDTO } from '../../types/supplier.types';
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { formatLocaleCurrency, formatLocaleDate, formatLocaleNumber } from '@/lib/i18n/format'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
+import { approvePriceScheduleServerFn } from '../../api/supplier-pricing.api'
+import type { SupplierProductPriceDTO } from '../../types/supplier.types'
 
 interface PriceBreaksTableProps {
-  supplierId: string;
+  supplierId: string
   schedules: Array<
     SupplierProductPriceDTO & {
-      productName: string;
-      productSku: string;
-      supplierSku: string | null;
+      productName: string
+      productSku: string
+      supplierSku: string | null
     }
-  >;
+  >
 }
 
-export const PriceBreaksTable: React.FC<PriceBreaksTableProps> = ({
-  supplierId,
-  schedules,
-}) => {
-  const { t, i18n } = useTranslation('suppliers');
-  const { hasPermission } = useAuthorization();
-  const canManage = hasPermission('suppliers.price.manage');
-  const queryClient = useQueryClient();
+export const PriceBreaksTable: React.FC<PriceBreaksTableProps> = ({ supplierId, schedules }) => {
+  const { t, i18n } = useTranslation('suppliers')
+  const { hasPermission } = useAuthorization()
+  const canManage = hasPermission('suppliers.price.manage')
+  const queryClient = useQueryClient()
 
   const approvalMutation = useMutation({
     mutationFn: async ({
       priceScheduleId,
       decision,
     }: {
-      priceScheduleId: string;
-      decision: 'APPROVED' | 'REJECTED';
+      priceScheduleId: string
+      decision: 'APPROVED' | 'REJECTED'
     }) => {
       return await approvePriceScheduleServerFn({
         data: { priceScheduleId, decision },
-      });
+      })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-pricing-schedules', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-products', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      toast.success(t('pricing.decisionUpdatedToast'));
+      queryClient.invalidateQueries({ queryKey: ['supplier-pricing-schedules', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-products', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      toast.success(t('pricing.decisionUpdatedToast'))
     },
     onError: (err: unknown) => {
       toast.error(
-        err instanceof Error && err.message ? err.message : t('pricing.decisionFailedError')
-      );
+        err instanceof Error && err.message ? err.message : t('pricing.decisionFailedError'),
+      )
     },
-  });
+  })
 
   if (schedules.length === 0) {
     return (
       <div className="text-center py-10 border border-dashed rounded-lg bg-muted/20 text-muted-foreground text-xs">
         {t('pricing.empty')}
       </div>
-    );
+    )
   }
 
   const formatDate = (iso: string | null) => {
-    if (!iso) return t('pricing.openEnded');
+    if (!iso) return t('pricing.openEnded')
     return formatLocaleDate(iso, i18n.language, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
-    });
-  };
+    })
+  }
 
   return (
     <div className="rounded-lg border border-border/80 overflow-hidden">
@@ -99,8 +96,8 @@ export const PriceBreaksTable: React.FC<PriceBreaksTableProps> = ({
         </TableHeader>
         <TableBody>
           {schedules.map((schedule) => {
-            const isApproved = schedule.status === 'APPROVED';
-            const isPending = schedule.status === 'DRAFT' || schedule.status === 'PENDING_APPROVAL';
+            const isApproved = schedule.status === 'APPROVED'
+            const isPending = schedule.status === 'DRAFT' || schedule.status === 'PENDING_APPROVAL'
 
             return (
               <TableRow key={schedule.id} className="text-xs">
@@ -145,7 +142,7 @@ export const PriceBreaksTable: React.FC<PriceBreaksTableProps> = ({
                           {formatLocaleCurrency(
                             b.unitPrice,
                             schedule.currencyCode || 'EGP',
-                            i18n.language
+                            i18n.language,
                           )}
                         </span>
                       </span>
@@ -219,11 +216,10 @@ export const PriceBreaksTable: React.FC<PriceBreaksTableProps> = ({
                   )}
                 </TableCell>
               </TableRow>
-            );
+            )
           })}
         </TableBody>
       </Table>
     </div>
-  );
-};
-
+  )
+}

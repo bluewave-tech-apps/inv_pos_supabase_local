@@ -4,37 +4,37 @@
  * @module modules/suppliers/components/profile/SupplierApprovalQueueDialog
  */
 
-import React, { useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/button';
-import { ShieldAlert, CheckCircle2, XCircle, Lock } from 'lucide-react';
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
-import { ApprovalDecisionModal } from './ApprovalDecisionModal';
-import type { SupplierDetailDTO } from '../../types/supplier.types';
+import { CheckCircle2, Lock, ShieldAlert, XCircle } from 'lucide-react'
+import type React from 'react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
+import type { SupplierDetailDTO } from '../../types/supplier.types'
+import { ApprovalDecisionModal } from './ApprovalDecisionModal'
 
 interface SupplierApprovalQueueBannerProps {
-  supplier: SupplierDetailDTO;
+  supplier: SupplierDetailDTO
 }
 
 export const SupplierApprovalQueueBanner: React.FC<SupplierApprovalQueueBannerProps> = ({
   supplier,
 }) => {
-  const { t } = useTranslation('suppliers');
-  const { hasPermission } = useAuthorization();
+  const { t } = useTranslation('suppliers')
+  const { hasPermission } = useAuthorization()
   const canApprove =
-    hasPermission('suppliers.supplier.approve') ||
-    hasPermission('suppliers.supplier.manage');
+    hasPermission('suppliers.supplier.approve') || hasPermission('suppliers.supplier.manage')
 
   const [modalState, setModalState] = useState<{
-    isOpen: boolean;
-    decision: 'APPROVED' | 'REJECTED';
+    isOpen: boolean
+    decision: 'APPROVED' | 'REJECTED'
   }>({
     isOpen: false,
     decision: 'APPROVED',
-  });
+  })
 
   if (supplier.status !== 'PENDING_APPROVAL') {
-    return null;
+    return null
   }
 
   return (
@@ -90,6 +90,5 @@ export const SupplierApprovalQueueBanner: React.FC<SupplierApprovalQueueBannerPr
         onClose={() => setModalState((prev) => ({ ...prev, isOpen: false }))}
       />
     </>
-  );
-};
-
+  )
+}

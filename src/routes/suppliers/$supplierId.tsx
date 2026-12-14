@@ -4,41 +4,42 @@
  * @module routes/suppliers/$supplierId
  */
 
-import React, { useState } from 'react';
-import { createFileRoute, Link, useParams } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import i18n from '@/lib/i18n';
-import { generateSeoMeta } from '@/lib/seo/meta';
-import { formatLocaleNumber } from '@/lib/i18n/format';
-import { Button } from '@/components/ui/button';
+import { useQuery } from '@tanstack/react-query'
+import { createFileRoute, Link, useParams } from '@tanstack/react-router'
 import {
+  AlertCircle,
   ArrowLeft,
+  Award,
+  Boxes,
+  CreditCard,
+  FileText,
+  History,
+  MapPin,
+  ShoppingBag,
+  Tag,
   Truck,
   Users,
-  MapPin,
-  CreditCard,
-  Boxes,
-  Tag,
-  FileText,
-  Award,
-  ShoppingBag,
-  History,
-  AlertCircle,
-} from 'lucide-react';
-import { getSupplierServerFn } from '@/modules/suppliers/api/suppliers.api';
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
-import { SupplierOverviewTab } from '@/modules/suppliers/components/profile/SupplierOverviewTab';
-import { SupplierContactsTab } from '@/modules/suppliers/components/profile/SupplierContactsTab';
-import { SupplierAddressesTab } from '@/modules/suppliers/components/profile/SupplierAddressesTab';
-import { SupplierFinancialsTab } from '@/modules/suppliers/components/profile/SupplierFinancialsTab';
-import { SupplierProductsTab } from '@/modules/suppliers/components/profile/SupplierProductsTab';
-import { SupplierPricingTab } from '@/modules/suppliers/components/profile/SupplierPricingTab';
-import { SupplierDocumentsTab } from '@/modules/suppliers/components/profile/SupplierDocumentsTab';
-import { SupplierPurchasingTab } from '@/modules/suppliers/components/profile/SupplierPurchasingTab';
-import { SupplierEvaluationTab } from '@/modules/suppliers/components/profile/SupplierEvaluationTab';
-import { SupplierAuditTab } from '@/modules/suppliers/components/profile/SupplierAuditTab';
-import { SupplierApprovalQueueBanner } from '@/modules/suppliers/components/profile/SupplierApprovalQueueDialog';
+} from 'lucide-react'
+import type React from 'react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import i18n from '@/lib/i18n'
+import { formatLocaleNumber } from '@/lib/i18n/format'
+import { generateSeoMeta } from '@/lib/seo/meta'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
+import { getSupplierServerFn } from '@/modules/suppliers/api/suppliers.api'
+import { SupplierAddressesTab } from '@/modules/suppliers/components/profile/SupplierAddressesTab'
+import { SupplierApprovalQueueBanner } from '@/modules/suppliers/components/profile/SupplierApprovalQueueDialog'
+import { SupplierAuditTab } from '@/modules/suppliers/components/profile/SupplierAuditTab'
+import { SupplierContactsTab } from '@/modules/suppliers/components/profile/SupplierContactsTab'
+import { SupplierDocumentsTab } from '@/modules/suppliers/components/profile/SupplierDocumentsTab'
+import { SupplierEvaluationTab } from '@/modules/suppliers/components/profile/SupplierEvaluationTab'
+import { SupplierFinancialsTab } from '@/modules/suppliers/components/profile/SupplierFinancialsTab'
+import { SupplierOverviewTab } from '@/modules/suppliers/components/profile/SupplierOverviewTab'
+import { SupplierPricingTab } from '@/modules/suppliers/components/profile/SupplierPricingTab'
+import { SupplierProductsTab } from '@/modules/suppliers/components/profile/SupplierProductsTab'
+import { SupplierPurchasingTab } from '@/modules/suppliers/components/profile/SupplierPurchasingTab'
 
 export const Route = createFileRoute('/suppliers/$supplierId')({
   head: () => ({
@@ -48,7 +49,7 @@ export const Route = createFileRoute('/suppliers/$supplierId')({
     }),
   }),
   component: SupplierDetailPage,
-});
+})
 
 type TabType =
   | 'overview'
@@ -60,24 +61,26 @@ type TabType =
   | 'documents'
   | 'evaluation'
   | 'purchasing'
-  | 'audit';
+  | 'audit'
 
 function isForbiddenError(err: unknown): boolean {
-  if (!err || typeof err !== 'object') return false;
-  const anyErr = err as { statusCode?: number; code?: string; message?: string };
-  if (anyErr.statusCode === 403 || anyErr.code === 'FORBIDDEN') return true;
+  if (!err || typeof err !== 'object') return false
+  const anyErr = err as { statusCode?: number; code?: string; message?: string }
+  if (anyErr.statusCode === 403 || anyErr.code === 'FORBIDDEN') return true
   if (typeof anyErr.message === 'string') {
-    const upper = anyErr.message.toUpperCase();
-    return upper.includes('FORBIDDEN') || upper.includes('UNAUTHORIZED') || upper.includes('PERMISSION');
+    const upper = anyErr.message.toUpperCase()
+    return (
+      upper.includes('FORBIDDEN') || upper.includes('UNAUTHORIZED') || upper.includes('PERMISSION')
+    )
   }
-  return false;
+  return false
 }
 
 function SupplierDetailPage() {
-  const { t, i18n: activeI18n } = useTranslation('suppliers');
-  const { supplierId } = useParams({ from: '/suppliers/$supplierId' });
-  const [activeTab, setActiveTab] = useState<TabType>('overview');
-  const { hasPermission, isLoading: isAuthLoading } = useAuthorization();
+  const { t, i18n: activeI18n } = useTranslation('suppliers')
+  const { supplierId } = useParams({ from: '/suppliers/$supplierId' })
+  const [activeTab, setActiveTab] = useState<TabType>('overview')
+  const { hasPermission, isLoading: isAuthLoading } = useAuthorization()
 
   const {
     data: supplier,
@@ -86,14 +89,14 @@ function SupplierDetailPage() {
   } = useQuery({
     queryKey: ['supplier-detail', supplierId],
     queryFn: () => getSupplierServerFn({ data: supplierId }),
-  });
+  })
 
   if (isLoading || (isAuthLoading && !supplier)) {
     return (
       <div className="p-12 text-center text-muted-foreground text-sm">
         {t('detailPage.loading')}
       </div>
-    );
+    )
   }
 
   // Enforce 403 / RBAC check BEFORE 404 Not Found
@@ -118,7 +121,7 @@ function SupplierDetailPage() {
           <Link to="/suppliers">{t('detailPage.returnToDirectory')}</Link>
         </Button>
       </div>
-    );
+    )
   }
 
   if (error || !supplier) {
@@ -127,9 +130,7 @@ function SupplierDetailPage() {
         <div className="inline-flex p-3 rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/50">
           <AlertCircle className="h-6 w-6" />
         </div>
-        <h2 className="text-lg font-semibold text-foreground">
-          {t('detailPage.notFoundTitle')}
-        </h2>
+        <h2 className="text-lg font-semibold text-foreground">{t('detailPage.notFoundTitle')}</h2>
         <p className="text-sm text-muted-foreground">
           {t('detailPage.notFoundDesc', { id: supplierId })}
         </p>
@@ -137,13 +138,31 @@ function SupplierDetailPage() {
           <Link to="/suppliers">{t('detailPage.returnToDirectory')}</Link>
         </Button>
       </div>
-    );
+    )
   }
 
-  const allTabs: Array<{ id: TabType; label: string; icon: React.ElementType; count?: number; isVisible: boolean }> = [
+  const allTabs: Array<{
+    id: TabType
+    label: string
+    icon: React.ElementType
+    count?: number
+    isVisible: boolean
+  }> = [
     { id: 'overview', label: t('tabs.overview'), icon: Truck, isVisible: true },
-    { id: 'contacts', label: t('tabs.contacts'), icon: Users, count: supplier.contactsCount, isVisible: true },
-    { id: 'addresses', label: t('tabs.addresses'), icon: MapPin, count: supplier.addressesCount, isVisible: true },
+    {
+      id: 'contacts',
+      label: t('tabs.contacts'),
+      icon: Users,
+      count: supplier.contactsCount,
+      isVisible: true,
+    },
+    {
+      id: 'addresses',
+      label: t('tabs.addresses'),
+      icon: MapPin,
+      count: supplier.addressesCount,
+      isVisible: true,
+    },
     {
       id: 'financials',
       label: t('tabs.financials'),
@@ -155,12 +174,19 @@ function SupplierDetailPage() {
         hasPermission('suppliers.bank.manage') ||
         hasPermission('suppliers.supplier.manage'),
     },
-    { id: 'products', label: t('tabs.products'), icon: Boxes, count: supplier.productsCount, isVisible: true },
+    {
+      id: 'products',
+      label: t('tabs.products'),
+      icon: Boxes,
+      count: supplier.productsCount,
+      isVisible: true,
+    },
     {
       id: 'pricing',
       label: t('tabs.pricing'),
       icon: Tag,
-      isVisible: hasPermission('suppliers.price.manage') || hasPermission('suppliers.supplier.manage'),
+      isVisible:
+        hasPermission('suppliers.price.manage') || hasPermission('suppliers.supplier.manage'),
     },
     {
       id: 'documents',
@@ -184,9 +210,9 @@ function SupplierDetailPage() {
     },
     { id: 'purchasing', label: t('tabs.purchasing'), icon: ShoppingBag, isVisible: true },
     { id: 'audit', label: t('tabs.audit'), icon: History, isVisible: true },
-  ];
+  ]
 
-  const tabs = allTabs.filter((tabItem) => tabItem.isVisible);
+  const tabs = allTabs.filter((tabItem) => tabItem.isVisible)
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
@@ -232,8 +258,8 @@ function SupplierDetailPage() {
       <div className="border-b border-border">
         <nav className="flex space-x-1 overflow-x-auto scrollbar-none py-1">
           {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
+            const Icon = tab.icon
+            const isActive = activeTab === tab.id
             return (
               <button
                 type="button"
@@ -250,14 +276,16 @@ function SupplierDetailPage() {
                 {tab.count !== undefined && tab.count > 0 && (
                   <span
                     className={`ms-1 px-1.5 py-0.2 rounded-full text-[10px] font-semibold ${
-                      isActive ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'
+                      isActive
+                        ? 'bg-primary-foreground/20 text-primary-foreground'
+                        : 'bg-muted text-muted-foreground'
                     }`}
                   >
                     {formatLocaleNumber(tab.count, activeI18n.language)}
                   </span>
                 )}
               </button>
-            );
+            )
           })}
         </nav>
       </div>
@@ -276,5 +304,5 @@ function SupplierDetailPage() {
         {activeTab === 'audit' && <SupplierAuditTab supplier={supplier} />}
       </div>
     </div>
-  );
+  )
 }

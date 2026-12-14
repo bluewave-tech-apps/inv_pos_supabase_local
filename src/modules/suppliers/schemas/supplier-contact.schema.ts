@@ -4,7 +4,7 @@
  * @module modules/suppliers/schemas/supplier-contact.schema
  */
 
-import { z } from 'zod';
+import { z } from 'zod'
 
 export const CreateSupplierContactRequestSchema = z.object({
   supplierId: z.string().regex(/^\d+$/, 'Supplier ID must be numeric'),
@@ -16,8 +16,8 @@ export const CreateSupplierContactRequestSchema = z.object({
   mobile: z.string().max(50).nullable().optional(),
   isPrimary: z.boolean().default(false),
   notes: z.string().max(1000).nullable().optional(),
-});
-export type CreateSupplierContactRequestInput = z.input<typeof CreateSupplierContactRequestSchema>;
+})
+export type CreateSupplierContactRequestInput = z.input<typeof CreateSupplierContactRequestSchema>
 
 export const UpdateSupplierContactRequestSchema = z.object({
   id: z.string().regex(/^\d+$/, 'Contact ID must be numeric'),
@@ -31,6 +31,5 @@ export const UpdateSupplierContactRequestSchema = z.object({
   isPrimary: z.boolean().optional(),
   isActive: z.boolean().optional(),
   notes: z.string().max(1000).nullable().optional(),
-});
-export type UpdateSupplierContactRequestInput = z.infer<typeof UpdateSupplierContactRequestSchema>;
-
+})
+export type UpdateSupplierContactRequestInput = z.infer<typeof UpdateSupplierContactRequestSchema>

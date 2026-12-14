@@ -4,27 +4,28 @@
  * @module modules/suppliers/components/profile/BankAccountDialog
  */
 
-import React, { useEffect, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { AlertCircle, Lock } from 'lucide-react'
+import type React from 'react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { AlertCircle, Lock } from 'lucide-react';
-import { createSupplierBankAccountServerFn } from '../../api/supplier-banking.api';
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { createSupplierBankAccountServerFn } from '../../api/supplier-banking.api'
 
 interface BankAccountDialogProps {
-  supplierId: string;
-  isOpen: boolean;
-  onClose: () => void;
+  supplierId: string
+  isOpen: boolean
+  onClose: () => void
 }
 
 const INITIAL_BANK_FORM = {
@@ -35,28 +36,28 @@ const INITIAL_BANK_FORM = {
   swiftBic: '',
   branchCode: '',
   isPrimary: false,
-};
+}
 
 export const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
   supplierId,
   isOpen,
   onClose,
 }) => {
-  const { t } = useTranslation('suppliers');
-  const queryClient = useQueryClient();
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [formData, setFormData] = useState(INITIAL_BANK_FORM);
+  const { t } = useTranslation('suppliers')
+  const queryClient = useQueryClient()
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [formData, setFormData] = useState(INITIAL_BANK_FORM)
 
   useEffect(() => {
     if (isOpen) {
-      setErrorMsg(null);
-      setFormData(INITIAL_BANK_FORM);
+      setErrorMsg(null)
+      setFormData(INITIAL_BANK_FORM)
     }
-  }, [isOpen]);
+  }, [isOpen])
 
   const mutation = useMutation({
     mutationFn: async () => {
-      setErrorMsg(null);
+      setErrorMsg(null)
       return await createSupplierBankAccountServerFn({
         data: {
           supplierId,
@@ -68,21 +69,23 @@ export const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
           branchCode: formData.branchCode ? formData.branchCode.trim() : null,
           isPrimary: formData.isPrimary,
         },
-      });
+      })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-bank-accounts', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      toast.success(t('financials.bankDialog.savedToast'));
-      onClose();
+      queryClient.invalidateQueries({ queryKey: ['supplier-bank-accounts', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      toast.success(t('financials.bankDialog.savedToast'))
+      onClose()
     },
     onError: (err: unknown) => {
       const msg =
-        err instanceof Error && err.message ? err.message : t('financials.bankDialog.saveFailedError');
-      setErrorMsg(msg);
-      toast.error(msg);
+        err instanceof Error && err.message
+          ? err.message
+          : t('financials.bankDialog.saveFailedError')
+      setErrorMsg(msg)
+      toast.error(msg)
     },
-  });
+  })
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !mutation.isPending && onClose()}>
@@ -110,7 +113,8 @@ export const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="bankName" className="text-xs">
-                {t('financials.bankDialog.bankNameLabel')} <span className="text-destructive">*</span>
+                {t('financials.bankDialog.bankNameLabel')}{' '}
+                <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="bankName"
@@ -140,7 +144,8 @@ export const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="accountNumber" className="text-xs">
-                {t('financials.bankDialog.accountNumLabel')} <span className="text-destructive">*</span>
+                {t('financials.bankDialog.accountNumLabel')}{' '}
+                <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="accountNumber"
@@ -238,5 +243,5 @@ export const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-};
+  )
+}

@@ -1,33 +1,30 @@
-import React, { useState, useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Check, ChevronDown, Scale, Search, X } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import { formatLocaleNumber } from '@/lib/i18n/format';
+import { Check, ChevronDown, Scale, Search, X } from 'lucide-react'
+import type React from 'react'
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { formatLocaleNumber } from '@/lib/i18n/format'
+import { cn } from '@/lib/utils'
 
 export interface UomItem {
-  id: string;
-  code: string;
-  name: string;
-  symbol: string | null;
-  categoryName: string;
-  isBaseUnit: boolean;
-  factorToBase: string;
+  id: string
+  code: string
+  name: string
+  symbol: string | null
+  categoryName: string
+  isBaseUnit: boolean
+  factorToBase: string
 }
 
 interface UomComboboxProps {
-  uoms: UomItem[];
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  disabled?: boolean;
-  className?: string;
+  uoms: UomItem[]
+  value: string
+  onChange: (value: string) => void
+  placeholder?: string
+  disabled?: boolean
+  className?: string
 }
 
 export const UomCombobox: React.FC<UomComboboxProps> = ({
@@ -38,52 +35,52 @@ export const UomCombobox: React.FC<UomComboboxProps> = ({
   disabled = false,
   className,
 }) => {
-  const { t, i18n } = useTranslation('suppliers');
-  const resolvedPlaceholder = placeholder || t('products.uom.placeholder');
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const { t, i18n } = useTranslation('suppliers')
+  const resolvedPlaceholder = placeholder || t('products.uom.placeholder')
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const [selectedCategory, setSelectedCategory] = useState<string>('ALL')
 
   // Selected UOM
   const selectedUom = useMemo(() => {
-    return uoms.find((u) => u.id === value);
-  }, [uoms, value]);
+    return uoms.find((u) => u.id === value)
+  }, [uoms, value])
 
   // Unique categories
   const categories = useMemo(() => {
-    const set = new Set<string>();
+    const set = new Set<string>()
     uoms.forEach((u) => {
-      if (u.categoryName) set.add(u.categoryName);
-    });
-    return Array.from(set).sort();
-  }, [uoms]);
+      if (u.categoryName) set.add(u.categoryName)
+    })
+    return Array.from(set).sort()
+  }, [uoms])
 
   // Filtered list
   const filteredUoms = useMemo(() => {
-    let list = uoms;
+    let list = uoms
 
     if (selectedCategory !== 'ALL') {
-      list = list.filter((u) => u.categoryName === selectedCategory);
+      list = list.filter((u) => u.categoryName === selectedCategory)
     }
 
     if (search.trim()) {
-      const q = search.toLowerCase().trim();
+      const q = search.toLowerCase().trim()
       list = list.filter(
         (u) =>
           u.name.toLowerCase().includes(q) ||
           u.code.toLowerCase().includes(q) ||
           (u.symbol && u.symbol.toLowerCase().includes(q)) ||
-          u.categoryName.toLowerCase().includes(q)
-      );
+          u.categoryName.toLowerCase().includes(q),
+      )
     }
 
-    return list;
-  }, [uoms, selectedCategory, search]);
+    return list
+  }, [uoms, selectedCategory, search])
 
   const handleSelect = (uomId: string) => {
-    onChange(uomId);
-    setOpen(false);
-  };
+    onChange(uomId)
+    setOpen(false)
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -96,7 +93,7 @@ export const UomCombobox: React.FC<UomComboboxProps> = ({
             'w-full justify-between text-start font-normal h-9 px-3 text-xs bg-background border-input hover:bg-muted/50 transition-colors',
             !selectedUom && 'text-muted-foreground',
             disabled && 'opacity-50 cursor-not-allowed',
-            className
+            className,
           )}
         >
           <div className="flex items-center gap-2 truncate">
@@ -155,7 +152,7 @@ export const UomCombobox: React.FC<UomComboboxProps> = ({
                 'px-2 py-0.5 rounded-full text-[10px] font-medium whitespace-nowrap transition-colors border',
                 selectedCategory === 'ALL'
                   ? 'bg-primary text-primary-foreground border-primary'
-                  : 'bg-background hover:bg-muted text-muted-foreground border-border'
+                  : 'bg-background hover:bg-muted text-muted-foreground border-border',
               )}
             >
               {t('products.uom.allCount', {
@@ -163,8 +160,8 @@ export const UomCombobox: React.FC<UomComboboxProps> = ({
               })}
             </button>
             {categories.map((cat) => {
-              const count = uoms.filter((u) => u.categoryName === cat).length;
-              const isSelected = selectedCategory === cat;
+              const count = uoms.filter((u) => u.categoryName === cat).length
+              const isSelected = selectedCategory === cat
               return (
                 <button
                   key={cat}
@@ -174,12 +171,12 @@ export const UomCombobox: React.FC<UomComboboxProps> = ({
                     'px-2 py-0.5 rounded-full text-[10px] font-medium whitespace-nowrap transition-colors border',
                     isSelected
                       ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-background hover:bg-muted text-muted-foreground border-border'
+                      : 'bg-background hover:bg-muted text-muted-foreground border-border',
                   )}
                 >
                   {cat} ({formatLocaleNumber(count, i18n.language)})
                 </button>
-              );
+              )
             })}
           </div>
         </div>
@@ -192,11 +189,11 @@ export const UomCombobox: React.FC<UomComboboxProps> = ({
             </div>
           ) : (
             filteredUoms.map((u) => {
-              const isSelected = u.id === value;
+              const isSelected = u.id === value
               const factorLabel = formatLocaleNumber(
                 parseFloat(u.factorToBase) === 1 ? 1 : u.factorToBase,
-                i18n.language
-              );
+                i18n.language,
+              )
               return (
                 <button
                   key={u.id}
@@ -204,7 +201,7 @@ export const UomCombobox: React.FC<UomComboboxProps> = ({
                   onClick={() => handleSelect(u.id)}
                   className={cn(
                     'w-full text-start p-2 rounded-sm flex items-center justify-between text-xs transition-colors hover:bg-muted/70',
-                    isSelected && 'bg-primary/10 text-primary font-medium'
+                    isSelected && 'bg-primary/10 text-primary font-medium',
                   )}
                 >
                   <div className="space-y-0.5 min-w-0 pe-2">
@@ -238,12 +235,11 @@ export const UomCombobox: React.FC<UomComboboxProps> = ({
                     {isSelected && <Check className="h-3.5 w-3.5 text-primary font-bold" />}
                   </div>
                 </button>
-              );
+              )
             })
           )}
         </div>
       </PopoverContent>
     </Popover>
-  );
-};
-
+  )
+}

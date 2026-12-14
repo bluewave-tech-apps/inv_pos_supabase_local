@@ -37,7 +37,7 @@ export function ResetPasswordForm() {
     }
   }, [])
 
-  const schema = useMemo(() => createResetPasswordSchema((key) => t(key)), [t, i18n.language])
+  const schema = useMemo(() => createResetPasswordSchema((key) => t(key)), [t])
 
   const {
     register,

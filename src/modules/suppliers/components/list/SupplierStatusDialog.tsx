@@ -4,29 +4,30 @@
  * @module modules/suppliers/components/list/SupplierStatusDialog
  */
 
-import React, { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { AlertCircle, CheckCircle2, ShieldAlert } from 'lucide-react'
+import type React from 'react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
   DialogDescription,
   DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { AlertCircle, CheckCircle2, ShieldAlert } from 'lucide-react';
-import type { SupplierStatus } from '../../types/supplier.types';
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import type { SupplierStatus } from '../../types/supplier.types'
 
 interface SupplierStatusDialogProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onConfirm: (toStatus: SupplierStatus, reason: string) => Promise<void>;
-  supplierId: string;
-  supplierName: string;
-  currentStatus: SupplierStatus;
-  targetStatus: SupplierStatus;
-  isLoading?: boolean;
+  isOpen: boolean
+  onClose: () => void
+  onConfirm: (toStatus: SupplierStatus, reason: string) => Promise<void>
+  supplierId: string
+  supplierName: string
+  currentStatus: SupplierStatus
+  targetStatus: SupplierStatus
+  isLoading?: boolean
 }
 
 export const SupplierStatusDialog: React.FC<SupplierStatusDialogProps> = ({
@@ -38,38 +39,36 @@ export const SupplierStatusDialog: React.FC<SupplierStatusDialogProps> = ({
   targetStatus,
   isLoading = false,
 }) => {
-  const { t } = useTranslation('suppliers');
-  const [reason, setReason] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const { t } = useTranslation('suppliers')
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (isOpen) {
-      setReason('');
-      setError(null);
+      setReason('')
+      setError(null)
     }
-  }, [isOpen, targetStatus]);
+  }, [isOpen, targetStatus])
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+    e.preventDefault()
     if (!reason.trim() || reason.trim().length < 5) {
-      setError(t('statusDialog.reasonMinError'));
-      return;
+      setError(t('statusDialog.reasonMinError'))
+      return
     }
-    setError(null);
+    setError(null)
     try {
-      await onConfirm(targetStatus, reason.trim());
-      setReason('');
-      onClose();
+      await onConfirm(targetStatus, reason.trim())
+      setReason('')
+      onClose()
     } catch (err: unknown) {
-      setError(
-        err instanceof Error && err.message ? err.message : t('statusDialog.failedError')
-      );
+      setError(err instanceof Error && err.message ? err.message : t('statusDialog.failedError'))
     }
-  };
+  }
 
-  const isSevere = targetStatus === 'BLOCKED' || targetStatus === 'SUSPENDED';
-  const currentLabel = t(`enums.supplierStatus.${currentStatus}`, { defaultValue: currentStatus });
-  const targetLabel = t(`enums.supplierStatus.${targetStatus}`, { defaultValue: targetStatus });
+  const isSevere = targetStatus === 'BLOCKED' || targetStatus === 'SUSPENDED'
+  const currentLabel = t(`enums.supplierStatus.${currentStatus}`, { defaultValue: currentStatus })
+  const targetLabel = t(`enums.supplierStatus.${targetStatus}`, { defaultValue: targetStatus })
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isLoading && onClose()}>
@@ -110,14 +109,12 @@ export const SupplierStatusDialog: React.FC<SupplierStatusDialogProps> = ({
               placeholder={t('statusDialog.reasonPlaceholder')}
               value={reason}
               onChange={(e) => {
-                setReason(e.target.value);
-                if (error) setError(null);
+                setReason(e.target.value)
+                if (error) setError(null)
               }}
               required
             />
-            <p className="text-[11px] text-muted-foreground mt-1">
-              {t('statusDialog.auditHint')}
-            </p>
+            <p className="text-[11px] text-muted-foreground mt-1">{t('statusDialog.auditHint')}</p>
           </div>
 
           <DialogFooter className="pt-2">
@@ -137,6 +134,5 @@ export const SupplierStatusDialog: React.FC<SupplierStatusDialogProps> = ({
         </form>
       </DialogContent>
     </Dialog>
-  );
-};
-
+  )
+}

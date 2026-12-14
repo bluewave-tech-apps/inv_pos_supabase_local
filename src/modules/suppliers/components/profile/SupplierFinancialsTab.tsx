@@ -4,53 +4,54 @@
  * @module modules/suppliers/components/profile/SupplierFinancialsTab
  */
 
-import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Plus, ShieldCheck } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query'
+import { Plus, ShieldCheck } from 'lucide-react'
+import type React from 'react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 import {
   getSupplierCreditExposureServerFn,
   listSupplierBankAccountsServerFn,
-} from '../../api/supplier-banking.api';
-import { CreditExposureGauge } from './CreditExposureGauge';
-import { FinancialTermsCard } from './FinancialTermsCard';
-import { SupplierBankAccountsTable } from './SupplierBankAccountsTable';
-import { BankAccountDialog } from './BankAccountDialog';
-import type { SupplierDetailDTO } from '../../types/supplier.types';
-import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
+} from '../../api/supplier-banking.api'
+import type { SupplierDetailDTO } from '../../types/supplier.types'
+import { BankAccountDialog } from './BankAccountDialog'
+import { CreditExposureGauge } from './CreditExposureGauge'
+import { FinancialTermsCard } from './FinancialTermsCard'
+import { SupplierBankAccountsTable } from './SupplierBankAccountsTable'
 
 interface SupplierFinancialsTabProps {
-  supplier: SupplierDetailDTO;
+  supplier: SupplierDetailDTO
 }
 
 export const SupplierFinancialsTab: React.FC<SupplierFinancialsTabProps> = ({ supplier }) => {
-  const { t } = useTranslation('suppliers');
-  const companyCurrency = useCompanyCurrency();
-  const { hasPermission } = useAuthorization();
+  const { t } = useTranslation('suppliers')
+  const companyCurrency = useCompanyCurrency()
+  const { hasPermission } = useAuthorization()
   const canViewBanks =
-    hasPermission('suppliers.bank.view') || hasPermission('suppliers.bank.manage');
-  const canManageBanks = hasPermission('suppliers.bank.manage');
-  const [isBankDialogOpen, setIsBankDialogOpen] = useState(false);
+    hasPermission('suppliers.bank.view') || hasPermission('suppliers.bank.manage')
+  const canManageBanks = hasPermission('suppliers.bank.manage')
+  const [isBankDialogOpen, setIsBankDialogOpen] = useState(false)
 
   // Fetch real-time credit exposure
   const { data: exposure } = useQuery({
     queryKey: ['supplier-credit-exposure', supplier.id],
     queryFn: async () => {
-      return await getSupplierCreditExposureServerFn({ data: supplier.id });
+      return await getSupplierCreditExposureServerFn({ data: supplier.id })
     },
-  });
+  })
 
   // Fetch bank accounts
   const { data: bankAccounts = [], isLoading: isLoadingBanks } = useQuery({
     queryKey: ['supplier-bank-accounts', supplier.id],
     queryFn: async () => {
-      return await listSupplierBankAccountsServerFn({ data: supplier.id });
+      return await listSupplierBankAccountsServerFn({ data: supplier.id })
     },
     enabled: canViewBanks,
-  });
+  })
 
   return (
     <div className="space-y-6">
@@ -95,10 +96,7 @@ export const SupplierFinancialsTab: React.FC<SupplierFinancialsTabProps> = ({ su
                 {t('financials.loadingAccounts')}
               </div>
             ) : (
-              <SupplierBankAccountsTable
-                supplierId={supplier.id}
-                bankAccounts={bankAccounts}
-              />
+              <SupplierBankAccountsTable supplierId={supplier.id} bankAccounts={bankAccounts} />
             )}
           </CardContent>
         </Card>
@@ -111,6 +109,5 @@ export const SupplierFinancialsTab: React.FC<SupplierFinancialsTabProps> = ({ su
         onClose={() => setIsBankDialogOpen(false)}
       />
     </div>
-  );
-};
-
+  )
+}

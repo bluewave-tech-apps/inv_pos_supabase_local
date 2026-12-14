@@ -4,20 +4,20 @@
  * @module modules/suppliers/services/supplier-credit.service
  */
 
-import { prisma } from '@/lib/db/prisma';
-import { Decimal } from 'decimal.js';
+import { Decimal } from 'decimal.js'
+import { prisma } from '@/lib/db/prisma'
 import {
-  UpdateSupplierFinancialsSchema,
   type UpdateSupplierFinancialsInput,
-} from '../schemas/supplier-financials.schema';
-import { SupplierAuditService } from './supplier-audit.service';
-import type { SupplierFinancialExposureDTO, SupplierDetailDTO } from '../types/supplier.types';
+  UpdateSupplierFinancialsSchema,
+} from '../schemas/supplier-financials.schema'
+import type { SupplierDetailDTO, SupplierFinancialExposureDTO } from '../types/supplier.types'
+import { SupplierAuditService } from './supplier-audit.service'
 
 export class SupplierCreditService {
-  private auditService: SupplierAuditService;
+  private auditService: SupplierAuditService
 
   constructor() {
-    this.auditService = new SupplierAuditService();
+    this.auditService = new SupplierAuditService()
   }
 
   /**
@@ -25,14 +25,14 @@ export class SupplierCreditService {
    */
   async updateFinancialTerms(
     input: UpdateSupplierFinancialsInput,
-    context: { companyId: bigint; employeeId: bigint }
+    context: { companyId: bigint; employeeId: bigint },
   ) {
-    const validated = UpdateSupplierFinancialsSchema.parse(input);
-    const supplierId = BigInt(validated.supplierId);
+    const validated = UpdateSupplierFinancialsSchema.parse(input)
+    const supplierId = BigInt(validated.supplierId)
 
     const existing = await prisma.supplier.findFirstOrThrow({
       where: { id: supplierId, companyId: context.companyId },
-    });
+    })
 
     const updated = await prisma.supplier.update({
       where: { id: supplierId },
@@ -43,16 +43,16 @@ export class SupplierCreditService {
         creditRating: validated.creditRating || null,
         paymentTerms: validated.paymentTerms || null,
       },
-    });
+    })
 
     await this.auditService.logSecurityEvent({
       supplierId,
       action: 'FINANCIAL_TERMS_UPDATED',
       actorEmployeeId: context.employeeId,
       details: `Updated financial terms: mode=${validated.paymentMode}, limit=${validated.creditLimit}, period=${validated.creditPeriodDays}d`,
-    });
+    })
 
-    return updated;
+    return updated
   }
 
   /**
@@ -60,7 +60,7 @@ export class SupplierCreditService {
    */
   async getCreditExposure(
     supplierId: bigint,
-    companyId: bigint
+    companyId: bigint,
   ): Promise<SupplierFinancialExposureDTO> {
     const supplier = await prisma.supplier.findFirstOrThrow({
       where: { id: supplierId, companyId },
@@ -70,7 +70,7 @@ export class SupplierCreditService {
         creditPeriodDays: true,
         paymentMode: true,
       },
-    });
+    })
 
     // Aggregate open commitments from Purchase Orders in active lifecycle
     const openOrders = await prisma.purchaseOrder.findMany({
@@ -82,26 +82,27 @@ export class SupplierCreditService {
       select: {
         grandTotal: true,
       },
-    });
+    })
 
-    const creditLimit = new Decimal(supplier.creditLimit.toString());
-    const creditPeriodDays = supplier.creditPeriodDays;
+    const creditLimit = new Decimal(supplier.creditLimit.toString())
+    const creditPeriodDays = supplier.creditPeriodDays
 
-    let totalOpenCommitments = new Decimal(0);
+    let totalOpenCommitments = new Decimal(0)
     for (const order of openOrders) {
-      totalOpenCommitments = totalOpenCommitments.plus(order.grandTotal.toString());
+      totalOpenCommitments = totalOpenCommitments.plus(order.grandTotal.toString())
     }
 
-    const availableCredit = creditLimit.minus(totalOpenCommitments);
-    const isCreditExceeded = creditLimit.greaterThan(0) && totalOpenCommitments.greaterThan(creditLimit);
+    const availableCredit = creditLimit.minus(totalOpenCommitments)
+    const isCreditExceeded =
+      creditLimit.greaterThan(0) && totalOpenCommitments.greaterThan(creditLimit)
 
-    let creditUtilizationPercent = 0;
+    let creditUtilizationPercent = 0
     if (creditLimit.greaterThan(0)) {
       creditUtilizationPercent = totalOpenCommitments
         .dividedBy(creditLimit)
         .times(100)
         .toDecimalPlaces(2)
-        .toNumber();
+        .toNumber()
     }
 
     return {
@@ -114,7 +115,7 @@ export class SupplierCreditService {
       creditUtilizationPercent,
       unpaidInvoicesTotal: '0.0000',
       pendingDeliveriesTotal: totalOpenCommitments.toFixed(4),
-    };
+    }
   }
 
   /**
@@ -123,21 +124,21 @@ export class SupplierCreditService {
   async checkCreditLimitBeforeOrder(
     supplierId: bigint,
     companyId: bigint,
-    newOrderAmount: Decimal
+    newOrderAmount: Decimal,
   ): Promise<{
-    allowed: boolean;
-    isWarning: boolean;
-    currentExposure: Decimal;
-    remainingCredit: Decimal;
-    variance: Decimal;
-    message?: string;
+    allowed: boolean
+    isWarning: boolean
+    currentExposure: Decimal
+    remainingCredit: Decimal
+    variance: Decimal
+    message?: string
   }> {
-    const exposure = await this.getCreditExposure(supplierId, companyId);
-    const creditLimit = new Decimal(exposure.creditLimit);
-    const currentExposure = new Decimal(exposure.totalOpenCommitments);
-    const projectedExposure = currentExposure.plus(newOrderAmount);
-    const remainingCredit = creditLimit.minus(currentExposure);
-    const variance = projectedExposure.minus(creditLimit);
+    const exposure = await this.getCreditExposure(supplierId, companyId)
+    const creditLimit = new Decimal(exposure.creditLimit)
+    const currentExposure = new Decimal(exposure.totalOpenCommitments)
+    const projectedExposure = currentExposure.plus(newOrderAmount)
+    const remainingCredit = creditLimit.minus(currentExposure)
+    const variance = projectedExposure.minus(creditLimit)
 
     if (creditLimit.isZero()) {
       return {
@@ -146,10 +147,10 @@ export class SupplierCreditService {
         currentExposure,
         remainingCredit: new Decimal(0),
         variance: new Decimal(0),
-      };
+      }
     }
 
-    const isBreached = projectedExposure.greaterThan(creditLimit);
+    const isBreached = projectedExposure.greaterThan(creditLimit)
 
     return {
       allowed: !isBreached,
@@ -160,7 +161,6 @@ export class SupplierCreditService {
       message: isBreached
         ? `Order of ${newOrderAmount.toFixed(2)} exceeds supplier credit limit by ${variance.toFixed(2)} (Limit: ${creditLimit.toFixed(2)}, Current: ${currentExposure.toFixed(2)})`
         : undefined,
-    };
+    }
   }
 }
-

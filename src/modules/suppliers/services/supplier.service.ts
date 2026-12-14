@@ -5,30 +5,30 @@
  * @module modules/suppliers/services/supplier.service
  */
 
-import Decimal from 'decimal.js';
-import { prisma } from '@/lib/db/prisma';
-import type {
-  SupplierStatus,
-  SupplierDetailDTO,
-  SupplierListItemDTO,
-  SupplierListSummaryDTO,
-  SupplierStatusHistoryDTO,
-  CreateSupplierRequest,
-  UpdateSupplierRequest,
-  TransitionSupplierStatusRequest,
-  SupplierFilter,
-} from '../types/supplier.types';
+import Decimal from 'decimal.js'
+import { prisma } from '@/lib/db/prisma'
 import {
   CreateSupplierRequestSchema,
-  UpdateSupplierRequestSchema,
-  TransitionSupplierStatusRequestSchema,
   SupplierFilterSchema,
-} from '../schemas/supplier.schema';
-import { parseBigIntId } from '../utils/supplier-auth.server';
-import { SupplierAuditService } from './supplier-audit.service';
+  TransitionSupplierStatusRequestSchema,
+  UpdateSupplierRequestSchema,
+} from '../schemas/supplier.schema'
+import type {
+  CreateSupplierRequest,
+  SupplierDetailDTO,
+  SupplierFilter,
+  SupplierListItemDTO,
+  SupplierListSummaryDTO,
+  SupplierStatus,
+  SupplierStatusHistoryDTO,
+  TransitionSupplierStatusRequest,
+  UpdateSupplierRequest,
+} from '../types/supplier.types'
+import { parseBigIntId } from '../utils/supplier-auth.server'
+import { SupplierAuditService } from './supplier-audit.service'
 
 export class SupplierService {
-  private auditService = new SupplierAuditService();
+  private auditService = new SupplierAuditService()
 
   /**
    * Allowed state machine transitions
@@ -40,27 +40,27 @@ export class SupplierService {
     INACTIVE: ['PENDING_APPROVAL'],
     SUSPENDED: ['ACTIVE', 'BLOCKED'],
     BLOCKED: ['ACTIVE'],
-  };
+  }
 
   /**
    * Register a new supplier in DRAFT status
    */
   async createSupplier(
     request: Omit<CreateSupplierRequest, 'companyId'> & { companyId?: string },
-    _employeeId?: string | null
+    _employeeId?: string | null,
   ): Promise<SupplierDetailDTO> {
-    const validated = CreateSupplierRequestSchema.parse(request);
+    const validated = CreateSupplierRequestSchema.parse(request)
     if (!validated.companyId) {
-      throw new Error('Company context is required');
+      throw new Error('Company context is required')
     }
-    const companyId = parseBigIntId(validated.companyId, 'companyId');
+    const companyId = parseBigIntId(validated.companyId, 'companyId')
 
     // 1. Verify code uniqueness
     const existingCode = await prisma.supplier.findFirst({
       where: { code: validated.code },
-    });
+    })
     if (existingCode) {
-      throw new Error(`Supplier with code '${validated.code}' already exists`);
+      throw new Error(`Supplier with code '${validated.code}' already exists`)
     }
 
     // 2. Verify tax number uniqueness within company if provided
@@ -70,34 +70,38 @@ export class SupplierService {
           companyId,
           taxNumber: validated.taxNumber.trim(),
         },
-      });
+      })
       if (existingTax) {
-        throw new Error(`Tax number '${validated.taxNumber}' already registered for another supplier`);
+        throw new Error(
+          `Tax number '${validated.taxNumber}' already registered for another supplier`,
+        )
       }
     }
 
     // 3. Category validation (scoped by companyId)
-    const categoryId = validated.categoryId ? parseBigIntId(validated.categoryId, 'categoryId') : null;
+    const categoryId = validated.categoryId
+      ? parseBigIntId(validated.categoryId, 'categoryId')
+      : null
     if (categoryId) {
       const cat = await prisma.supplierCategory.findFirst({
         where: { id: categoryId, companyId },
-      });
+      })
       if (!cat) {
-        throw new Error('Assigned category does not exist in your company');
+        throw new Error('Assigned category does not exist in your company')
       }
     }
 
-    const creditLimitDecimal = new Decimal(validated.creditLimit || '0.0000');
+    const creditLimitDecimal = new Decimal(validated.creditLimit || '0.0000')
     let currencyId = validated.currencyId
       ? Number(parseBigIntId(validated.currencyId, 'currencyId'))
-      : null;
+      : null
     if (!currencyId) {
       const company = await prisma.company.findUnique({
         where: { id: companyId },
         select: { defaultCurrencyId: true },
-      });
+      })
       if (company?.defaultCurrencyId) {
-        currencyId = company.defaultCurrencyId;
+        currencyId = company.defaultCurrencyId
       }
     }
 
@@ -139,9 +143,9 @@ export class SupplierService {
           },
         },
       },
-    });
+    })
 
-    return this.mapToDetailDTO(created);
+    return this.mapToDetailDTO(created)
   }
 
   /**
@@ -149,22 +153,22 @@ export class SupplierService {
    */
   async updateSupplier(
     request: UpdateSupplierRequest,
-    _employeeId?: string | null
+    _employeeId?: string | null,
   ): Promise<SupplierDetailDTO> {
-    const validated = UpdateSupplierRequestSchema.parse(request);
-    const id = parseBigIntId(validated.id, 'supplierId');
+    const validated = UpdateSupplierRequestSchema.parse(request)
+    const id = parseBigIntId(validated.id, 'supplierId')
     const scopedCompanyId = validated.companyId
       ? parseBigIntId(validated.companyId, 'companyId')
-      : undefined;
+      : undefined
 
     const existing = await prisma.supplier.findFirst({
       where: {
         id,
         ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),
       },
-    });
+    })
     if (!existing) {
-      throw new Error('Supplier not found in your company');
+      throw new Error('Supplier not found in your company')
     }
 
     // Check taxNumber uniqueness if changing
@@ -175,46 +179,49 @@ export class SupplierService {
           taxNumber: validated.taxNumber.trim(),
           id: { not: id },
         },
-      });
+      })
       if (taxConflict) {
-        throw new Error(`Tax number '${validated.taxNumber}' already registered for another supplier`);
+        throw new Error(
+          `Tax number '${validated.taxNumber}' already registered for another supplier`,
+        )
       }
     }
 
-    const data: Record<string, unknown> = {};
-    if (validated.name !== undefined) data.name = validated.name;
-    if (validated.legalName !== undefined) data.legalName = validated.legalName;
-    if (validated.supplierType !== undefined) data.supplierType = validated.supplierType;
+    const data: Record<string, unknown> = {}
+    if (validated.name !== undefined) data.name = validated.name
+    if (validated.legalName !== undefined) data.legalName = validated.legalName
+    if (validated.supplierType !== undefined) data.supplierType = validated.supplierType
     if (validated.categoryId !== undefined) {
       if (validated.categoryId) {
-        const catId = parseBigIntId(validated.categoryId, 'categoryId');
+        const catId = parseBigIntId(validated.categoryId, 'categoryId')
         const cat = await prisma.supplierCategory.findFirst({
           where: { id: catId, companyId: existing.companyId },
-        });
+        })
         if (!cat) {
-          throw new Error('Assigned category does not exist in your company');
+          throw new Error('Assigned category does not exist in your company')
         }
-        data.categoryId = catId;
+        data.categoryId = catId
       } else {
-        data.categoryId = null;
+        data.categoryId = null
       }
     }
-    if (validated.taxNumber !== undefined) data.taxNumber = validated.taxNumber;
-    if (validated.commercialRegister !== undefined) data.commercialRegister = validated.commercialRegister;
+    if (validated.taxNumber !== undefined) data.taxNumber = validated.taxNumber
+    if (validated.commercialRegister !== undefined)
+      data.commercialRegister = validated.commercialRegister
     if (validated.currencyId !== undefined) {
       data.currencyId = validated.currencyId
         ? Number(parseBigIntId(validated.currencyId, 'currencyId'))
-        : null;
+        : null
     }
-    if (validated.paymentMode !== undefined) data.paymentMode = validated.paymentMode;
-    if (validated.paymentTerms !== undefined) data.paymentTerms = validated.paymentTerms;
-    if (validated.creditLimit !== undefined) data.creditLimit = new Decimal(validated.creditLimit);
-    if (validated.creditPeriodDays !== undefined) data.creditPeriodDays = validated.creditPeriodDays;
-    if (validated.website !== undefined) data.website = validated.website || null;
-    if (validated.email !== undefined) data.email = validated.email || null;
-    if (validated.phone !== undefined) data.phone = validated.phone || null;
-    if (validated.notes !== undefined) data.notes = validated.notes;
-    if (validated.isActive !== undefined) data.isActive = validated.isActive;
+    if (validated.paymentMode !== undefined) data.paymentMode = validated.paymentMode
+    if (validated.paymentTerms !== undefined) data.paymentTerms = validated.paymentTerms
+    if (validated.creditLimit !== undefined) data.creditLimit = new Decimal(validated.creditLimit)
+    if (validated.creditPeriodDays !== undefined) data.creditPeriodDays = validated.creditPeriodDays
+    if (validated.website !== undefined) data.website = validated.website || null
+    if (validated.email !== undefined) data.email = validated.email || null
+    if (validated.phone !== undefined) data.phone = validated.phone || null
+    if (validated.notes !== undefined) data.notes = validated.notes
+    if (validated.isActive !== undefined) data.isActive = validated.isActive
 
     const updated = await prisma.supplier.update({
       where: { id },
@@ -234,9 +241,9 @@ export class SupplierService {
           },
         },
       },
-    });
+    })
 
-    return this.mapToDetailDTO(updated);
+    return this.mapToDetailDTO(updated)
   }
 
   /**
@@ -245,36 +252,36 @@ export class SupplierService {
   async transitionStatus(
     request: TransitionSupplierStatusRequest,
     employeeId: string,
-    companyId?: string
+    companyId?: string,
   ): Promise<SupplierDetailDTO> {
-    const validated = TransitionSupplierStatusRequestSchema.parse(request);
-    const supplierId = parseBigIntId(validated.supplierId, 'supplierId');
-    const actorEmpId = parseBigIntId(employeeId, 'employeeId');
-    const scopedCompanyId = companyId ? parseBigIntId(companyId, 'companyId') : undefined;
+    const validated = TransitionSupplierStatusRequestSchema.parse(request)
+    const supplierId = parseBigIntId(validated.supplierId, 'supplierId')
+    const actorEmpId = parseBigIntId(employeeId, 'employeeId')
+    const scopedCompanyId = companyId ? parseBigIntId(companyId, 'companyId') : undefined
 
     const supplier = await prisma.supplier.findFirst({
       where: {
         id: supplierId,
         ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),
       },
-    });
+    })
     if (!supplier) {
-      throw new Error('Supplier not found in your company');
+      throw new Error('Supplier not found in your company')
     }
 
-    const currentStatus = supplier.status as SupplierStatus;
-    const toStatus = validated.toStatus;
+    const currentStatus = supplier.status as SupplierStatus
+    const toStatus = validated.toStatus
 
     if (currentStatus === toStatus) {
-      throw new Error(`Supplier is already in status '${toStatus}'`);
+      throw new Error(`Supplier is already in status '${toStatus}'`)
     }
 
     // Verify valid transition in state machine
-    const allowedTargets = SupplierService.VALID_TRANSITIONS[currentStatus] || [];
+    const allowedTargets = SupplierService.VALID_TRANSITIONS[currentStatus] || []
     if (!allowedTargets.includes(toStatus)) {
       throw new Error(
-        `Invalid status transition from '${currentStatus}' to '${toStatus}'. Permitted transitions: ${allowedTargets.join(', ')}`
-      );
+        `Invalid status transition from '${currentStatus}' to '${toStatus}'. Permitted transitions: ${allowedTargets.join(', ')}`,
+      )
     }
 
     // Execute state transition atomically with status history logging
@@ -301,7 +308,7 @@ export class SupplierService {
             },
           },
         },
-      });
+      })
 
       await tx.supplierStatusHistory.create({
         data: {
@@ -311,10 +318,10 @@ export class SupplierService {
           reason: validated.reason,
           changedByEmployeeId: actorEmpId,
         },
-      });
+      })
 
-      return s;
-    });
+      return s
+    })
 
     // Log security event only (status history already recorded atomically inside transaction)
     await this.auditService.logStatusTransition({
@@ -324,18 +331,18 @@ export class SupplierService {
       reason: validated.reason,
       employeeId,
       recordHistory: false,
-    });
+    })
 
-    const stats = await this.loadDetailStats(supplierId, updated.status);
-    return this.mapToDetailDTO(updated, stats);
+    const stats = await this.loadDetailStats(supplierId, updated.status)
+    return this.mapToDetailDTO(updated, stats)
   }
 
   /**
    * Get single supplier detail by ID (scoped to company when provided)
    */
   async getSupplierById(id: string, companyId?: string): Promise<SupplierDetailDTO | null> {
-    const supplierId = parseBigIntId(id, 'supplierId');
-    const scopedCompanyId = companyId ? parseBigIntId(companyId, 'companyId') : undefined;
+    const supplierId = parseBigIntId(id, 'supplierId')
+    const scopedCompanyId = companyId ? parseBigIntId(companyId, 'companyId') : undefined
 
     const supplier = await prisma.supplier.findFirst({
       where: {
@@ -358,50 +365,50 @@ export class SupplierService {
           },
         },
       },
-    });
+    })
 
-    if (!supplier) return null;
-    const stats = await this.loadDetailStats(supplier.id, supplier.status);
-    return this.mapToDetailDTO(supplier, stats);
+    if (!supplier) return null
+    const stats = await this.loadDetailStats(supplier.id, supplier.status)
+    return this.mapToDetailDTO(supplier, stats)
   }
 
   /**
    * Query suppliers catalog with filtering, sorting, and pagination + tenant KPI summary
    */
   async listSuppliers(filter: SupplierFilter): Promise<{
-    items: SupplierListItemDTO[];
-    total: number;
-    page: number;
-    limit: number;
-    totalPages: number;
-    summary: SupplierListSummaryDTO;
+    items: SupplierListItemDTO[]
+    total: number
+    page: number
+    limit: number
+    totalPages: number
+    summary: SupplierListSummaryDTO
   }> {
-    const validated = SupplierFilterSchema.parse(filter || {});
-    const where: Record<string, unknown> = {};
-    const tenantWhere: Record<string, unknown> = {};
+    const validated = SupplierFilterSchema.parse(filter || {})
+    const where: Record<string, unknown> = {}
+    const tenantWhere: Record<string, unknown> = {}
 
     if (validated.companyId) {
-      const cid = parseBigIntId(validated.companyId, 'companyId');
-      where.companyId = cid;
-      tenantWhere.companyId = cid;
+      const cid = parseBigIntId(validated.companyId, 'companyId')
+      where.companyId = cid
+      tenantWhere.companyId = cid
     }
     if (validated.status) {
-      where.status = validated.status;
+      where.status = validated.status
     }
     if (validated.categoryId) {
-      where.categoryId = parseBigIntId(validated.categoryId, 'categoryId');
+      where.categoryId = parseBigIntId(validated.categoryId, 'categoryId')
     }
     if (validated.supplierType) {
-      where.supplierType = validated.supplierType;
+      where.supplierType = validated.supplierType
     }
     if (validated.paymentMode) {
-      where.paymentMode = validated.paymentMode;
+      where.paymentMode = validated.paymentMode
     }
     if (validated.complianceStatus) {
-      where.complianceStatus = validated.complianceStatus;
+      where.complianceStatus = validated.complianceStatus
     }
     if (validated.isActive !== undefined) {
-      where.isActive = validated.isActive;
+      where.isActive = validated.isActive
     }
     if (validated.search) {
       where.OR = [
@@ -409,12 +416,12 @@ export class SupplierService {
         { name: { contains: validated.search, mode: 'insensitive' } },
         { legalName: { contains: validated.search, mode: 'insensitive' } },
         { taxNumber: { contains: validated.search, mode: 'insensitive' } },
-      ];
+      ]
     }
 
-    const page = validated.page || 1;
-    const limit = validated.limit || 20;
-    const skip = (page - 1) * limit;
+    const page = validated.page || 1
+    const limit = validated.limit || 20
+    const skip = (page - 1) * limit
 
     const [
       total,
@@ -448,9 +455,9 @@ export class SupplierService {
           complianceStatus: { in: ['NON_COMPLIANT', 'EXPIRED_DOCUMENTS'] },
         },
       }),
-    ]);
+    ])
 
-    const items: SupplierListItemDTO[] = rows.map((r) => this.mapToListItemDTO(r));
+    const items: SupplierListItemDTO[] = rows.map((r) => this.mapToListItemDTO(r))
 
     return {
       items,
@@ -465,7 +472,7 @@ export class SupplierService {
         suspendedOrBlocked: suspendedOrBlockedCount,
         nonCompliant: nonCompliantCount,
       },
-    };
+    }
   }
 
   /**
@@ -473,10 +480,10 @@ export class SupplierService {
    */
   async getStatusHistory(
     supplierId: string,
-    companyId?: string
+    companyId?: string,
   ): Promise<SupplierStatusHistoryDTO[]> {
-    const sid = parseBigIntId(supplierId, 'supplierId');
-    const scopedCompanyId = companyId ? parseBigIntId(companyId, 'companyId') : undefined;
+    const sid = parseBigIntId(supplierId, 'supplierId')
+    const scopedCompanyId = companyId ? parseBigIntId(companyId, 'companyId') : undefined
     const history = await prisma.supplierStatusHistory.findMany({
       where: {
         supplierId: sid,
@@ -486,7 +493,7 @@ export class SupplierService {
         changedByEmployee: true,
       },
       orderBy: { createdAt: 'desc' },
-    });
+    })
 
     return history.map((h) => ({
       id: h.id.toString(),
@@ -497,12 +504,12 @@ export class SupplierService {
       changedByEmployeeId: h.changedByEmployeeId.toString(),
       changedByEmployeeName: `${h.changedByEmployee.firstName} ${h.changedByEmployee.lastName}`,
       createdAt: h.createdAt.toISOString(),
-    }));
+    }))
   }
 
   private async loadDetailStats(
     supplierId: bigint,
-    supplierStatus: string
+    supplierStatus: string,
   ): Promise<{ activePriceAgreementsCount: number; pendingApprovalsCount: number }> {
     const [activePriceAgreementsCount, pendingBankCount, pendingPriceCount, pendingDocsCount] =
       await Promise.all([
@@ -525,7 +532,7 @@ export class SupplierService {
         prisma.supplierDocument.count({
           where: { supplierId, verificationStatus: 'PENDING' },
         }),
-      ]);
+      ])
 
     return {
       activePriceAgreementsCount,
@@ -534,11 +541,11 @@ export class SupplierService {
         pendingBankCount +
         pendingPriceCount +
         pendingDocsCount,
-    };
+    }
   }
 
   private mapToListItemDTO(s: any): SupplierListItemDTO {
-    const primaryContact = s.contacts?.[0] ?? null;
+    const primaryContact = s.contacts?.[0] ?? null
 
     return {
       id: s.id.toString(),
@@ -562,14 +569,14 @@ export class SupplierService {
       primaryContactEmail: primaryContact?.email ?? null,
       isActive: s.isActive,
       createdAt: s.createdAt.toISOString(),
-    };
+    }
   }
 
   private mapToDetailDTO(
     s: any,
-    stats?: { activePriceAgreementsCount: number; pendingApprovalsCount: number }
+    stats?: { activePriceAgreementsCount: number; pendingApprovalsCount: number },
   ): SupplierDetailDTO {
-    const base = this.mapToListItemDTO(s);
+    const base = this.mapToListItemDTO(s)
 
     return {
       ...base,
@@ -594,7 +601,6 @@ export class SupplierService {
       documentsCount: s._count?.documents ?? 0,
       activePriceAgreementsCount: stats?.activePriceAgreementsCount ?? 0,
       pendingApprovalsCount: stats?.pendingApprovalsCount ?? 0,
-    };
+    }
   }
 }
-

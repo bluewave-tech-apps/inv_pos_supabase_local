@@ -4,35 +4,35 @@
  * @module modules/suppliers/components/list/SupplierTable
  */
 
-import React from 'react';
-import { useNavigate } from '@tanstack/react-router';
-import { useTranslation } from 'react-i18next';
-import { formatLocaleNumber } from '@/lib/i18n/format';
+import { useNavigate } from '@tanstack/react-router'
+import { ArrowUpDown, ChevronLeft, ChevronRight, Eye, Mail, Phone } from 'lucide-react'
+import type React from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
 import {
   Table,
-  TableHeader,
   TableBody,
-  TableHead,
-  TableRow,
   TableCell,
-} from '@/components/ui/table';
-import { Button } from '@/components/ui/button';
-import { SupplierStatusBadge, ComplianceStatusBadge } from './SupplierStatusBadge';
-import type { SupplierListItemDTO, SupplierStatus } from '../../types/supplier.types';
-import { Eye, ArrowUpDown, ChevronLeft, ChevronRight, Phone, Mail } from 'lucide-react';
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { formatLocaleNumber } from '@/lib/i18n/format'
+import type { SupplierListItemDTO, SupplierStatus } from '../../types/supplier.types'
+import { ComplianceStatusBadge, SupplierStatusBadge } from './SupplierStatusBadge'
 
 interface SupplierTableProps {
-  suppliers: SupplierListItemDTO[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-  isLoading?: boolean;
-  sortBy: string;
-  sortOrder: 'asc' | 'desc';
-  onSortChange: (field: any) => void;
-  onPageChange: (page: number) => void;
-  onStatusChangeRequest?: (supplier: SupplierListItemDTO, targetStatus: SupplierStatus) => void;
+  suppliers: SupplierListItemDTO[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+  isLoading?: boolean
+  sortBy: string
+  sortOrder: 'asc' | 'desc'
+  onSortChange: (field: any) => void
+  onPageChange: (page: number) => void
+  onStatusChangeRequest?: (supplier: SupplierListItemDTO, targetStatus: SupplierStatus) => void
 }
 
 export const SupplierTable: React.FC<SupplierTableProps> = ({
@@ -47,26 +47,22 @@ export const SupplierTable: React.FC<SupplierTableProps> = ({
   onSortChange,
   onPageChange,
 }) => {
-  const navigate = useNavigate();
-  const { t, i18n } = useTranslation('suppliers');
+  const navigate = useNavigate()
+  const { t, i18n } = useTranslation('suppliers')
 
   const handleRowClick = (supplierId: string) => {
     navigate({
       to: '/suppliers/$supplierId',
       params: { supplierId },
-    });
-  };
+    })
+  }
 
   const renderSortIndicator = (field: string) => {
     if (sortBy !== field) {
-      return <ArrowUpDown className="ms-1 h-3 w-3 opacity-40 inline" />;
+      return <ArrowUpDown className="ms-1 h-3 w-3 opacity-40 inline" />
     }
-    return (
-      <span className="ms-1 text-primary text-xs">
-        {sortOrder === 'asc' ? '▲' : '▼'}
-      </span>
-    );
-  };
+    return <span className="ms-1 text-primary text-xs">{sortOrder === 'asc' ? '▲' : '▼'}</span>
+  }
 
   return (
     <div className="space-y-3">
@@ -86,12 +82,24 @@ export const SupplierTable: React.FC<SupplierTableProps> = ({
               >
                 {t('fields.name', 'Supplier Name')} {renderSortIndicator('name')}
               </TableHead>
-              <TableHead className="text-xs font-semibold">{t('fields.category', 'Category')}</TableHead>
-              <TableHead className="text-xs font-semibold">{t('fields.status', 'Status')}</TableHead>
-              <TableHead className="text-xs font-semibold">{t('fields.compliance', 'Compliance')}</TableHead>
-              <TableHead className="text-xs font-semibold">{t('fields.paymentCredit', 'Payment / Credit')}</TableHead>
-              <TableHead className="text-xs font-semibold">{t('fields.primaryContact', 'Primary Contact')}</TableHead>
-              <TableHead className="text-end text-xs font-semibold">{t('fields.actions')}</TableHead>
+              <TableHead className="text-xs font-semibold">
+                {t('fields.category', 'Category')}
+              </TableHead>
+              <TableHead className="text-xs font-semibold">
+                {t('fields.status', 'Status')}
+              </TableHead>
+              <TableHead className="text-xs font-semibold">
+                {t('fields.compliance', 'Compliance')}
+              </TableHead>
+              <TableHead className="text-xs font-semibold">
+                {t('fields.paymentCredit', 'Payment / Credit')}
+              </TableHead>
+              <TableHead className="text-xs font-semibold">
+                {t('fields.primaryContact', 'Primary Contact')}
+              </TableHead>
+              <TableHead className="text-end text-xs font-semibold">
+                {t('fields.actions')}
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -203,7 +211,10 @@ export const SupplierTable: React.FC<SupplierTableProps> = ({
       <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
         <div>
           {t('table.showingRange', {
-            from: formatLocaleNumber(suppliers.length > 0 ? (page - 1) * limit + 1 : 0, i18n.language),
+            from: formatLocaleNumber(
+              suppliers.length > 0 ? (page - 1) * limit + 1 : 0,
+              i18n.language,
+            ),
             to: formatLocaleNumber(Math.min(page * limit, total), i18n.language),
             total: formatLocaleNumber(total, i18n.language),
           })}
@@ -238,6 +249,5 @@ export const SupplierTable: React.FC<SupplierTableProps> = ({
         </div>
       </div>
     </div>
-  );
-};
-
+  )
+}

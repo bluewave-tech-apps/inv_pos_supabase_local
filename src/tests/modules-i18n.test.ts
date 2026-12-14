@@ -1,9 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { describe, it, expect, beforeEach } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import i18n from '@/lib/i18n'
-import enMain from '@/lib/i18n/locales/en.json'
 import arMain from '@/lib/i18n/locales/ar.json'
+import enMain from '@/lib/i18n/locales/en.json'
 
 describe('Comprehensive Modules Translation & Localization Test', () => {
   beforeEach(async () => {
@@ -125,7 +125,9 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
     expect(i18n.t('returns:rma.conditionGood')).toBe('Good / Resellable (Unopened)')
     expect(i18n.t('transfers:requests.newTransfer')).toBe('Initiate Stock Transfer')
     expect(i18n.t('warehouse:serviceBranch.title')).toBe('Branch Service Authorizations')
-    expect(i18n.t('inventory:batchesPage.registerBatch')).toBe('Register New Production / Supplier Batch')
+    expect(i18n.t('inventory:batchesPage.registerBatch')).toBe(
+      'Register New Production / Supplier Batch',
+    )
     expect(i18n.t('pos:registers.createRegister')).toBe('Create Cash Register')
     expect(i18n.t('stockBalance:grid.onHandQty')).toBe('Physical On-Hand')
     expect(i18n.t('stockCount:discrepancies.totalDiscrepancy')).toBe('Total Discrepancy Value')
@@ -134,12 +136,16 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
     expect(i18n.t('fulfillment:title')).toBe('Fulfillment & Shipment Management')
     expect(i18n.t('fulfillment:statuses.READY_FOR_DISPATCH')).toBe('Ready for Dispatch')
     expect(i18n.t('fulfillment:actions.postGoodsIssue')).toBe('Post Goods Issue')
-    expect(i18n.t('fulfillment:pages.dashboard.title')).toBe('Fulfillment & Logistics Command Center')
+    expect(i18n.t('fulfillment:pages.dashboard.title')).toBe(
+      'Fulfillment & Logistics Command Center',
+    )
     expect(i18n.t('fulfillment:pages.fleetbase.title')).toBe('Fleetbase Fleet Hub')
-    expect(i18n.t('fulfillment:errorBoundary.defaultTitle')).toBe('Fulfillment Operational Discrepancy')
+    expect(i18n.t('fulfillment:errorBoundary.defaultTitle')).toBe(
+      'Fulfillment Operational Discrepancy',
+    )
     expect(i18n.t('fulfillment:priorities.URGENT')).toBe('Urgent')
     expect(i18n.t('fulfillment:pages.shipments.toasts.syncedCount', { count: 3 })).toBe(
-      'Synced 3 shipment(s)'
+      'Synced 3 shipment(s)',
     )
     expect(i18n.t('units:unitsList.conversionFactor')).toBe('Conversion Multiplier to Base')
     expect(i18n.t('pos:opsRoutes.index.headerTitle')).toBe('POS Terminal Cashier')
@@ -179,7 +185,7 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
     expect(i18n.t('fulfillment:errorBoundary.defaultTitle')).toBe('خلل تشغيلي في قسم التنفيذ')
     expect(i18n.t('fulfillment:priorities.URGENT')).toBe('عاجلة')
     expect(i18n.t('fulfillment:pages.shipments.toasts.syncedCount', { count: 3 })).toBe(
-      'تمت مزامنة 3 شحنة'
+      'تمت مزامنة 3 شحنة',
     )
     expect(i18n.t('units:unitsList.conversionFactor')).toBe('معامل التحويل للوحدة الأساسية')
     expect(i18n.t('pos:opsRoutes.index.headerTitle')).toBe('كاشير جهاز نقطة البيع')
@@ -215,7 +221,11 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
       return [...vars].sort()
     }
 
-    const targets: Array<{ name: string; en: Record<string, unknown>; ar: Record<string, unknown> }> = [
+    const targets: Array<{
+      name: string
+      en: Record<string, unknown>
+      ar: Record<string, unknown>
+    }> = [
       {
         name: 'refunds',
         en: (i18n.getResourceBundle('en', 'refunds') || {}) as Record<string, unknown>,
@@ -292,24 +302,31 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
       expect(enKeys.length, `${target.name} should have translation leaves`).toBeGreaterThan(0)
       expect(
         enKeys.filter((k) => !(k in arFlat)),
-        `${target.name} has keys missing in AR`
+        `${target.name} has keys missing in AR`,
       ).toEqual([])
       expect(
         arKeys.filter((k) => !(k in enFlat)),
-        `${target.name} has keys missing in EN`
+        `${target.name} has keys missing in EN`,
       ).toEqual([])
 
-      const emptyEn = enKeys.filter((k) => typeof enFlat[k] !== 'string' || String(enFlat[k]).trim() === '')
-      const emptyAr = arKeys.filter((k) => typeof arFlat[k] !== 'string' || String(arFlat[k]).trim() === '')
+      const emptyEn = enKeys.filter(
+        (k) => typeof enFlat[k] !== 'string' || String(enFlat[k]).trim() === '',
+      )
+      const emptyAr = arKeys.filter(
+        (k) => typeof arFlat[k] !== 'string' || String(arFlat[k]).trim() === '',
+      )
       expect(emptyEn, `${target.name} has empty EN leaves`).toEqual([])
       expect(emptyAr, `${target.name} has empty AR leaves`).toEqual([])
 
       const placeholderDiffs = enKeys.filter(
         (k) =>
           JSON.stringify(extractPlaceholders(String(enFlat[k]))) !==
-          JSON.stringify(extractPlaceholders(String(arFlat[k])))
+          JSON.stringify(extractPlaceholders(String(arFlat[k]))),
       )
-      expect(placeholderDiffs, `${target.name} has EN/AR interpolation placeholder mismatches`).toEqual([])
+      expect(
+        placeholderDiffs,
+        `${target.name} has EN/AR interpolation placeholder mismatches`,
+      ).toEqual([])
     }
 
     const posTopLevelKeys = [
@@ -385,7 +402,8 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
     const filesWithoutI18n: string[] = []
     const unresolved: string[] = []
     const refundsProseTernaries: string[] = []
-    const allowedLocaleTernaries = /^isAr\s*\?\s*['"](?:rtl|ltr|ar-EG|ar-SA|en-US)['"]\s*:\s*['"](?:rtl|ltr|ar-EG|ar-SA|en-US)['"]$/
+    const allowedLocaleTernaries =
+      /^isAr\s*\?\s*['"](?:rtl|ltr|ar-EG|ar-SA|en-US)['"]\s*:\s*['"](?:rtl|ltr|ar-EG|ar-SA|en-US)['"]$/
 
     for (const dir of scannedDirs) {
       for (const file of walkTsx(dir)) {
@@ -401,14 +419,17 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
         if (!isBarrelFile && !hasI18n) filesWithoutI18n.push(rel)
 
         if (dir === 'src/modules/refunds/components') {
-          const matches = src.match(/\bisAr\s*\?\s*['"`][^'"`]+['"`]\s*:\s*['"`][^'"`]+['"`]/g) || []
+          const matches =
+            src.match(/\bisAr\s*\?\s*['"`][^'"`]+['"`]\s*:\s*['"`][^'"`]+['"`]/g) || []
           for (const m of matches) {
             if (!allowedLocaleTernaries.test(m)) refundsProseTernaries.push(`${rel}: ${m}`)
           }
         }
 
-        const nsMatch = /\buseTranslation\s*\(\s*(?:\[\s*['"]([^'"]+)['"]|['"]([^'"]+)['"])/.exec(src)
-        const defaultNs = nsMatch ? (nsMatch[1] || nsMatch[2]) : 'translation'
+        const nsMatch = /\buseTranslation\s*\(\s*(?:\[\s*['"]([^'"]+)['"]|['"]([^'"]+)['"])/.exec(
+          src,
+        )
+        const defaultNs = nsMatch ? nsMatch[1] || nsMatch[2] : 'translation'
 
         const callRe = /\b(t|i18n(?:Instance)?\.t)\s*\(\s*(['"])([^'"\n]+)\2/g
         let cm: RegExpExecArray | null
@@ -448,8 +469,16 @@ describe('Comprehensive Modules Translation & Localization Test', () => {
       }
     }
 
-    expect(filesWithoutI18n, 'Every translated module component/route must hook into i18n').toEqual([])
-    expect(refundsProseTernaries, 'Refunds components must not keep inline isAr UI copy ternaries').toEqual([])
-    expect(unresolved, 'Every static literal translation key must resolve in both EN and AR').toEqual([])
+    expect(filesWithoutI18n, 'Every translated module component/route must hook into i18n').toEqual(
+      [],
+    )
+    expect(
+      refundsProseTernaries,
+      'Refunds components must not keep inline isAr UI copy ternaries',
+    ).toEqual([])
+    expect(
+      unresolved,
+      'Every static literal translation key must resolve in both EN and AR',
+    ).toEqual([])
   })
 })

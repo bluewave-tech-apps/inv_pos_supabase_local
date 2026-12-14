@@ -5,30 +5,30 @@
  * @module modules/suppliers/services/supplier-contact.service
  */
 
-import { prisma } from '@/lib/db/prisma';
-import type {
-  SupplierContactDTO,
-  CreateSupplierContactRequest,
-  UpdateSupplierContactRequest,
-} from '../types/supplier.types';
+import { prisma } from '@/lib/db/prisma'
 import {
   CreateSupplierContactRequestSchema,
   UpdateSupplierContactRequestSchema,
-} from '../schemas/supplier-contact.schema';
+} from '../schemas/supplier-contact.schema'
+import type {
+  CreateSupplierContactRequest,
+  SupplierContactDTO,
+  UpdateSupplierContactRequest,
+} from '../types/supplier.types'
 
 export class SupplierContactService {
   /**
    * Create a new contact for a supplier
    */
   async createContact(request: CreateSupplierContactRequest): Promise<SupplierContactDTO> {
-    const validated = CreateSupplierContactRequestSchema.parse(request);
-    const supplierId = BigInt(validated.supplierId);
+    const validated = CreateSupplierContactRequestSchema.parse(request)
+    const supplierId = BigInt(validated.supplierId)
 
     const supplier = await prisma.supplier.findUnique({
       where: { id: supplierId },
-    });
+    })
     if (!supplier) {
-      throw new Error('Supplier not found');
+      throw new Error('Supplier not found')
     }
 
     const created = await prisma.$transaction(async (tx) => {
@@ -37,7 +37,7 @@ export class SupplierContactService {
         await tx.supplierContact.updateMany({
           where: { supplierId, isPrimary: true },
           data: { isPrimary: false },
-        });
+        })
       }
 
       // 2. Create the contact
@@ -53,24 +53,24 @@ export class SupplierContactService {
           isPrimary: validated.isPrimary ?? false,
           notes: validated.notes ?? null,
         },
-      });
-    });
+      })
+    })
 
-    return this.mapToDTO(created);
+    return this.mapToDTO(created)
   }
 
   /**
    * Update contact details
    */
   async updateContact(request: UpdateSupplierContactRequest): Promise<SupplierContactDTO> {
-    const validated = UpdateSupplierContactRequestSchema.parse(request);
-    const id = BigInt(validated.id);
+    const validated = UpdateSupplierContactRequestSchema.parse(request)
+    const id = BigInt(validated.id)
 
     const existing = await prisma.supplierContact.findUnique({
       where: { id },
-    });
+    })
     if (!existing) {
-      throw new Error('Supplier contact not found');
+      throw new Error('Supplier contact not found')
     }
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -83,27 +83,27 @@ export class SupplierContactService {
             isPrimary: true,
           },
           data: { isPrimary: false },
-        });
+        })
       }
 
-      const data: any = {};
-      if (validated.name !== undefined) data.name = validated.name;
-      if (validated.title !== undefined) data.title = validated.title;
-      if (validated.department !== undefined) data.department = validated.department;
-      if (validated.email !== undefined) data.email = validated.email || null;
-      if (validated.phone !== undefined) data.phone = validated.phone;
-      if (validated.mobile !== undefined) data.mobile = validated.mobile;
-      if (validated.isPrimary !== undefined) data.isPrimary = validated.isPrimary;
-      if (validated.isActive !== undefined) data.isActive = validated.isActive;
-      if (validated.notes !== undefined) data.notes = validated.notes;
+      const data: any = {}
+      if (validated.name !== undefined) data.name = validated.name
+      if (validated.title !== undefined) data.title = validated.title
+      if (validated.department !== undefined) data.department = validated.department
+      if (validated.email !== undefined) data.email = validated.email || null
+      if (validated.phone !== undefined) data.phone = validated.phone
+      if (validated.mobile !== undefined) data.mobile = validated.mobile
+      if (validated.isPrimary !== undefined) data.isPrimary = validated.isPrimary
+      if (validated.isActive !== undefined) data.isActive = validated.isActive
+      if (validated.notes !== undefined) data.notes = validated.notes
 
       return await tx.supplierContact.update({
         where: { id },
         data,
-      });
-    });
+      })
+    })
 
-    return this.mapToDTO(updated);
+    return this.mapToDTO(updated)
   }
 
   /**
@@ -112,10 +112,10 @@ export class SupplierContactService {
   async getContactById(id: string): Promise<SupplierContactDTO | null> {
     const contact = await prisma.supplierContact.findUnique({
       where: { id: BigInt(id) },
-    });
+    })
 
-    if (!contact) return null;
-    return this.mapToDTO(contact);
+    if (!contact) return null
+    return this.mapToDTO(contact)
   }
 
   /**
@@ -125,9 +125,9 @@ export class SupplierContactService {
     const contacts = await prisma.supplierContact.findMany({
       where: { supplierId: BigInt(supplierId) },
       orderBy: [{ isPrimary: 'desc' }, { name: 'asc' }],
-    });
+    })
 
-    return contacts.map((c) => this.mapToDTO(c));
+    return contacts.map((c) => this.mapToDTO(c))
   }
 
   /**
@@ -136,7 +136,7 @@ export class SupplierContactService {
   async deleteContact(id: string): Promise<void> {
     await prisma.supplierContact.delete({
       where: { id: BigInt(id) },
-    });
+    })
   }
 
   private mapToDTO(c: any): SupplierContactDTO {
@@ -153,7 +153,6 @@ export class SupplierContactService {
       isActive: c.isActive ?? true,
       notes: c.notes ?? null,
       createdAt: c.createdAt.toISOString(),
-    };
+    }
   }
 }
-

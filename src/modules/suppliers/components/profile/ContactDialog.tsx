@@ -4,37 +4,38 @@
  * @module modules/suppliers/components/profile/ContactDialog
  */
 
-import React, { useState, useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
+import { AlertCircle, UserCheck, UserPlus } from 'lucide-react'
+import type React from 'react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { AlertCircle, UserPlus, UserCheck } from 'lucide-react';
-import type { SupplierContactDTO } from '../../types/supplier.types';
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import type { SupplierContactDTO } from '../../types/supplier.types'
 
 interface ContactDialogProps {
-  isOpen: boolean;
-  onClose: () => void;
+  isOpen: boolean
+  onClose: () => void
   onSave: (payload: {
-    id?: string;
-    name: string;
-    title?: string | null;
-    department?: string | null;
-    email?: string | null;
-    phone?: string | null;
-    mobile?: string | null;
-    isPrimary: boolean;
-    isActive?: boolean;
-    notes?: string | null;
-  }) => Promise<void>;
-  contact?: SupplierContactDTO | null;
-  isLoading?: boolean;
+    id?: string
+    name: string
+    title?: string | null
+    department?: string | null
+    email?: string | null
+    phone?: string | null
+    mobile?: string | null
+    isPrimary: boolean
+    isActive?: boolean
+    notes?: string | null
+  }) => Promise<void>
+  contact?: SupplierContactDTO | null
+  isLoading?: boolean
 }
 
 export const ContactDialog: React.FC<ContactDialogProps> = ({
@@ -44,48 +45,48 @@ export const ContactDialog: React.FC<ContactDialogProps> = ({
   contact,
   isLoading = false,
 }) => {
-  const { t } = useTranslation('suppliers');
-  const [name, setName] = useState('');
-  const [title, setTitle] = useState('');
-  const [department, setDepartment] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [mobile, setMobile] = useState('');
-  const [isPrimary, setIsPrimary] = useState(false);
-  const [isActive, setIsActive] = useState(true);
-  const [notes, setNotes] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const { t } = useTranslation('suppliers')
+  const [name, setName] = useState('')
+  const [title, setTitle] = useState('')
+  const [department, setDepartment] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [mobile, setMobile] = useState('')
+  const [isPrimary, setIsPrimary] = useState(false)
+  const [isActive, setIsActive] = useState(true)
+  const [notes, setNotes] = useState('')
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (contact) {
-      setName(contact.name);
-      setTitle(contact.title || '');
-      setDepartment(contact.department || '');
-      setEmail(contact.email || '');
-      setPhone(contact.phone || '');
-      setMobile(contact.mobile || '');
-      setIsPrimary(contact.isPrimary);
-      setIsActive(contact.isActive ?? true);
-      setNotes(contact.notes || '');
+      setName(contact.name)
+      setTitle(contact.title || '')
+      setDepartment(contact.department || '')
+      setEmail(contact.email || '')
+      setPhone(contact.phone || '')
+      setMobile(contact.mobile || '')
+      setIsPrimary(contact.isPrimary)
+      setIsActive(contact.isActive ?? true)
+      setNotes(contact.notes || '')
     } else {
-      setName('');
-      setTitle('');
-      setDepartment('');
-      setEmail('');
-      setPhone('');
-      setMobile('');
-      setIsPrimary(false);
-      setIsActive(true);
-      setNotes('');
+      setName('')
+      setTitle('')
+      setDepartment('')
+      setEmail('')
+      setPhone('')
+      setMobile('')
+      setIsPrimary(false)
+      setIsActive(true)
+      setNotes('')
     }
-    setError(null);
-  }, [contact, isOpen]);
+    setError(null)
+  }, [contact, isOpen])
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+    e.preventDefault()
     if (!name.trim()) {
-      setError(t('contacts.nameRequiredError'));
-      return;
+      setError(t('contacts.nameRequiredError'))
+      return
     }
 
     try {
@@ -100,14 +101,12 @@ export const ContactDialog: React.FC<ContactDialogProps> = ({
         isPrimary,
         ...(contact ? { isActive } : {}),
         notes: notes.trim() || null,
-      });
-      onClose();
+      })
+      onClose()
     } catch (err: unknown) {
-      setError(
-        err instanceof Error && err.message ? err.message : t('contacts.saveFailedError')
-      );
+      setError(err instanceof Error && err.message ? err.message : t('contacts.saveFailedError'))
     }
-  };
+  }
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isLoading && onClose()}>
@@ -217,7 +216,10 @@ export const ContactDialog: React.FC<ContactDialogProps> = ({
                 onChange={(e) => setIsPrimary(e.target.checked)}
                 className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
               />
-              <label htmlFor="isPrimaryContact" className="text-xs font-medium text-foreground cursor-pointer">
+              <label
+                htmlFor="isPrimaryContact"
+                className="text-xs font-medium text-foreground cursor-pointer"
+              >
                 {t('contacts.setPrimaryCheckbox')}
               </label>
             </div>
@@ -231,7 +233,10 @@ export const ContactDialog: React.FC<ContactDialogProps> = ({
                   onChange={(e) => setIsActive(e.target.checked)}
                   className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
                 />
-                <label htmlFor="isActiveContact" className="text-xs font-medium text-foreground cursor-pointer">
+                <label
+                  htmlFor="isActiveContact"
+                  className="text-xs font-medium text-foreground cursor-pointer"
+                >
                   {t('contacts.isActiveCheckbox')}
                 </label>
               </div>
@@ -261,6 +266,5 @@ export const ContactDialog: React.FC<ContactDialogProps> = ({
         </form>
       </DialogContent>
     </Dialog>
-  );
-};
-
+  )
+}

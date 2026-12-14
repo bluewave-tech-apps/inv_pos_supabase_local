@@ -4,48 +4,52 @@
  * @module modules/suppliers/components/profile/SupplierOverviewTab
  */
 
-import React, { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
-import { formatLocaleNumber } from '@/lib/i18n/format';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { SupplierStatusBadge, ComplianceStatusBadge } from '../list/SupplierStatusBadge';
-import { SupplierStatusDialog } from '../list/SupplierStatusDialog';
-import { transitionSupplierStatusServerFn } from '../../api/suppliers.api';
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
-import type { SupplierDetailDTO, SupplierStatus } from '../../types/supplier.types';
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
+  AlertTriangle,
+  Boxes,
   Building2,
   CheckCircle2,
   Clock,
-  ShieldAlert,
-  AlertTriangle,
-  RotateCcw,
-  Globe,
-  Mail,
-  Phone,
   CreditCard,
   FileText,
-  Boxes,
-  MapPin,
+  Globe,
   Landmark,
-} from 'lucide-react';
+  Mail,
+  MapPin,
+  Phone,
+  RotateCcw,
+  ShieldAlert,
+} from 'lucide-react'
+import type React from 'react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatLocaleNumber } from '@/lib/i18n/format'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
+import { transitionSupplierStatusServerFn } from '../../api/suppliers.api'
+import type { SupplierDetailDTO, SupplierStatus } from '../../types/supplier.types'
+import { ComplianceStatusBadge, SupplierStatusBadge } from '../list/SupplierStatusBadge'
+import { SupplierStatusDialog } from '../list/SupplierStatusDialog'
 
 interface SupplierOverviewTabProps {
-  supplier: SupplierDetailDTO;
+  supplier: SupplierDetailDTO
 }
 
 export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ supplier }) => {
-  const { t, i18n } = useTranslation('suppliers');
-  const queryClient = useQueryClient();
-  const { hasPermission } = useAuthorization();
-  const [targetStatus, setTargetStatus] = useState<SupplierStatus | null>(null);
+  const { t, i18n } = useTranslation('suppliers')
+  const queryClient = useQueryClient()
+  const { hasPermission } = useAuthorization()
+  const [targetStatus, setTargetStatus] = useState<SupplierStatus | null>(null)
 
-  const canEdit = hasPermission('suppliers.supplier.edit') || hasPermission('suppliers.supplier.manage');
-  const canApprove = hasPermission('suppliers.supplier.approve') || hasPermission('suppliers.supplier.manage');
-  const canSuspend = hasPermission('suppliers.supplier.suspend') || hasPermission('suppliers.supplier.manage');
+  const canEdit =
+    hasPermission('suppliers.supplier.edit') || hasPermission('suppliers.supplier.manage')
+  const canApprove =
+    hasPermission('suppliers.supplier.approve') || hasPermission('suppliers.supplier.manage')
+  const canSuspend =
+    hasPermission('suppliers.supplier.suspend') || hasPermission('suppliers.supplier.manage')
 
   const transitionMutation = useMutation({
     mutationFn: (payload: { toStatus: SupplierStatus; reason: string }) =>
@@ -57,22 +61,22 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
         },
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplier.id] });
-      queryClient.invalidateQueries({ queryKey: ['suppliers-list'] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-audit-trail', supplier.id] });
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplier.id] })
+      queryClient.invalidateQueries({ queryKey: ['suppliers-list'] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-audit-trail', supplier.id] })
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error && err.message ? err.message : t('statusDialog.failedError'));
+      toast.error(err instanceof Error && err.message ? err.message : t('statusDialog.failedError'))
     },
-  });
+  })
 
   const handleOpenTransition = (status: SupplierStatus) => {
-    setTargetStatus(status);
-  };
+    setTargetStatus(status)
+  }
 
   const handleConfirmTransition = async (toStatus: SupplierStatus, reason: string) => {
-    await transitionMutation.mutateAsync({ toStatus, reason });
-  };
+    await transitionMutation.mutateAsync({ toStatus, reason })
+  }
 
   return (
     <div className="space-y-6">
@@ -81,7 +85,10 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
         <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <SupplierStatusBadge status={supplier.status} className="text-sm px-3 py-1" />
-            <ComplianceStatusBadge status={supplier.complianceStatus} className="text-xs px-2.5 py-0.5" />
+            <ComplianceStatusBadge
+              status={supplier.complianceStatus}
+              className="text-xs px-2.5 py-0.5"
+            />
           </div>
 
           {/* Action Buttons based on lifecycle state machine + strict RBAC */}
@@ -110,11 +117,7 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
                   </Button>
                 )}
                 {canEdit && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleOpenTransition('DRAFT')}
-                  >
+                  <Button variant="outline" size="sm" onClick={() => handleOpenTransition('DRAFT')}>
                     <RotateCcw className="h-4 w-4 me-1.5" />
                     {t('overview.returnToDraft')}
                   </Button>
@@ -250,7 +253,9 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
               <div className="text-xl font-bold font-mono">
                 {formatLocaleNumber(supplier.bankAccountsCount, i18n.language)}
               </div>
-              <div className="text-xs text-muted-foreground">{t('overview.metrics.bankAccounts')}</div>
+              <div className="text-xs text-muted-foreground">
+                {t('overview.metrics.bankAccounts')}
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -277,7 +282,9 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
               <Building2 className="h-4 w-4 text-primary" />
-              <CardTitle className="text-sm font-semibold">{t('overview.legalCardTitle')}</CardTitle>
+              <CardTitle className="text-sm font-semibold">
+                {t('overview.legalCardTitle')}
+              </CardTitle>
             </div>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
@@ -329,7 +336,9 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-primary" />
-              <CardTitle className="text-sm font-semibold">{t('overview.financialCardTitle')}</CardTitle>
+              <CardTitle className="text-sm font-semibold">
+                {t('overview.financialCardTitle')}
+              </CardTitle>
             </div>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
@@ -442,6 +451,5 @@ export const SupplierOverviewTab: React.FC<SupplierOverviewTabProps> = ({ suppli
         />
       )}
     </div>
-  );
-};
-
+  )
+}

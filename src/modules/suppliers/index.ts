@@ -4,5 +4,5 @@
  * @module modules/suppliers
  */
 
-export * from './types/supplier.types';
-export * from './schemas/supplier.schema';
+export * from './schemas/supplier.schema'
+export * from './types/supplier.types'

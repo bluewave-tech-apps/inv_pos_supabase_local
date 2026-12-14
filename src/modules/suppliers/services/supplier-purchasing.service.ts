@@ -5,39 +5,39 @@
  * @module modules/suppliers/services/supplier-purchasing.service
  */
 
-import { prisma } from '@/lib/db/prisma';
-import { Decimal } from 'decimal.js';
+import { Decimal } from 'decimal.js'
+import { prisma } from '@/lib/db/prisma'
 
 export interface SupplierPurchaseOrderDTO {
-  id: string;
-  poNumber: string;
-  status: string;
-  orderDate: string;
-  expectedDeliveryDate: string | null;
-  grandTotal: string;
-  linesCount: number;
-  branchName: string;
-  warehouseName: string;
-  createdAt: string;
+  id: string
+  poNumber: string
+  status: string
+  orderDate: string
+  expectedDeliveryDate: string | null
+  grandTotal: string
+  linesCount: number
+  branchName: string
+  warehouseName: string
+  createdAt: string
 }
 
 export interface SupplierGoodsReceiptDTO {
-  id: string;
-  receiptNumber: string;
-  poNumber: string;
-  status: string;
-  deliveryNoteNumber: string | null;
-  receivedDate: string;
-  linesCount: number;
-  warehouseName: string;
-  createdAt: string;
+  id: string
+  receiptNumber: string
+  poNumber: string
+  status: string
+  deliveryNoteNumber: string | null
+  receivedDate: string
+  linesCount: number
+  warehouseName: string
+  createdAt: string
 }
 
 export interface SupplierPurchasingMetricsDTO {
-  totalOrdersCount: number;
-  totalSpendAmount: string;
-  openOrdersCount: number;
-  completedReceiptsCount: number;
+  totalOrdersCount: number
+  totalSpendAmount: string
+  openOrdersCount: number
+  completedReceiptsCount: number
 }
 
 export class SupplierPurchasingService {
@@ -47,7 +47,7 @@ export class SupplierPurchasingService {
   async getSupplierPurchaseOrders(
     supplierId: bigint,
     companyId: bigint,
-    options?: { branchId?: bigint; warehouseId?: bigint; status?: string; limit?: number }
+    options?: { branchId?: bigint; warehouseId?: bigint; status?: string; limit?: number },
   ): Promise<SupplierPurchaseOrderDTO[]> {
     const orders = await prisma.purchaseOrder.findMany({
       where: {
@@ -64,7 +64,7 @@ export class SupplierPurchasingService {
       },
       orderBy: { orderDate: 'desc' },
       take: options?.limit || 50,
-    });
+    })
 
     return orders.map((po) => ({
       id: po.id.toString(),
@@ -79,7 +79,7 @@ export class SupplierPurchasingService {
       branchName: po.branch.name,
       warehouseName: po.warehouse.name,
       createdAt: po.createdAt.toISOString(),
-    }));
+    }))
   }
 
   /**
@@ -88,7 +88,7 @@ export class SupplierPurchasingService {
   async getSupplierGoodsReceipts(
     supplierId: bigint,
     companyId: bigint,
-    options?: { limit?: number }
+    options?: { limit?: number },
   ): Promise<SupplierGoodsReceiptDTO[]> {
     const receipts = await prisma.purchaseReceipt.findMany({
       where: {
@@ -102,7 +102,7 @@ export class SupplierPurchasingService {
       },
       orderBy: { receivedDate: 'desc' },
       take: options?.limit || 50,
-    });
+    })
 
     return receipts.map((r) => ({
       id: r.id.toString(),
@@ -114,7 +114,7 @@ export class SupplierPurchasingService {
       linesCount: r.lines.length,
       warehouseName: r.warehouse.name,
       createdAt: r.createdAt.toISOString(),
-    }));
+    }))
   }
 
   /**
@@ -122,7 +122,7 @@ export class SupplierPurchasingService {
    */
   async getSupplierPurchasingMetrics(
     supplierId: bigint,
-    companyId: bigint
+    companyId: bigint,
   ): Promise<SupplierPurchasingMetricsDTO> {
     const orders = await prisma.purchaseOrder.findMany({
       where: { supplierId, companyId },
@@ -130,19 +130,19 @@ export class SupplierPurchasingService {
         status: true,
         grandTotal: true,
       },
-    });
+    })
 
-    let totalSpend = new Decimal(0);
-    let openCount = 0;
-    let activeOrdersCount = 0;
+    let totalSpend = new Decimal(0)
+    let openCount = 0
+    let activeOrdersCount = 0
 
     for (const po of orders) {
       if (po.status !== 'DRAFT' && po.status !== 'CANCELLED' && po.status !== 'REJECTED') {
-        totalSpend = totalSpend.plus(po.grandTotal.toString());
-        activeOrdersCount++;
+        totalSpend = totalSpend.plus(po.grandTotal.toString())
+        activeOrdersCount++
       }
       if (['PENDING_APPROVAL', 'APPROVED', 'PARTIALLY_RECEIVED'].includes(po.status)) {
-        openCount++;
+        openCount++
       }
     }
 
@@ -152,14 +152,13 @@ export class SupplierPurchasingService {
         companyId,
         status: 'POSTED',
       },
-    });
+    })
 
     return {
       totalOrdersCount: activeOrdersCount,
       totalSpendAmount: totalSpend.toFixed(4),
       openOrdersCount: openCount,
       completedReceiptsCount: receiptsCount,
-    };
+    }
   }
 }
-

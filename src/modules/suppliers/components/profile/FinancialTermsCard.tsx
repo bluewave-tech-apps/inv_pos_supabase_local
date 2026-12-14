@@ -4,41 +4,42 @@
  * @module modules/suppliers/components/profile/FinancialTermsCard
  */
 
-import React, { useEffect, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { AlertCircle, CreditCard, Edit2 } from 'lucide-react'
+import type React from 'react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { CreditCard, Edit2, AlertCircle } from 'lucide-react';
-import { updateSupplierFinancialsServerFn } from '../../api/supplier-banking.api';
-import { PaymentMode } from '../../types/supplier.types';
-import type { SupplierDetailDTO } from '../../types/supplier.types';
-import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
-import { formatLocaleNumber } from '@/lib/i18n/format';
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { formatLocaleNumber } from '@/lib/i18n/format'
+import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
+import { updateSupplierFinancialsServerFn } from '../../api/supplier-banking.api'
+import type { SupplierDetailDTO } from '../../types/supplier.types'
+import { PaymentMode } from '../../types/supplier.types'
 
 interface FinancialTermsCardProps {
-  supplier: SupplierDetailDTO;
+  supplier: SupplierDetailDTO
 }
 
 export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier }) => {
-  const { t, i18n } = useTranslation('suppliers');
-  const companyCurrency = useCompanyCurrency();
-  const { hasPermission } = useAuthorization();
-  const canManage = hasPermission('suppliers.financial.manage');
-  const queryClient = useQueryClient();
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { t, i18n } = useTranslation('suppliers')
+  const companyCurrency = useCompanyCurrency()
+  const { hasPermission } = useAuthorization()
+  const canManage = hasPermission('suppliers.financial.manage')
+  const queryClient = useQueryClient()
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   const [formData, setFormData] = useState({
     paymentMode: supplier.paymentMode,
@@ -46,24 +47,24 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
     creditPeriodDays: supplier.creditPeriodDays || 0,
     creditRating: supplier.creditRating || '',
     paymentTerms: supplier.paymentTerms || '',
-  });
+  })
 
   useEffect(() => {
     if (isDialogOpen) {
-      setErrorMsg(null);
+      setErrorMsg(null)
       setFormData({
         paymentMode: supplier.paymentMode,
         creditLimit: supplier.creditLimit || '0.0000',
         creditPeriodDays: supplier.creditPeriodDays || 0,
         creditRating: supplier.creditRating || '',
         paymentTerms: supplier.paymentTerms || '',
-      });
+      })
     }
-  }, [isDialogOpen, supplier]);
+  }, [isDialogOpen, supplier])
 
   const mutation = useMutation({
     mutationFn: async () => {
-      setErrorMsg(null);
+      setErrorMsg(null)
       return await updateSupplierFinancialsServerFn({
         data: {
           supplierId: supplier.id,
@@ -73,21 +74,21 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
           creditRating: formData.creditRating || null,
           paymentTerms: formData.paymentTerms || null,
         },
-      });
+      })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplier.id] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-credit-exposure', supplier.id] });
-      toast.success(t('financials.termsUpdatedToast'));
-      setIsDialogOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplier.id] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-credit-exposure', supplier.id] })
+      toast.success(t('financials.termsUpdatedToast'))
+      setIsDialogOpen(false)
     },
     onError: (err: unknown) => {
       const msg =
-        err instanceof Error && err.message ? err.message : t('financials.updateFailedError');
-      setErrorMsg(msg);
-      toast.error(msg);
+        err instanceof Error && err.message ? err.message : t('financials.updateFailedError')
+      setErrorMsg(msg)
+      toast.error(msg)
     },
-  });
+  })
 
   const handleModeChange = (mode: PaymentMode) => {
     if (mode === PaymentMode.CASH) {
@@ -96,16 +97,16 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
         paymentMode: mode,
         creditLimit: '0.0000',
         creditPeriodDays: 0,
-      }));
+      }))
     } else {
       setFormData((prev) => ({
         ...prev,
         paymentMode: mode,
-      }));
+      }))
     }
-  };
+  }
 
-  const displayCurrency = supplier.currencyCode || companyCurrency.code || 'EGP';
+  const displayCurrency = supplier.currencyCode || companyCurrency.code || 'EGP'
 
   return (
     <>
@@ -179,8 +180,8 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
       <Dialog
         open={isDialogOpen}
         onOpenChange={(open) => {
-          if (!open && mutation.isPending) return;
-          setIsDialogOpen(open);
+          if (!open && mutation.isPending) return
+          setIsDialogOpen(open)
         }}
       >
         <DialogContent className="sm:max-w-md">
@@ -313,6 +314,5 @@ export const FinancialTermsCard: React.FC<FinancialTermsCardProps> = ({ supplier
         </DialogContent>
       </Dialog>
     </>
-  );
-};
-
+  )
+}

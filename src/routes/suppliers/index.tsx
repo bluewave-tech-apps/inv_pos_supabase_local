@@ -4,46 +4,48 @@
  * @module routes/suppliers/index
  */
 
-import { createFileRoute, Link } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import i18n from '@/lib/i18n';
-import { generateSeoMeta } from '@/lib/seo/meta';
-import { formatLocaleNumber } from '@/lib/i18n/format';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { useQuery } from '@tanstack/react-query'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import {
-  Plus,
-  Search,
-  RefreshCw,
-  Truck,
+  AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   Clock,
-  AlertTriangle,
   FileSpreadsheet,
-  AlertCircle,
-} from 'lucide-react';
-import { listSuppliersServerFn, listSupplierCategoriesServerFn } from '@/modules/suppliers/api/suppliers.api';
-import { SupplierTable } from '@/modules/suppliers/components/list/SupplierTable';
-import { useSupplierListStore } from '@/modules/suppliers/stores/supplier-list.store';
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
-import type { SupplierStatus } from '@/modules/suppliers/types/supplier.types';
+  Plus,
+  RefreshCw,
+  Search,
+  Truck,
+} from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import i18n from '@/lib/i18n'
+import { formatLocaleNumber } from '@/lib/i18n/format'
+import { generateSeoMeta } from '@/lib/seo/meta'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
+import {
+  listSupplierCategoriesServerFn,
+  listSuppliersServerFn,
+} from '@/modules/suppliers/api/suppliers.api'
+import { SupplierTable } from '@/modules/suppliers/components/list/SupplierTable'
+import { useSupplierListStore } from '@/modules/suppliers/stores/supplier-list.store'
+import type { SupplierStatus } from '@/modules/suppliers/types/supplier.types'
 
 export const Route = createFileRoute('/suppliers/')({
   head: () => ({
     meta: generateSeoMeta({
       title: i18n.t('suppliers:seo.indexTitle'),
       description: i18n.t('suppliers:seo.indexDesc'),
-      path: '/suppliers',
     }),
   }),
   component: SuppliersCatalogPage,
-});
+})
 
 function SuppliersCatalogPage() {
-  const { t, i18n: activeI18n } = useTranslation('suppliers');
-  const { hasPermission } = useAuthorization();
+  const { t, i18n: activeI18n } = useTranslation('suppliers')
+  const { hasPermission } = useAuthorization()
   const {
     search,
     status,
@@ -58,13 +60,13 @@ function SuppliersCatalogPage() {
     setPage,
     setSorting,
     resetFilters,
-  } = useSupplierListStore();
+  } = useSupplierListStore()
 
   // 1. Fetch categories for filter dropdown
   const { data: categories = [] } = useQuery({
     queryKey: ['supplier-categories'],
     queryFn: () => listSupplierCategoriesServerFn({ data: undefined }),
-  });
+  })
 
   // 2. Fetch suppliers list + tenant-wide summary
   const {
@@ -88,25 +90,23 @@ function SuppliersCatalogPage() {
           sortOrder,
         },
       }),
-  });
+  })
 
-  const suppliers = result?.items ?? [];
-  const total = result?.total ?? 0;
-  const totalPages = result?.totalPages ?? 1;
+  const suppliers = result?.items ?? []
+  const total = result?.total ?? 0
+  const totalPages = result?.totalPages ?? 1
 
   // Tenant-wide KPI counts (independent of current pagination slice)
-  const summary = result?.summary;
-  const totalDirectoryCount = summary?.total ?? total;
-  const activeCount =
-    summary?.active ?? suppliers.filter((s) => s.status === 'ACTIVE').length;
+  const summary = result?.summary
+  const totalDirectoryCount = summary?.total ?? total
+  const activeCount = summary?.active ?? suppliers.filter((s) => s.status === 'ACTIVE').length
   const pendingCount =
-    summary?.pendingApproval ??
-    suppliers.filter((s) => s.status === 'PENDING_APPROVAL').length;
+    summary?.pendingApproval ?? suppliers.filter((s) => s.status === 'PENDING_APPROVAL').length
   const nonCompliantCount =
     summary?.nonCompliant ??
     suppliers.filter(
-      (s) => s.complianceStatus === 'NON_COMPLIANT' || s.complianceStatus === 'EXPIRED_DOCUMENTS'
-    ).length;
+      (s) => s.complianceStatus === 'NON_COMPLIANT' || s.complianceStatus === 'EXPIRED_DOCUMENTS',
+    ).length
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
@@ -119,9 +119,7 @@ function SuppliersCatalogPage() {
               {t('listPage.heading')}
             </h1>
           </div>
-          <p className="text-sm text-muted-foreground mt-1">
-            {t('listPage.description')}
-          </p>
+          <p className="text-sm text-muted-foreground mt-1">{t('listPage.description')}</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -254,7 +252,9 @@ function SuppliersCatalogPage() {
               >
                 <option value="ALL">{t('listPage.allStatuses')}</option>
                 <option value="DRAFT">{t('enums.supplierStatus.DRAFT')}</option>
-                <option value="PENDING_APPROVAL">{t('enums.supplierStatus.PENDING_APPROVAL')}</option>
+                <option value="PENDING_APPROVAL">
+                  {t('enums.supplierStatus.PENDING_APPROVAL')}
+                </option>
                 <option value="ACTIVE">{t('enums.supplierStatus.ACTIVE')}</option>
                 <option value="INACTIVE">{t('enums.supplierStatus.INACTIVE')}</option>
                 <option value="SUSPENDED">{t('enums.supplierStatus.SUSPENDED')}</option>
@@ -308,14 +308,13 @@ function SuppliersCatalogPage() {
         sortOrder={sortOrder}
         onSortChange={(field) => {
           if (sortBy === field) {
-            setSorting(field, sortOrder === 'asc' ? 'desc' : 'asc');
+            setSorting(field, sortOrder === 'asc' ? 'desc' : 'asc')
           } else {
-            setSorting(field, 'asc');
+            setSorting(field, 'asc')
           }
         }}
         onPageChange={(p) => setPage(p)}
       />
     </div>
-  );
+  )
 }
-

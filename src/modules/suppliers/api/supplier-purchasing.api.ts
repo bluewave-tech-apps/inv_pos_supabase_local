@@ -4,15 +4,12 @@
  * @module modules/suppliers/api/supplier-purchasing.api
  */
 
-import { createServerFn } from '@tanstack/react-start';
-import { z } from 'zod';
-import {
-  parseBigIntId,
-  requireAuthorizedSupplierContext,
-} from '../utils/supplier-auth.server';
-import { SupplierPurchasingService } from '../services/supplier-purchasing.service';
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import { SupplierPurchasingService } from '../services/supplier-purchasing.service'
+import { parseBigIntId, requireAuthorizedSupplierContext } from '../utils/supplier-auth.server'
 
-const getPurchasingService = () => new SupplierPurchasingService();
+const getPurchasingService = () => new SupplierPurchasingService()
 
 /**
  * Get purchase orders for a supplier
@@ -23,12 +20,12 @@ export const getSupplierPurchaseOrdersServerFn = createServerFn({ method: 'GET' 
     const ctx = await requireAuthorizedSupplierContext([
       'suppliers.supplier.view',
       'purchasing.orders.view',
-    ]);
+    ])
     return await getPurchasingService().getSupplierPurchaseOrders(
       parseBigIntId(supplierId, 'supplierId'),
-      ctx.companyId
-    );
-  });
+      ctx.companyId,
+    )
+  })
 
 /**
  * Get dock goods receipts for a supplier
@@ -39,12 +36,12 @@ export const getSupplierGoodsReceiptsServerFn = createServerFn({ method: 'GET' }
     const ctx = await requireAuthorizedSupplierContext([
       'suppliers.supplier.view',
       'purchasing.receipt.view',
-    ]);
+    ])
     return await getPurchasingService().getSupplierGoodsReceipts(
       parseBigIntId(supplierId, 'supplierId'),
-      ctx.companyId
-    );
-  });
+      ctx.companyId,
+    )
+  })
 
 /**
  * Get aggregated purchasing metrics for a supplier
@@ -55,10 +52,9 @@ export const getSupplierPurchasingMetricsServerFn = createServerFn({ method: 'GE
     const ctx = await requireAuthorizedSupplierContext([
       'suppliers.supplier.view',
       'purchasing.orders.view',
-    ]);
+    ])
     return await getPurchasingService().getSupplierPurchasingMetrics(
       parseBigIntId(supplierId, 'supplierId'),
-      ctx.companyId
-    );
-  });
-
+      ctx.companyId,
+    )
+  })

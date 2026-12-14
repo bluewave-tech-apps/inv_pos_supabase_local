@@ -4,7 +4,7 @@
  * @module modules/suppliers/schemas/supplier-document.schema
  */
 
-import { z } from 'zod';
+import { z } from 'zod'
 
 export const DocumentTypeSchema = z.enum([
   'COMMERCIAL_REGISTRATION',
@@ -15,7 +15,7 @@ export const DocumentTypeSchema = z.enum([
   'CONTRACT',
   'BANK_CERTIFICATE',
   'OTHER',
-]);
+])
 
 export const CreateSupplierDocumentSchema = z.object({
   supplierId: z.string().min(1, 'Supplier ID is required'),
@@ -29,7 +29,7 @@ export const CreateSupplierDocumentSchema = z.object({
   expirationDate: z.string().nullish(),
   isMandatory: z.boolean().default(false),
   notes: z.string().max(500).nullish(),
-});
+})
 
 export const VerifySupplierDocumentSchema = z
   .object({
@@ -40,17 +40,17 @@ export const VerifySupplierDocumentSchema = z
   .refine(
     (data) => {
       if (data.decision === 'REJECTED') {
-        return !!data.rejectionReason && data.rejectionReason.trim().length > 0;
+        return !!data.rejectionReason && data.rejectionReason.trim().length > 0
       }
-      return true;
+      return true
     },
     {
       message: 'A rejection reason is mandatory when rejecting a compliance document',
       path: ['rejectionReason'],
-    }
-  );
+    },
+  )
 
-export const MAX_SUPPLIER_DOC_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_SUPPLIER_DOC_SIZE_BYTES = 10 * 1024 * 1024 // 10 MB
 
 export const UploadSupplierDocumentFileSchema = z.object({
   supplierId: z.string().regex(/^\d+$/, 'Supplier ID must be numeric'),
@@ -68,16 +68,16 @@ export const UploadSupplierDocumentFileSchema = z.object({
   expirationDate: z.string().nullish(),
   isMandatory: z.boolean().default(false),
   notes: z.string().max(500).nullish(),
-});
+})
 
 export const GetSupplierDocumentDownloadUrlSchema = z.object({
   documentId: z.string().regex(/^\d+$/, 'Document ID must be numeric'),
   expiresInSeconds: z.number().int().min(10).max(900).optional(),
-});
+})
 
-export type CreateSupplierDocumentInput = z.input<typeof CreateSupplierDocumentSchema>;
-export type UploadSupplierDocumentFileInput = z.input<typeof UploadSupplierDocumentFileSchema>;
-export type VerifySupplierDocumentInput = z.input<typeof VerifySupplierDocumentSchema>;
+export type CreateSupplierDocumentInput = z.input<typeof CreateSupplierDocumentSchema>
+export type UploadSupplierDocumentFileInput = z.input<typeof UploadSupplierDocumentFileSchema>
+export type VerifySupplierDocumentInput = z.input<typeof VerifySupplierDocumentSchema>
 export type GetSupplierDocumentDownloadUrlInput = z.infer<
   typeof GetSupplierDocumentDownloadUrlSchema
->;
+>

@@ -4,34 +4,34 @@
  * @module modules/suppliers/services/supplier-category.service
  */
 
-import { prisma } from '@/lib/db/prisma';
-import type {
-  SupplierCategoryDTO,
-  CreateSupplierCategoryRequest,
-  UpdateSupplierCategoryRequest,
-} from '../types/supplier.types';
+import { prisma } from '@/lib/db/prisma'
 import {
   CreateSupplierCategoryRequestSchema,
   UpdateSupplierCategoryRequestSchema,
-} from '../schemas/supplier.schema';
+} from '../schemas/supplier.schema'
+import type {
+  CreateSupplierCategoryRequest,
+  SupplierCategoryDTO,
+  UpdateSupplierCategoryRequest,
+} from '../types/supplier.types'
 
 export class SupplierCategoryService {
   /**
    * Create a new supplier category
    */
   async createCategory(request: CreateSupplierCategoryRequest): Promise<SupplierCategoryDTO> {
-    const validated = CreateSupplierCategoryRequestSchema.parse(request);
-    const companyId = BigInt(validated.companyId);
+    const validated = CreateSupplierCategoryRequestSchema.parse(request)
+    const companyId = BigInt(validated.companyId)
 
     const existing = await prisma.supplierCategory.findFirst({
       where: {
         companyId,
         code: validated.code,
       },
-    });
+    })
 
     if (existing) {
-      throw new Error(`Supplier category with code '${validated.code}' already exists`);
+      throw new Error(`Supplier category with code '${validated.code}' already exists`)
     }
 
     const created = await prisma.supplierCategory.create({
@@ -42,17 +42,17 @@ export class SupplierCategoryService {
         description: validated.description ?? null,
         isActive: validated.isActive ?? true,
       },
-    });
+    })
 
-    return this.mapToDTO(created);
+    return this.mapToDTO(created)
   }
 
   /**
    * Update category details
    */
   async updateCategory(request: UpdateSupplierCategoryRequest): Promise<SupplierCategoryDTO> {
-    const validated = UpdateSupplierCategoryRequestSchema.parse(request);
-    const id = BigInt(validated.id);
+    const validated = UpdateSupplierCategoryRequestSchema.parse(request)
+    const id = BigInt(validated.id)
 
     const updated = await prisma.supplierCategory.update({
       where: { id },
@@ -66,9 +66,9 @@ export class SupplierCategoryService {
           select: { suppliers: true },
         },
       },
-    });
+    })
 
-    return this.mapToDTO(updated);
+    return this.mapToDTO(updated)
   }
 
   /**
@@ -82,33 +82,33 @@ export class SupplierCategoryService {
           select: { suppliers: true },
         },
       },
-    });
+    })
 
-    if (!category) return null;
-    return this.mapToDTO(category);
+    if (!category) return null
+    return this.mapToDTO(category)
   }
 
   /**
    * List categories for a company
    */
   async listCategories(params: {
-    companyId: string;
-    search?: string;
-    isActive?: boolean;
+    companyId: string
+    search?: string
+    isActive?: boolean
   }): Promise<SupplierCategoryDTO[]> {
     const where: any = {
       companyId: BigInt(params.companyId),
-    };
+    }
 
     if (params.isActive !== undefined) {
-      where.isActive = params.isActive;
+      where.isActive = params.isActive
     }
 
     if (params.search) {
       where.OR = [
         { code: { contains: params.search, mode: 'insensitive' } },
         { name: { contains: params.search, mode: 'insensitive' } },
-      ];
+      ]
     }
 
     const categories = await prisma.supplierCategory.findMany({
@@ -119,9 +119,9 @@ export class SupplierCategoryService {
         },
       },
       orderBy: { name: 'asc' },
-    });
+    })
 
-    return categories.map((c) => this.mapToDTO(c));
+    return categories.map((c) => this.mapToDTO(c))
   }
 
   private mapToDTO(entity: any): SupplierCategoryDTO {
@@ -135,7 +135,6 @@ export class SupplierCategoryService {
       suppliersCount: entity._count?.suppliers ?? 0,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
-    };
+    }
   }
 }
-

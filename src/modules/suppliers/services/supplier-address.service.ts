@@ -5,30 +5,30 @@
  * @module modules/suppliers/services/supplier-address.service
  */
 
-import { prisma } from '@/lib/db/prisma';
-import type {
-  SupplierAddressDTO,
-  CreateSupplierAddressRequest,
-  UpdateSupplierAddressRequest,
-} from '../types/supplier.types';
+import { prisma } from '@/lib/db/prisma'
 import {
   CreateSupplierAddressRequestSchema,
   UpdateSupplierAddressRequestSchema,
-} from '../schemas/supplier-address.schema';
+} from '../schemas/supplier-address.schema'
+import type {
+  CreateSupplierAddressRequest,
+  SupplierAddressDTO,
+  UpdateSupplierAddressRequest,
+} from '../types/supplier.types'
 
 export class SupplierAddressService {
   /**
    * Create a new categorized address for a supplier
    */
   async createAddress(request: CreateSupplierAddressRequest): Promise<SupplierAddressDTO> {
-    const validated = CreateSupplierAddressRequestSchema.parse(request);
-    const supplierId = BigInt(validated.supplierId);
+    const validated = CreateSupplierAddressRequestSchema.parse(request)
+    const supplierId = BigInt(validated.supplierId)
 
     const supplier = await prisma.supplier.findUnique({
       where: { id: supplierId },
-    });
+    })
     if (!supplier) {
-      throw new Error('Supplier not found');
+      throw new Error('Supplier not found')
     }
 
     const created = await prisma.$transaction(async (tx) => {
@@ -41,7 +41,7 @@ export class SupplierAddressService {
             isDefault: true,
           },
           data: { isDefault: false },
-        });
+        })
       }
 
       // 2. Create the address record
@@ -60,27 +60,27 @@ export class SupplierAddressService {
         include: {
           country: true,
         },
-      });
-    });
+      })
+    })
 
-    return this.mapToDTO(created);
+    return this.mapToDTO(created)
   }
 
   /**
    * Update an existing address
    */
   async updateAddress(request: UpdateSupplierAddressRequest): Promise<SupplierAddressDTO> {
-    const validated = UpdateSupplierAddressRequestSchema.parse(request);
-    const id = BigInt(validated.id);
+    const validated = UpdateSupplierAddressRequestSchema.parse(request)
+    const id = BigInt(validated.id)
 
     const existing = await prisma.supplierAddress.findUnique({
       where: { id },
-    });
+    })
     if (!existing) {
-      throw new Error('Supplier address not found');
+      throw new Error('Supplier address not found')
     }
 
-    const targetType = validated.type || existing.type;
+    const targetType = validated.type || existing.type
 
     const updated = await prisma.$transaction(async (tx) => {
       // If setting default, clear other addresses of this type
@@ -93,27 +93,27 @@ export class SupplierAddressService {
             isDefault: true,
           },
           data: { isDefault: false },
-        });
+        })
       }
 
-      const data: any = {};
-      if (validated.type !== undefined) data.type = validated.type;
-      if (validated.addressLine1 !== undefined) data.addressLine1 = validated.addressLine1;
-      if (validated.addressLine2 !== undefined) data.addressLine2 = validated.addressLine2;
-      if (validated.city !== undefined) data.city = validated.city;
-      if (validated.stateRegion !== undefined) data.stateRegion = validated.stateRegion;
-      if (validated.postalCode !== undefined) data.postalCode = validated.postalCode;
-      if (validated.countryId !== undefined) data.countryId = validated.countryId;
-      if (validated.isDefault !== undefined) data.isDefault = validated.isDefault;
+      const data: any = {}
+      if (validated.type !== undefined) data.type = validated.type
+      if (validated.addressLine1 !== undefined) data.addressLine1 = validated.addressLine1
+      if (validated.addressLine2 !== undefined) data.addressLine2 = validated.addressLine2
+      if (validated.city !== undefined) data.city = validated.city
+      if (validated.stateRegion !== undefined) data.stateRegion = validated.stateRegion
+      if (validated.postalCode !== undefined) data.postalCode = validated.postalCode
+      if (validated.countryId !== undefined) data.countryId = validated.countryId
+      if (validated.isDefault !== undefined) data.isDefault = validated.isDefault
 
       return await tx.supplierAddress.update({
         where: { id },
         data,
         include: { country: true },
-      });
-    });
+      })
+    })
 
-    return this.mapToDTO(updated);
+    return this.mapToDTO(updated)
   }
 
   /**
@@ -123,10 +123,10 @@ export class SupplierAddressService {
     const address = await prisma.supplierAddress.findUnique({
       where: { id: BigInt(id) },
       include: { country: true },
-    });
+    })
 
-    if (!address) return null;
-    return this.mapToDTO(address);
+    if (!address) return null
+    return this.mapToDTO(address)
   }
 
   /**
@@ -137,9 +137,9 @@ export class SupplierAddressService {
       where: { supplierId: BigInt(supplierId) },
       include: { country: true },
       orderBy: [{ isDefault: 'desc' }, { type: 'asc' }],
-    });
+    })
 
-    return addresses.map((a) => this.mapToDTO(a));
+    return addresses.map((a) => this.mapToDTO(a))
   }
 
   /**
@@ -148,7 +148,7 @@ export class SupplierAddressService {
   async deleteAddress(id: string): Promise<void> {
     await prisma.supplierAddress.delete({
       where: { id: BigInt(id) },
-    });
+    })
   }
 
   private mapToDTO(a: any): SupplierAddressDTO {
@@ -165,7 +165,6 @@ export class SupplierAddressService {
       countryName: a.country?.name,
       isDefault: a.isDefault,
       createdAt: a.createdAt.toISOString(),
-    };
+    }
   }
 }
-

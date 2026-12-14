@@ -30,7 +30,7 @@ export function ForgotPasswordForm() {
   const { forgotPassword } = useAuth()
   const cooldown = useRateLimitCooldown('auth:forgot-password')
 
-  const schema = useMemo(() => createForgotPasswordSchema((key) => t(key)), [t, i18n.language])
+  const schema = useMemo(() => createForgotPasswordSchema((key) => t(key)), [t])
 
   const {
     register,

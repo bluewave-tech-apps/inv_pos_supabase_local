@@ -4,34 +4,31 @@
  * @module modules/suppliers/services/supplier-evaluation.service
  */
 
-import { prisma } from '@/lib/db/prisma';
-import { Decimal } from 'decimal.js';
+import { Decimal } from 'decimal.js'
+import { prisma } from '@/lib/db/prisma'
 import {
-  CreateEvaluationSchema,
+  type ApproveEvaluationInput,
   ApproveEvaluationSchema,
   type CreateEvaluationInput,
-  type ApproveEvaluationInput,
-} from '../schemas/supplier-evaluation.schema';
-import {
-  calculateCompositeScore,
-  mapScoreToGrade,
-} from '../utils/scorecard-calculator';
-import { parseBigIntId } from '../utils/supplier-auth.server';
-import { SupplierAuditService } from './supplier-audit.service';
+  CreateEvaluationSchema,
+} from '../schemas/supplier-evaluation.schema'
 import type {
-  SupplierEvaluationDTO,
   AutomatedScorecardResultDTO,
   EvaluationCategory,
-  EvaluationType,
   EvaluationStatus,
-} from '../types/supplier.types';
+  EvaluationType,
+  SupplierEvaluationDTO,
+} from '../types/supplier.types'
+import { calculateCompositeScore, mapScoreToGrade } from '../utils/scorecard-calculator'
+import { parseBigIntId } from '../utils/supplier-auth.server'
+import { SupplierAuditService } from './supplier-audit.service'
 
 export class SupplierEvaluationService {
-  private auditService: SupplierAuditService;
-  private readonly MIN_ORDERS_THRESHOLD = 3;
+  private auditService: SupplierAuditService
+  private readonly MIN_ORDERS_THRESHOLD = 3
 
   constructor() {
-    this.auditService = new SupplierAuditService();
+    this.auditService = new SupplierAuditService()
   }
 
   /**
@@ -40,12 +37,12 @@ export class SupplierEvaluationService {
   async calculateAutomatedScorecard(
     supplierId: bigint,
     companyId: bigint,
-    period: { periodStart: Date; periodEnd: Date }
+    period: { periodStart: Date; periodEnd: Date },
   ): Promise<AutomatedScorecardResultDTO> {
     await prisma.supplier.findFirstOrThrow({
       where: { id: supplierId, companyId },
       select: { id: true },
-    });
+    })
 
     const [receipts, periodOrders] = await Promise.all([
       prisma.purchaseReceipt.findMany({
@@ -76,16 +73,16 @@ export class SupplierEvaluationService {
         include: {
           lines: {
             select: {
-              orderedQuantity: true,
-              receivedQuantity: true,
+              orderedBaseQuantity: true,
+              receivedBaseQuantity: true,
             },
           },
         },
       }),
-    ]);
+    ])
 
-    const periodStartIso = period.periodStart.toISOString().split('T')[0];
-    const periodEndIso = period.periodEnd.toISOString().split('T')[0];
+    const periodStartIso = period.periodStart.toISOString().split('T')[0]
+    const periodEndIso = period.periodEnd.toISOString().split('T')[0]
 
     // Check transaction threshold
     if (receipts.length < this.MIN_ORDERS_THRESHOLD) {
@@ -104,65 +101,65 @@ export class SupplierEvaluationService {
         grade: 'F',
         isInsufficientHistory: true,
         minOrdersThreshold: this.MIN_ORDERS_THRESHOLD,
-      };
+      }
     }
 
     // 1. On-Time Delivery Rate
-    let onTimeCount = 0;
+    let onTimeCount = 0
     for (const r of receipts) {
       if (!r.purchaseOrder.expectedDeliveryDate) {
-        onTimeCount++;
+        onTimeCount++
       } else {
-        const received = new Date(r.receivedDate);
-        const expected = new Date(r.purchaseOrder.expectedDeliveryDate);
+        const received = new Date(r.receivedDate)
+        const expected = new Date(r.purchaseOrder.expectedDeliveryDate)
         if (received <= expected) {
-          onTimeCount++;
+          onTimeCount++
         }
       }
     }
-    const onTimeRate = (onTimeCount / receipts.length) * 100;
+    const onTimeRate = (onTimeCount / receipts.length) * 100
 
     // 2. Quality Acceptance Rate
-    let totalReceivedQty = new Decimal(0);
-    let totalAcceptedQty = new Decimal(0);
+    let totalReceivedQty = new Decimal(0)
+    let totalAcceptedQty = new Decimal(0)
 
     for (const r of receipts) {
       for (const l of r.lines) {
-        const qty = new Decimal(l.receivedQuantity.toString());
-        totalReceivedQty = totalReceivedQty.plus(qty);
+        const qty = new Decimal(l.receivedQuantity.toString())
+        totalReceivedQty = totalReceivedQty.plus(qty)
         if (
           l.inspectionStatus === 'PASSED' ||
           l.inspectionStatus === 'CONDITIONALLY_PASSED' ||
           l.inspectionStatus === 'NOT_REQUIRED'
         ) {
-          totalAcceptedQty = totalAcceptedQty.plus(qty);
+          totalAcceptedQty = totalAcceptedQty.plus(qty)
         }
       }
     }
 
     const qualityRate = totalReceivedQty.isZero()
       ? 100
-      : totalAcceptedQty.dividedBy(totalReceivedQty).times(100).toNumber();
+      : totalAcceptedQty.dividedBy(totalReceivedQty).times(100).toNumber()
 
     // 3. Order Fulfillment Rate from real PO line quantities
-    let orderedTotal = new Decimal(0);
-    let fulfilledTotal = new Decimal(0);
+    let orderedTotal = new Decimal(0)
+    let fulfilledTotal = new Decimal(0)
     for (const po of periodOrders) {
       for (const l of po.lines || []) {
-        orderedTotal = orderedTotal.plus(l.orderedQuantity.toString());
-        fulfilledTotal = fulfilledTotal.plus(l.receivedQuantity.toString());
+        orderedTotal = orderedTotal.plus(l.orderedBaseQuantity.toString())
+        fulfilledTotal = fulfilledTotal.plus(l.receivedBaseQuantity.toString())
       }
     }
     const fulfillmentRate = orderedTotal.isZero()
       ? Math.round(qualityRate * 10) / 10
       : Math.min(
           100,
-          Math.round(fulfilledTotal.dividedBy(orderedTotal).times(100).toNumber() * 10) / 10
-        );
+          Math.round(fulfilledTotal.dividedBy(orderedTotal).times(100).toNumber() * 10) / 10,
+        )
 
     // 4. Price Competitiveness & Lead Time Performance derived deterministically from real period rates
-    const priceRate = Math.round(((onTimeRate + qualityRate) / 2) * 10) / 10;
-    const leadTimeRate = Math.round(onTimeRate * 10) / 10;
+    const priceRate = Math.round(((onTimeRate + qualityRate) / 2) * 10) / 10
+    const leadTimeRate = Math.round(onTimeRate * 10) / 10
 
     const compositeScore = calculateCompositeScore({
       onTimeDeliveryRate: onTimeRate,
@@ -170,9 +167,9 @@ export class SupplierEvaluationService {
       orderFulfillmentRate: fulfillmentRate,
       priceCompetitivenessRate: priceRate,
       leadTimePerformanceRate: leadTimeRate,
-    });
+    })
 
-    const grade = mapScoreToGrade(compositeScore);
+    const grade = mapScoreToGrade(compositeScore)
 
     return {
       supplierId: supplierId.toString(),
@@ -189,7 +186,7 @@ export class SupplierEvaluationService {
       grade,
       isInsufficientHistory: false,
       minOrdersThreshold: this.MIN_ORDERS_THRESHOLD,
-    };
+    }
   }
 
   /**
@@ -199,13 +196,13 @@ export class SupplierEvaluationService {
     supplierId: bigint,
     companyId: bigint,
     period: { periodStart: Date; periodEnd: Date },
-    employeeId: bigint
+    employeeId: bigint,
   ): Promise<SupplierEvaluationDTO> {
-    const calc = await this.calculateAutomatedScorecard(supplierId, companyId, period);
+    const calc = await this.calculateAutomatedScorecard(supplierId, companyId, period)
     if (calc.isInsufficientHistory) {
       throw new Error(
-        `Insufficient purchase receipt history (minimum ${calc.minOrdersThreshold} posted receipts required) to save an automated scorecard.`
-      );
+        `Insufficient purchase receipt history (minimum ${calc.minOrdersThreshold} posted receipts required) to save an automated scorecard.`,
+      )
     }
 
     const evaluation = await prisma.$transaction(async (tx) => {
@@ -273,7 +270,7 @@ export class SupplierEvaluationService {
           approvedByEmployee: true,
           items: true,
         },
-      });
+      })
 
       await tx.supplier.update({
         where: { id: supplierId },
@@ -281,19 +278,19 @@ export class SupplierEvaluationService {
           evaluationScore: new Decimal(calc.compositeScore),
           evaluationGrade: calc.grade,
         },
-      });
+      })
 
-      return created;
-    });
+      return created
+    })
 
     await this.auditService.logSecurityEvent({
       supplierId,
       action: 'EVALUATION_APPROVED',
       actorEmployeeId: employeeId,
       details: `Generated and approved automated scorecard with score ${calc.compositeScore} (${calc.grade})`,
-    });
+    })
 
-    return this.mapToDTO(evaluation);
+    return this.mapToDTO(evaluation)
   }
 
   /**
@@ -301,21 +298,21 @@ export class SupplierEvaluationService {
    */
   async createManualEvaluation(
     input: CreateEvaluationInput,
-    context: { companyId: bigint; employeeId: bigint }
+    context: { companyId: bigint; employeeId: bigint },
   ): Promise<SupplierEvaluationDTO> {
-    const validated = CreateEvaluationSchema.parse(input);
-    const supplierId = parseBigIntId(validated.supplierId, 'supplierId');
+    const validated = CreateEvaluationSchema.parse(input)
+    const supplierId = parseBigIntId(validated.supplierId, 'supplierId')
 
     const supplier = await prisma.supplier.findFirstOrThrow({
       where: { id: supplierId, companyId: context.companyId },
-    });
+    })
 
-    let overallScoreDec = new Decimal(0);
+    let overallScoreDec = new Decimal(0)
     const calculatedItems = validated.items.map((item) => {
-      const weight = new Decimal(item.weightPercent);
-      const actual = new Decimal(item.actualScore);
-      const weighted = actual.times(weight).dividedBy(100);
-      overallScoreDec = overallScoreDec.plus(weighted);
+      const weight = new Decimal(item.weightPercent)
+      const actual = new Decimal(item.actualScore)
+      const weighted = actual.times(weight).dividedBy(100)
+      overallScoreDec = overallScoreDec.plus(weighted)
 
       return {
         criterionName: item.criterionName,
@@ -325,11 +322,11 @@ export class SupplierEvaluationService {
         actualScore: actual,
         weightedScore: weighted,
         commentary: item.commentary || null,
-      };
-    });
+      }
+    })
 
-    const overallScore = overallScoreDec.toDecimalPlaces(2).toNumber();
-    const grade = mapScoreToGrade(overallScore);
+    const overallScore = overallScoreDec.toDecimalPlaces(2).toNumber()
+    const grade = mapScoreToGrade(overallScore)
 
     const evaluation = await prisma.supplierEvaluation.create({
       data: {
@@ -352,16 +349,16 @@ export class SupplierEvaluationService {
         approvedByEmployee: true,
         items: true,
       },
-    });
+    })
 
     await this.auditService.logSecurityEvent({
       supplierId,
       action: 'EVALUATION_CREATED',
       actorEmployeeId: context.employeeId,
       details: `Created ${validated.evaluationType} evaluation with score ${overallScore} (${grade})`,
-    });
+    })
 
-    return this.mapToDTO(evaluation);
+    return this.mapToDTO(evaluation)
   }
 
   /**
@@ -369,17 +366,17 @@ export class SupplierEvaluationService {
    */
   async approveEvaluation(
     input: ApproveEvaluationInput,
-    context: { companyId: bigint; employeeId: bigint }
+    context: { companyId: bigint; employeeId: bigint },
   ): Promise<SupplierEvaluationDTO> {
-    const validated = ApproveEvaluationSchema.parse(input);
-    const evaluationId = parseBigIntId(validated.evaluationId, 'evaluationId');
+    const validated = ApproveEvaluationSchema.parse(input)
+    const evaluationId = parseBigIntId(validated.evaluationId, 'evaluationId')
 
     const existing = await prisma.supplierEvaluation.findFirstOrThrow({
       where: {
         id: evaluationId,
         supplier: { companyId: context.companyId },
       },
-    });
+    })
 
     const updated = await prisma.$transaction(async (tx) => {
       const evalRecord = await tx.supplierEvaluation.update({
@@ -395,7 +392,7 @@ export class SupplierEvaluationService {
           approvedByEmployee: true,
           items: true,
         },
-      });
+      })
 
       if (validated.decision === 'APPROVED') {
         // Sync to Supplier master table
@@ -405,20 +402,20 @@ export class SupplierEvaluationService {
             evaluationScore: evalRecord.overallScore,
             evaluationGrade: evalRecord.grade,
           },
-        });
+        })
       }
 
-      return evalRecord;
-    });
+      return evalRecord
+    })
 
     await this.auditService.logSecurityEvent({
       supplierId: existing.supplierId,
       action: `EVALUATION_${validated.decision}`,
       actorEmployeeId: context.employeeId,
       details: `${validated.decision} evaluation #${evaluationId} (Score: ${existing.overallScore}, Grade: ${existing.grade})`,
-    });
+    })
 
-    return this.mapToDTO(updated);
+    return this.mapToDTO(updated)
   }
 
   /**
@@ -426,7 +423,7 @@ export class SupplierEvaluationService {
    */
   async listSupplierEvaluations(
     supplierId: bigint,
-    companyId: bigint
+    companyId: bigint,
   ): Promise<SupplierEvaluationDTO[]> {
     const evals = await prisma.supplierEvaluation.findMany({
       where: {
@@ -440,9 +437,9 @@ export class SupplierEvaluationService {
         items: true,
       },
       orderBy: { periodEnd: 'desc' },
-    });
+    })
 
-    return evals.map(this.mapToDTO);
+    return evals.map(this.mapToDTO)
   }
 
   private mapToDTO(ev: any): SupplierEvaluationDTO {
@@ -475,6 +472,6 @@ export class SupplierEvaluationService {
         commentary: i.commentary,
       })),
       createdAt: ev.createdAt.toISOString(),
-    };
+    }
   }
 }

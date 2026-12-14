@@ -4,39 +4,40 @@
  * @module modules/suppliers/components/profile/LinkProductDialog
  */
 
-import React, { useEffect, useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AlertCircle, Boxes, Search, Star } from 'lucide-react'
+import type React from 'react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { AlertCircle, Boxes, Search, Star } from 'lucide-react';
+} from '@/components/ui/select'
 import {
   linkSupplierProductServerFn,
-  searchCatalogProductsServerFn,
   listUnitOfMeasuresServerFn,
-} from '../../api/supplier-products.api';
-import { UomCombobox } from './UomCombobox';
+  searchCatalogProductsServerFn,
+} from '../../api/supplier-products.api'
+import { UomCombobox } from './UomCombobox'
 
 interface LinkProductDialogProps {
-  supplierId: string;
-  isOpen: boolean;
-  onClose: () => void;
+  supplierId: string
+  isOpen: boolean
+  onClose: () => void
 }
 
 const INITIAL_LINK_FORM = {
@@ -49,60 +50,60 @@ const INITIAL_LINK_FORM = {
   leadTimeDays: 7,
   isPreferred: false,
   notes: '',
-};
+}
 
 export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
   supplierId,
   isOpen,
   onClose,
 }) => {
-  const { t } = useTranslation('suppliers');
-  const queryClient = useQueryClient();
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [productSearch, setProductSearch] = useState('');
-  const [formData, setFormData] = useState(INITIAL_LINK_FORM);
+  const { t } = useTranslation('suppliers')
+  const queryClient = useQueryClient()
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [productSearch, setProductSearch] = useState('')
+  const [formData, setFormData] = useState(INITIAL_LINK_FORM)
 
   useEffect(() => {
     if (isOpen) {
-      setErrorMsg(null);
-      setProductSearch('');
-      setFormData(INITIAL_LINK_FORM);
+      setErrorMsg(null)
+      setProductSearch('')
+      setFormData(INITIAL_LINK_FORM)
     }
-  }, [isOpen]);
+  }, [isOpen])
 
   // Query catalog products
   const { data: products = [], isLoading: isLoadingProducts } = useQuery({
     queryKey: ['catalog-products-search', productSearch],
     queryFn: async () => {
-      return await searchCatalogProductsServerFn({ data: productSearch });
+      return await searchCatalogProductsServerFn({ data: productSearch })
     },
     enabled: isOpen,
-  });
+  })
 
   // Query UOMs
   const { data: uoms = [] } = useQuery({
     queryKey: ['unit-of-measures-list'],
     queryFn: async () => {
-      return await listUnitOfMeasuresServerFn();
+      return await listUnitOfMeasuresServerFn()
     },
     enabled: isOpen,
-  });
+  })
 
-  const selectedProduct = products.find((p) => p.id === formData.productId);
+  const selectedProduct = products.find((p) => p.id === formData.productId)
 
   const handleProductSelect = (productId: string) => {
-    const prod = products.find((p) => p.id === productId);
+    const prod = products.find((p) => p.id === productId)
     setFormData((prev) => ({
       ...prev,
       productId,
       variantId: '',
       purchaseUomId: prod?.baseUomId || prev.purchaseUomId,
-    }));
-  };
+    }))
+  }
 
   const mutation = useMutation({
     mutationFn: async () => {
-      setErrorMsg(null);
+      setErrorMsg(null)
       return await linkSupplierProductServerFn({
         data: {
           supplierId,
@@ -116,21 +117,21 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
           isPreferred: formData.isPreferred,
           notes: formData.notes.trim() || null,
         },
-      });
+      })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-products', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      toast.success(t('products.linkDialog.successToast'));
-      onClose();
+      queryClient.invalidateQueries({ queryKey: ['supplier-products', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      toast.success(t('products.linkDialog.successToast'))
+      onClose()
     },
     onError: (err: unknown) => {
       const msg =
-        err instanceof Error && err.message ? err.message : t('products.linkDialog.failedError');
-      setErrorMsg(msg);
-      toast.error(msg);
+        err instanceof Error && err.message ? err.message : t('products.linkDialog.failedError')
+      setErrorMsg(msg)
+      toast.error(msg)
     },
-  });
+  })
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !mutation.isPending && onClose()}>
@@ -176,7 +177,7 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
                 </div>
               ) : (
                 products.map((p) => {
-                  const isSelected = formData.productId === p.id;
+                  const isSelected = formData.productId === p.id
                   return (
                     <button
                       key={p.id}
@@ -202,7 +203,7 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
                         </span>
                       )}
                     </button>
-                  );
+                  )
                 })
               )}
             </div>
@@ -363,5 +364,5 @@ export const LinkProductDialog: React.FC<LinkProductDialogProps> = ({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-};
+  )
+}

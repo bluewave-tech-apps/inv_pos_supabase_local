@@ -1,7 +1,7 @@
 import {
+  type AuthenticatedTenantContext,
   AuthGuardError,
   requireAuthenticatedContext,
-  type AuthenticatedTenantContext,
 } from '@/modules/auth/services/request-guard.server'
 
 export interface AuthorizedSupplierContext {

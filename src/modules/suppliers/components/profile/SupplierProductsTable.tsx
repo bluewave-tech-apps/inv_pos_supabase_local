@@ -4,18 +4,12 @@
  * @module modules/suppliers/components/profile/SupplierProductsTable
  */
 
-import React, { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableCell,
-} from '@/components/ui/table';
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Boxes, Clock, Star, Trash2 } from 'lucide-react'
+import type React from 'react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,31 +19,38 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
-import { Star, Trash2, Boxes, Clock } from 'lucide-react';
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { formatLocaleNumber } from '@/lib/i18n/format'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 import {
   deleteSupplierProductServerFn,
   updateSupplierProductServerFn,
-} from '../../api/supplier-products.api';
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
-import { formatLocaleNumber } from '@/lib/i18n/format';
-import type { SupplierProductDTO } from '../../types/supplier.types';
+} from '../../api/supplier-products.api'
+import type { SupplierProductDTO } from '../../types/supplier.types'
 
 interface SupplierProductsTableProps {
-  supplierId: string;
-  products: SupplierProductDTO[];
+  supplierId: string
+  products: SupplierProductDTO[]
 }
 
 export const SupplierProductsTable: React.FC<SupplierProductsTableProps> = ({
   supplierId,
   products,
 }) => {
-  const { t, i18n } = useTranslation('suppliers');
-  const { hasPermission } = useAuthorization();
-  const canManage = hasPermission('suppliers.product.manage');
-  const queryClient = useQueryClient();
-  const [deleteTarget, setDeleteTarget] = useState<SupplierProductDTO | null>(null);
+  const { t, i18n } = useTranslation('suppliers')
+  const { hasPermission } = useAuthorization()
+  const canManage = hasPermission('suppliers.product.manage')
+  const queryClient = useQueryClient()
+  const [deleteTarget, setDeleteTarget] = useState<SupplierProductDTO | null>(null)
 
   // Toggle preferred supplier
   const togglePreferredMutation = useMutation({
@@ -60,46 +61,46 @@ export const SupplierProductsTable: React.FC<SupplierProductsTableProps> = ({
           supplierId,
           isPreferred,
         },
-      });
+      })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-products', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      toast.success(t('products.preferredUpdatedToast'));
+      queryClient.invalidateQueries({ queryKey: ['supplier-products', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      toast.success(t('products.preferredUpdatedToast'))
     },
     onError: (err: unknown) => {
       toast.error(
-        err instanceof Error && err.message ? err.message : t('products.preferredFailedError')
-      );
+        err instanceof Error && err.message ? err.message : t('products.preferredFailedError'),
+      )
     },
-  });
+  })
 
   // Delete product link
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       return await deleteSupplierProductServerFn({
         data: { id, supplierId },
-      });
+      })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-products', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      setDeleteTarget(null);
-      toast.success(t('products.unlinkedToast'));
+      queryClient.invalidateQueries({ queryKey: ['supplier-products', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      setDeleteTarget(null)
+      toast.success(t('products.unlinkedToast'))
     },
     onError: (err: unknown) => {
       toast.error(
-        err instanceof Error && err.message ? err.message : t('products.unlinkFailedError')
-      );
+        err instanceof Error && err.message ? err.message : t('products.unlinkFailedError'),
+      )
     },
-  });
+  })
 
   if (products.length === 0) {
     return (
       <div className="text-center py-10 border border-dashed rounded-lg bg-muted/20 text-muted-foreground text-xs">
         {t('products.empty')}
       </div>
-    );
+    )
   }
 
   return (
@@ -259,7 +260,7 @@ export const SupplierProductsTable: React.FC<SupplierProductsTableProps> = ({
       <AlertDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {
-          if (!open && !deleteMutation.isPending) setDeleteTarget(null);
+          if (!open && !deleteMutation.isPending) setDeleteTarget(null)
         }}
       >
         <AlertDialogContent>
@@ -279,7 +280,7 @@ export const SupplierProductsTable: React.FC<SupplierProductsTableProps> = ({
               disabled={deleteMutation.isPending}
               onClick={() => {
                 if (deleteTarget) {
-                  deleteMutation.mutate(deleteTarget.id);
+                  deleteMutation.mutate(deleteTarget.id)
                 }
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -290,6 +291,5 @@ export const SupplierProductsTable: React.FC<SupplierProductsTableProps> = ({
         </AlertDialogContent>
       </AlertDialog>
     </>
-  );
-};
-
+  )
+}

@@ -4,20 +4,17 @@
  * @module modules/suppliers/api/supplier-products.api
  */
 
-import { createServerFn } from '@tanstack/react-start';
-import { z } from 'zod';
-import {
-  parseBigIntId,
-  requireAuthorizedSupplierContext,
-} from '../utils/supplier-auth.server';
-import { prisma } from '@/lib/db/prisma';
-import { SupplierProductService } from '../services/supplier-product.service';
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import { prisma } from '@/lib/db/prisma'
 import {
   CreateSupplierProductSchema,
   UpdateSupplierProductSchema,
-} from '../schemas/supplier-product.schema';
+} from '../schemas/supplier-product.schema'
+import { SupplierProductService } from '../services/supplier-product.service'
+import { parseBigIntId, requireAuthorizedSupplierContext } from '../utils/supplier-auth.server'
 
-const getProductService = () => new SupplierProductService();
+const getProductService = () => new SupplierProductService()
 
 /**
  * Link catalog product to supplier
@@ -27,12 +24,12 @@ export const linkSupplierProductServerFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const ctx = await requireAuthorizedSupplierContext('suppliers.product.manage', {
       isMutation: true,
-    });
+    })
     return await getProductService().linkProduct(data, {
       companyId: ctx.companyId,
       employeeId: ctx.employeeId,
-    });
-  });
+    })
+  })
 
 /**
  * Update supplier product mapping
@@ -42,12 +39,12 @@ export const updateSupplierProductServerFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const ctx = await requireAuthorizedSupplierContext('suppliers.product.manage', {
       isMutation: true,
-    });
+    })
     return await getProductService().updateProductMapping(data, {
       companyId: ctx.companyId,
       employeeId: ctx.employeeId,
-    });
-  });
+    })
+  })
 
 /**
  * List products linked to a supplier
@@ -58,34 +55,34 @@ export const listSupplierProductsServerFn = createServerFn({ method: 'GET' })
     const ctx = await requireAuthorizedSupplierContext([
       'suppliers.supplier.view',
       'suppliers.product.manage',
-    ]);
+    ])
     return await getProductService().listSupplierProducts(
       parseBigIntId(supplierId, 'supplierId'),
-      ctx.companyId
-    );
-  });
+      ctx.companyId,
+    )
+  })
 
 /**
  * Delete a supplier-product mapping
  */
 export const deleteSupplierProductServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) =>
-    z.object({ id: z.string().min(1), supplierId: z.string().min(1) }).parse(data)
+    z.object({ id: z.string().min(1), supplierId: z.string().min(1) }).parse(data),
   )
   .handler(async ({ data }) => {
     const ctx = await requireAuthorizedSupplierContext('suppliers.product.manage', {
       isMutation: true,
-    });
+    })
     await getProductService().deleteProductMapping(
       parseBigIntId(data.id, 'mappingId'),
       parseBigIntId(data.supplierId, 'supplierId'),
       {
         companyId: ctx.companyId,
         employeeId: ctx.employeeId,
-      }
-    );
-    return { success: true };
-  });
+      },
+    )
+    return { success: true }
+  })
 
 /**
  * Search central catalog products for the Link Product dialog
@@ -96,7 +93,7 @@ export const searchCatalogProductsServerFn = createServerFn({ method: 'GET' })
     const ctx = await requireAuthorizedSupplierContext([
       'suppliers.supplier.view',
       'suppliers.product.manage',
-    ]);
+    ])
     const products = await prisma.product.findMany({
       where: {
         companyId: ctx.companyId,
@@ -115,7 +112,7 @@ export const searchCatalogProductsServerFn = createServerFn({ method: 'GET' })
         variants: true,
       },
       take: 20,
-    });
+    })
 
     return products.map((p) => ({
       id: p.id.toString(),
@@ -130,32 +127,27 @@ export const searchCatalogProductsServerFn = createServerFn({ method: 'GET' })
         variantName: v.variantName,
         sku: v.sku,
       })),
-    }));
-  });
+    }))
+  })
 
 /**
  * List available Units of Measure for selection
  */
-export const listUnitOfMeasuresServerFn = createServerFn({ method: 'GET' })
-  .handler(async () => {
-    await requireAuthorizedSupplierContext([
-      'suppliers.supplier.view',
-      'suppliers.product.manage',
-    ]);
-    const uoms = await prisma.unitOfMeasure.findMany({
-      where: { isActive: true },
-      include: { category: true },
-      orderBy: { name: 'asc' },
-    });
+export const listUnitOfMeasuresServerFn = createServerFn({ method: 'GET' }).handler(async () => {
+  await requireAuthorizedSupplierContext(['suppliers.supplier.view', 'suppliers.product.manage'])
+  const uoms = await prisma.unitOfMeasure.findMany({
+    where: { isActive: true },
+    include: { category: true },
+    orderBy: { name: 'asc' },
+  })
 
-    return uoms.map((u) => ({
-      id: u.id.toString(),
-      code: u.code,
-      name: u.name,
-      symbol: u.symbol,
-      categoryName: u.category.name,
-      isBaseUnit: u.isBaseUnit,
-      factorToBase: u.factorToBase.toString(),
-    }));
-  });
-
+  return uoms.map((u) => ({
+    id: u.id.toString(),
+    code: u.code,
+    name: u.name,
+    symbol: u.symbol,
+    categoryName: u.category.name,
+    isBaseUnit: u.isBaseUnit,
+    factorToBase: u.factorToBase.toString(),
+  }))
+})

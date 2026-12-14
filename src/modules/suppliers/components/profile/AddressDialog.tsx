@@ -4,42 +4,39 @@
  * @module modules/suppliers/components/profile/AddressDialog
  */
 
-import React, { useState, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query'
+import { AlertCircle, MapPin } from 'lucide-react'
+import type React from 'react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { AlertCircle, MapPin } from 'lucide-react';
-import { listCountriesServerFn } from '../../api/supplier-addresses.api';
-import type {
-  SupplierAddressDTO,
-  AddressType,
-  CountryOptionDTO,
-} from '../../types/supplier.types';
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { listCountriesServerFn } from '../../api/supplier-addresses.api'
+import type { AddressType, CountryOptionDTO, SupplierAddressDTO } from '../../types/supplier.types'
 
 interface AddressDialogProps {
-  isOpen: boolean;
-  onClose: () => void;
+  isOpen: boolean
+  onClose: () => void
   onSave: (payload: {
-    id?: string;
-    type: AddressType;
-    addressLine1: string;
-    addressLine2?: string | null;
-    city: string;
-    stateRegion?: string | null;
-    postalCode?: string | null;
-    countryId: number;
-    isDefault: boolean;
-  }) => Promise<void>;
-  address?: SupplierAddressDTO | null;
-  isLoading?: boolean;
+    id?: string
+    type: AddressType
+    addressLine1: string
+    addressLine2?: string | null
+    city: string
+    stateRegion?: string | null
+    postalCode?: string | null
+    countryId: number
+    isDefault: boolean
+  }) => Promise<void>
+  address?: SupplierAddressDTO | null
+  isLoading?: boolean
 }
 
 export const AddressDialog: React.FC<AddressDialogProps> = ({
@@ -49,58 +46,58 @@ export const AddressDialog: React.FC<AddressDialogProps> = ({
   address,
   isLoading = false,
 }) => {
-  const { t } = useTranslation('suppliers');
-  const [type, setType] = useState<AddressType>('DELIVERY');
-  const [addressLine1, setAddressLine1] = useState('');
-  const [addressLine2, setAddressLine2] = useState('');
-  const [city, setCity] = useState('');
-  const [stateRegion, setStateRegion] = useState('');
-  const [postalCode, setPostalCode] = useState('');
-  const [countryId, setCountryId] = useState<number>(0);
-  const [isDefault, setIsDefault] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { t } = useTranslation('suppliers')
+  const [type, setType] = useState<AddressType>('DELIVERY')
+  const [addressLine1, setAddressLine1] = useState('')
+  const [addressLine2, setAddressLine2] = useState('')
+  const [city, setCity] = useState('')
+  const [stateRegion, setStateRegion] = useState('')
+  const [postalCode, setPostalCode] = useState('')
+  const [countryId, setCountryId] = useState<number>(0)
+  const [isDefault, setIsDefault] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const { data: countries = [], isLoading: isLoadingCountries } = useQuery<CountryOptionDTO[]>({
     queryKey: ['supplier-countries-list'],
     queryFn: () => listCountriesServerFn(),
     enabled: isOpen,
     staleTime: 5 * 60_000,
-  });
+  })
 
   useEffect(() => {
     if (address) {
-      setType(address.type);
-      setAddressLine1(address.addressLine1);
-      setAddressLine2(address.addressLine2 || '');
-      setCity(address.city);
-      setStateRegion(address.stateRegion || '');
-      setPostalCode(address.postalCode || '');
-      setCountryId(address.countryId);
-      setIsDefault(address.isDefault);
+      setType(address.type)
+      setAddressLine1(address.addressLine1)
+      setAddressLine2(address.addressLine2 || '')
+      setCity(address.city)
+      setStateRegion(address.stateRegion || '')
+      setPostalCode(address.postalCode || '')
+      setCountryId(address.countryId)
+      setIsDefault(address.isDefault)
     } else {
-      setType('DELIVERY');
-      setAddressLine1('');
-      setAddressLine2('');
-      setCity('');
-      setStateRegion('');
-      setPostalCode('');
-      setCountryId(countries[0]?.id ?? 0);
-      setIsDefault(false);
+      setType('DELIVERY')
+      setAddressLine1('')
+      setAddressLine2('')
+      setCity('')
+      setStateRegion('')
+      setPostalCode('')
+      setCountryId(countries[0]?.id ?? 0)
+      setIsDefault(false)
     }
-    setError(null);
-  }, [address, isOpen, countries]);
+    setError(null)
+  }, [address, isOpen, countries])
 
   useEffect(() => {
     if (!address && isOpen && countryId === 0 && countries.length > 0) {
-      setCountryId(countries[0].id);
+      setCountryId(countries[0].id)
     }
-  }, [address, isOpen, countryId, countries]);
+  }, [address, isOpen, countryId, countries])
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+    e.preventDefault()
     if (!addressLine1.trim() || !city.trim() || !countryId || countryId <= 0) {
-      setError(t('addresses.requiredError'));
-      return;
+      setError(t('addresses.requiredError'))
+      return
     }
 
     try {
@@ -114,16 +111,14 @@ export const AddressDialog: React.FC<AddressDialogProps> = ({
         postalCode: postalCode.trim() || null,
         countryId,
         isDefault,
-      });
-      onClose();
+      })
+      onClose()
     } catch (err: unknown) {
-      setError(
-        err instanceof Error && err.message ? err.message : t('addresses.saveFailedError')
-      );
+      setError(err instanceof Error && err.message ? err.message : t('addresses.saveFailedError'))
     }
-  };
+  }
 
-  const resolvedTypeLabel = t(`enums.addressType.${type}`, { defaultValue: type });
+  const resolvedTypeLabel = t(`enums.addressType.${type}`, { defaultValue: type })
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isLoading && onClose()}>
@@ -183,12 +178,11 @@ export const AddressDialog: React.FC<AddressDialogProps> = ({
                     {c.name} ({c.iso2})
                   </option>
                 ))}
-                {address?.countryId &&
-                  !countries.some((c) => c.id === address.countryId) && (
-                    <option value={address.countryId}>
-                      {address.countryName || `#${address.countryId}`}
-                    </option>
-                  )}
+                {address?.countryId && !countries.some((c) => c.id === address.countryId) && (
+                  <option value={address.countryId}>
+                    {address.countryName || `#${address.countryId}`}
+                  </option>
+                )}
               </select>
             </div>
           </div>
@@ -261,7 +255,10 @@ export const AddressDialog: React.FC<AddressDialogProps> = ({
               onChange={(e) => setIsDefault(e.target.checked)}
               className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
             />
-            <label htmlFor="isDefaultAddress" className="text-xs font-medium text-foreground cursor-pointer">
+            <label
+              htmlFor="isDefaultAddress"
+              className="text-xs font-medium text-foreground cursor-pointer"
+            >
               {t('addresses.setDefaultCheckbox', { type: resolvedTypeLabel })}
             </label>
           </div>
@@ -280,6 +277,5 @@ export const AddressDialog: React.FC<AddressDialogProps> = ({
         </form>
       </DialogContent>
     </Dialog>
-  );
-};
-
+  )
+}

@@ -4,12 +4,22 @@
  * @module modules/suppliers/components/profile/SupplierAddressesTab
  */
 
-import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  Building2,
+  CheckCircle2,
+  Edit2,
+  MapPin,
+  Plus,
+  Receipt,
+  RotateCcw,
+  Trash2,
+  Truck,
+} from 'lucide-react'
+import type React from 'react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,49 +29,50 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Plus, Edit2, Trash2, CheckCircle2, MapPin, Building2, Truck, RotateCcw, Receipt } from 'lucide-react';
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 import {
-  listSupplierAddressesServerFn,
   createSupplierAddressServerFn,
-  updateSupplierAddressServerFn,
   deleteSupplierAddressServerFn,
-} from '../../api/supplier-addresses.api';
-import { AddressDialog } from './AddressDialog';
-import type { SupplierAddressDTO, AddressType } from '../../types/supplier.types';
+  listSupplierAddressesServerFn,
+  updateSupplierAddressServerFn,
+} from '../../api/supplier-addresses.api'
+import type { AddressType, SupplierAddressDTO } from '../../types/supplier.types'
+import { AddressDialog } from './AddressDialog'
 
 interface SupplierAddressesTabProps {
-  supplierId: string;
+  supplierId: string
 }
 
 export const SupplierAddressesTab: React.FC<SupplierAddressesTabProps> = ({ supplierId }) => {
-  const { t } = useTranslation('suppliers');
-  const queryClient = useQueryClient();
-  const { hasPermission } = useAuthorization();
+  const { t } = useTranslation('suppliers')
+  const queryClient = useQueryClient()
+  const { hasPermission } = useAuthorization()
   const canManage =
-    hasPermission('suppliers.address.manage') || hasPermission('suppliers.supplier.manage');
+    hasPermission('suppliers.address.manage') || hasPermission('suppliers.supplier.manage')
 
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [selectedAddress, setSelectedAddress] = useState<SupplierAddressDTO | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<SupplierAddressDTO | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [selectedAddress, setSelectedAddress] = useState<SupplierAddressDTO | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<SupplierAddressDTO | null>(null)
 
   const { data: addresses = [], isLoading } = useQuery({
     queryKey: ['supplier-addresses', supplierId],
     queryFn: () => listSupplierAddressesServerFn({ data: supplierId }),
-  });
+  })
 
   const saveMutation = useMutation({
     mutationFn: async (payload: {
-      id?: string;
-      type: AddressType;
-      addressLine1: string;
-      addressLine2?: string | null;
-      city: string;
-      stateRegion?: string | null;
-      postalCode?: string | null;
-      countryId: number;
-      isDefault: boolean;
+      id?: string
+      type: AddressType
+      addressLine1: string
+      addressLine2?: string | null
+      city: string
+      stateRegion?: string | null
+      postalCode?: string | null
+      countryId: number
+      isDefault: boolean
     }) => {
       if (payload.id) {
         return await updateSupplierAddressServerFn({
@@ -76,39 +87,43 @@ export const SupplierAddressesTab: React.FC<SupplierAddressesTabProps> = ({ supp
             countryId: payload.countryId,
             isDefault: payload.isDefault,
           },
-        });
+        })
       }
       return await createSupplierAddressServerFn({
         data: {
           ...payload,
           supplierId,
         },
-      });
+      })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-addresses', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      toast.success(t('addresses.savedToast'));
-      setIsDialogOpen(false);
-      setSelectedAddress(null);
+      queryClient.invalidateQueries({ queryKey: ['supplier-addresses', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      toast.success(t('addresses.savedToast'))
+      setIsDialogOpen(false)
+      setSelectedAddress(null)
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error && err.message ? err.message : t('addresses.saveFailedError'));
+      toast.error(
+        err instanceof Error && err.message ? err.message : t('addresses.saveFailedError'),
+      )
     },
-  });
+  })
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteSupplierAddressServerFn({ data: id }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-addresses', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      toast.success(t('addresses.deletedToast'));
-      setDeleteTarget(null);
+      queryClient.invalidateQueries({ queryKey: ['supplier-addresses', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      toast.success(t('addresses.deletedToast'))
+      setDeleteTarget(null)
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error && err.message ? err.message : t('addresses.saveFailedError'));
+      toast.error(
+        err instanceof Error && err.message ? err.message : t('addresses.saveFailedError'),
+      )
     },
-  });
+  })
 
   const makeDefaultMutation = useMutation({
     mutationFn: (address: SupplierAddressDTO) =>
@@ -120,32 +135,34 @@ export const SupplierAddressesTab: React.FC<SupplierAddressesTabProps> = ({ supp
         },
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-addresses', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      toast.success(t('addresses.defaultUpdatedToast'));
+      queryClient.invalidateQueries({ queryKey: ['supplier-addresses', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      toast.success(t('addresses.defaultUpdatedToast'))
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error && err.message ? err.message : t('addresses.saveFailedError'));
+      toast.error(
+        err instanceof Error && err.message ? err.message : t('addresses.saveFailedError'),
+      )
     },
-  });
+  })
 
   const getCategoryIcon = (type: AddressType) => {
     switch (type) {
       case 'HEAD_OFFICE':
-        return <Building2 className="h-4 w-4 text-primary" />;
+        return <Building2 className="h-4 w-4 text-primary" />
       case 'BILLING':
-        return <Receipt className="h-4 w-4 text-emerald-600" />;
+        return <Receipt className="h-4 w-4 text-emerald-600" />
       case 'DELIVERY':
-        return <Truck className="h-4 w-4 text-blue-600" />;
+        return <Truck className="h-4 w-4 text-blue-600" />
       case 'RETURN':
-        return <RotateCcw className="h-4 w-4 text-amber-600" />;
+        return <RotateCcw className="h-4 w-4 text-amber-600" />
       default:
-        return <MapPin className="h-4 w-4 text-muted-foreground" />;
+        return <MapPin className="h-4 w-4 text-muted-foreground" />
     }
-  };
+  }
 
   const getCategoryLabel = (type: AddressType) =>
-    t(`enums.addressType.${type}`, { defaultValue: type });
+    t(`enums.addressType.${type}`, { defaultValue: type })
 
   return (
     <div className="space-y-4">
@@ -155,16 +172,14 @@ export const SupplierAddressesTab: React.FC<SupplierAddressesTabProps> = ({ supp
             <MapPin className="h-4 w-4 text-primary" />
             {t('addresses.title')}
           </h3>
-          <p className="text-xs text-muted-foreground">
-            {t('addresses.subtitle')}
-          </p>
+          <p className="text-xs text-muted-foreground">{t('addresses.subtitle')}</p>
         </div>
         {canManage && (
           <Button
             size="sm"
             onClick={() => {
-              setSelectedAddress(null);
-              setIsDialogOpen(true);
+              setSelectedAddress(null)
+              setIsDialogOpen(true)
             }}
           >
             <Plus className="h-4 w-4 me-1.5" />
@@ -218,8 +233,8 @@ export const SupplierAddressesTab: React.FC<SupplierAddressesTabProps> = ({ supp
                         size="sm"
                         className="h-7 w-7 p-0"
                         onClick={() => {
-                          setSelectedAddress(a);
-                          setIsDialogOpen(true);
+                          setSelectedAddress(a)
+                          setIsDialogOpen(true)
                         }}
                         title={t('addresses.editAddress')}
                       >
@@ -262,11 +277,11 @@ export const SupplierAddressesTab: React.FC<SupplierAddressesTabProps> = ({ supp
         <AddressDialog
           isOpen={isDialogOpen}
           onClose={() => {
-            setIsDialogOpen(false);
-            setSelectedAddress(null);
+            setIsDialogOpen(false)
+            setSelectedAddress(null)
           }}
           onSave={async (payload) => {
-            await saveMutation.mutateAsync(payload);
+            await saveMutation.mutateAsync(payload)
           }}
           address={selectedAddress}
           isLoading={saveMutation.isPending}
@@ -301,6 +316,5 @@ export const SupplierAddressesTab: React.FC<SupplierAddressesTabProps> = ({ supp
         </AlertDialogContent>
       </AlertDialog>
     </div>
-  );
-};
-
+  )
+}

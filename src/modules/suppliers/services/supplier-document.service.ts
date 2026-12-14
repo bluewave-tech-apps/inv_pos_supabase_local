@@ -4,104 +4,107 @@
  * @module modules/suppliers/services/supplier-document.service
  */
 
-import { prisma } from '@/lib/db/prisma';
-import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { prisma } from '@/lib/db/prisma'
+import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import {
-  CreateSupplierDocumentSchema,
-  UploadSupplierDocumentFileSchema,
-  VerifySupplierDocumentSchema,
   type CreateSupplierDocumentInput,
+  CreateSupplierDocumentSchema,
   type UploadSupplierDocumentFileInput,
+  UploadSupplierDocumentFileSchema,
   type VerifySupplierDocumentInput,
-} from '../schemas/supplier-document.schema';
-import { parseBigIntId } from '../utils/supplier-auth.server';
-import { SupplierAuditService } from './supplier-audit.service';
+  VerifySupplierDocumentSchema,
+} from '../schemas/supplier-document.schema'
 import {
   ComplianceStatus,
-  type SupplierDocumentDTO,
-  type DocumentVerificationStatus,
   type DocumentType,
-} from '../types/supplier.types';
+  type DocumentVerificationStatus,
+  type SupplierDocumentDTO,
+} from '../types/supplier.types'
+import { parseBigIntId } from '../utils/supplier-auth.server'
+import { SupplierAuditService } from './supplier-audit.service'
 
-export const SUPPLIER_DOCUMENTS_BUCKET = 'supplier-documents';
+export const SUPPLIER_DOCUMENTS_BUCKET = 'supplier-documents'
 
 export function assertCompanyScopedFilePath(companyId: bigint, fileKey: string): string {
-  const normalizedPath = fileKey.trim();
+  const normalizedPath = fileKey.trim()
+  const hasControlChar = Array.from(normalizedPath).some((ch) => {
+    const code = ch.charCodeAt(0)
+    return code <= 0x1f || code === 0x7f
+  })
   if (
     !normalizedPath ||
     normalizedPath.includes('..') ||
     normalizedPath.includes('\\') ||
     normalizedPath.startsWith('/') ||
-    /[\x00-\x1f\x7f]/.test(normalizedPath)
+    hasControlChar
   ) {
-    throw new Error('Invalid document storage path');
+    throw new Error('Invalid document storage path')
   }
-  const expectedPrefix = `${companyId.toString()}/`;
+  const expectedPrefix = `${companyId.toString()}/`
   if (!normalizedPath.startsWith(expectedPrefix)) {
-    throw new Error('FORBIDDEN: Document storage path must be scoped to your company');
+    throw new Error('FORBIDDEN: Document storage path must be scoped to your company')
   }
-  return normalizedPath;
+  return normalizedPath
 }
 
 export interface ComplianceEvaluationInputDoc {
-  expirationDate: Date | string | null;
-  verificationStatus: string;
-  isMandatory: boolean;
+  expirationDate: Date | string | null
+  verificationStatus: string
+  isMandatory: boolean
 }
 
 export function computeSupplierComplianceSummary(
   docs: ComplianceEvaluationInputDoc[],
-  now: Date = new Date()
+  now: Date = new Date(),
 ): {
-  complianceStatus: ComplianceStatus;
-  hasExpiredMandatory: boolean;
-  expiredCount: number;
-  rejectedCount: number;
-  pendingCount: number;
+  complianceStatus: ComplianceStatus
+  hasExpiredMandatory: boolean
+  expiredCount: number
+  rejectedCount: number
+  pendingCount: number
 } {
-  let hasExpiredMandatory = false;
-  let hasRejectedMandatory = false;
-  let hasUnverifiedMandatory = false;
-  let expiredCount = 0;
-  let rejectedCount = 0;
-  let pendingCount = 0;
+  let hasExpiredMandatory = false
+  let hasRejectedMandatory = false
+  let hasUnverifiedMandatory = false
+  let expiredCount = 0
+  let rejectedCount = 0
+  let pendingCount = 0
 
   for (const doc of docs) {
-    const expDate = doc.expirationDate ? new Date(doc.expirationDate) : null;
-    const isExpired =
-      doc.verificationStatus === 'EXPIRED' || (expDate !== null && expDate < now);
+    const expDate = doc.expirationDate ? new Date(doc.expirationDate) : null
+    const isExpired = doc.verificationStatus === 'EXPIRED' || (expDate !== null && expDate < now)
 
     if (isExpired) {
-      expiredCount++;
+      expiredCount++
       if (doc.isMandatory) {
-        hasExpiredMandatory = true;
+        hasExpiredMandatory = true
       }
-      continue;
+      continue
     }
 
     if (doc.verificationStatus === 'REJECTED') {
-      rejectedCount++;
+      rejectedCount++
       if (doc.isMandatory) {
-        hasRejectedMandatory = true;
+        hasRejectedMandatory = true
       }
-      continue;
+      continue
     }
 
     if (doc.verificationStatus === 'PENDING') {
-      pendingCount++;
+      pendingCount++
       if (doc.isMandatory) {
-        hasUnverifiedMandatory = true;
+        hasUnverifiedMandatory = true
       }
     }
   }
 
-  let complianceStatus: ComplianceStatus = ComplianceStatus.COMPLIANT;
+  let complianceStatus: ComplianceStatus = ComplianceStatus.COMPLIANT
   if (hasExpiredMandatory) {
-    complianceStatus = ComplianceStatus.EXPIRED_DOCUMENTS;
+    complianceStatus = ComplianceStatus.EXPIRED_DOCUMENTS
   } else if (hasRejectedMandatory || rejectedCount > 0 || expiredCount > 0) {
-    complianceStatus = ComplianceStatus.NON_COMPLIANT;
+    complianceStatus = ComplianceStatus.NON_COMPLIANT
   } else if (docs.length === 0 || hasUnverifiedMandatory || pendingCount > 0) {
-    complianceStatus = ComplianceStatus.PENDING;
+    complianceStatus = ComplianceStatus.PENDING
   }
 
   return {
@@ -110,14 +113,14 @@ export function computeSupplierComplianceSummary(
     expiredCount,
     rejectedCount,
     pendingCount,
-  };
+  }
 }
 
 export class SupplierDocumentService {
-  private auditService: SupplierAuditService;
+  private auditService: SupplierAuditService
 
   constructor() {
-    this.auditService = new SupplierAuditService();
+    this.auditService = new SupplierAuditService()
   }
 
   /**
@@ -125,15 +128,15 @@ export class SupplierDocumentService {
    */
   async recordDocumentUpload(
     input: CreateSupplierDocumentInput,
-    context: { companyId: bigint; employeeId: bigint }
+    context: { companyId: bigint; employeeId: bigint },
   ): Promise<SupplierDocumentDTO> {
-    const validated = CreateSupplierDocumentSchema.parse(input);
-    const supplierId = parseBigIntId(validated.supplierId, 'supplierId');
-    const safeFileKey = assertCompanyScopedFilePath(context.companyId, validated.fileKey);
+    const validated = CreateSupplierDocumentSchema.parse(input)
+    const supplierId = parseBigIntId(validated.supplierId, 'supplierId')
+    const safeFileKey = assertCompanyScopedFilePath(context.companyId, validated.fileKey)
 
     const supplier = await prisma.supplier.findFirstOrThrow({
       where: { id: supplierId, companyId: context.companyId },
-    });
+    })
 
     const doc = await prisma.supplierDocument.create({
       data: {
@@ -153,18 +156,18 @@ export class SupplierDocumentService {
       include: {
         verifiedByEmployee: true,
       },
-    });
+    })
 
-    await this.evaluateSupplierCompliance(supplierId, context.companyId);
+    await this.evaluateSupplierCompliance(supplierId, context.companyId)
 
     await this.auditService.logSecurityEvent({
       supplierId,
       action: 'DOCUMENT_UPLOADED',
       actorEmployeeId: context.employeeId,
       details: `Uploaded ${validated.documentType} (${validated.fileName}) for supplier ${supplier.code}`,
-    });
+    })
 
-    return this.mapToDTO(doc);
+    return this.mapToDTO(doc)
   }
 
   /**
@@ -172,32 +175,32 @@ export class SupplierDocumentService {
    */
   async uploadAndRecordDocument(
     input: UploadSupplierDocumentFileInput,
-    context: { companyId: bigint; employeeId: bigint }
+    context: { companyId: bigint; employeeId: bigint },
   ): Promise<SupplierDocumentDTO> {
-    const validated = UploadSupplierDocumentFileSchema.parse(input);
-    const supplierId = parseBigIntId(validated.supplierId, 'supplierId');
+    const validated = UploadSupplierDocumentFileSchema.parse(input)
+    const supplierId = parseBigIntId(validated.supplierId, 'supplierId')
 
     const supplier = await prisma.supplier.findFirstOrThrow({
       where: { id: supplierId, companyId: context.companyId },
-    });
+    })
 
-    const sanitizedName = validated.fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const fileKey = `${context.companyId.toString()}/${supplierId.toString()}/${Date.now()}-${sanitizedName}`;
+    const sanitizedName = validated.fileName.replace(/[^a-zA-Z0-9._-]/g, '_')
+    const fileKey = `${context.companyId.toString()}/${supplierId.toString()}/${Date.now()}-${sanitizedName}`
     const base64Body = validated.fileBase64.includes(',')
       ? (validated.fileBase64.split(',').pop() ?? '')
-      : validated.fileBase64;
-    const buffer = Buffer.from(base64Body, 'base64');
+      : validated.fileBase64
+    const buffer = Buffer.from(base64Body, 'base64')
 
-    const admin = getSupabaseAdmin();
+    const admin = getSupabaseAdmin()
     const { error: uploadError } = await admin.storage
       .from(SUPPLIER_DOCUMENTS_BUCKET)
       .upload(fileKey, buffer, {
         contentType: validated.mimeType,
         upsert: false,
-      });
+      })
 
     if (uploadError) {
-      throw new Error(uploadError.message || 'Failed to upload compliance document to storage');
+      throw new Error(uploadError.message || 'Failed to upload compliance document to storage')
     }
 
     try {
@@ -219,25 +222,25 @@ export class SupplierDocumentService {
         include: {
           verifiedByEmployee: true,
         },
-      });
+      })
 
-      await this.evaluateSupplierCompliance(supplierId, context.companyId);
+      await this.evaluateSupplierCompliance(supplierId, context.companyId)
 
       await this.auditService.logSecurityEvent({
         supplierId,
         action: 'DOCUMENT_UPLOADED',
         actorEmployeeId: context.employeeId,
         details: `Uploaded ${validated.documentType} (${validated.fileName}) for supplier ${supplier.code}`,
-      });
+      })
 
-      return this.mapToDTO(doc);
+      return this.mapToDTO(doc)
     } catch (err) {
       try {
-        await admin.storage.from(SUPPLIER_DOCUMENTS_BUCKET).remove([fileKey]);
+        await admin.storage.from(SUPPLIER_DOCUMENTS_BUCKET).remove([fileKey])
       } catch {
         // Best-effort cleanup
       }
-      throw err;
+      throw err
     }
   }
 
@@ -247,36 +250,36 @@ export class SupplierDocumentService {
   async generateDocumentDownloadUrl(
     documentId: bigint,
     companyId: bigint,
-    expiresInSeconds = 300
+    expiresInSeconds = 300,
   ): Promise<{ downloadUrl: string; fileName: string }> {
     const doc = await prisma.supplierDocument.findFirst({
       where: {
         id: documentId,
         supplier: { companyId },
       },
-    });
+    })
     if (!doc) {
-      throw new Error('Compliance document not found in your company');
+      throw new Error('Compliance document not found in your company')
     }
 
-    const safeFilePath = assertCompanyScopedFilePath(companyId, doc.fileKey);
-    const safeTtlSeconds = Math.min(Math.max(Math.trunc(expiresInSeconds ?? 300), 10), 900);
+    const safeFilePath = assertCompanyScopedFilePath(companyId, doc.fileKey)
+    const safeTtlSeconds = Math.min(Math.max(Math.trunc(expiresInSeconds ?? 300), 10), 900)
 
-    const admin = getSupabaseAdmin();
+    const admin = getSupabaseAdmin()
     const { data, error } = await admin.storage
       .from(SUPPLIER_DOCUMENTS_BUCKET)
       .createSignedUrl(safeFilePath, safeTtlSeconds, {
         download: doc.fileName,
-      });
+      })
 
     if (error || !data?.signedUrl) {
-      throw new Error(error?.message ?? 'Failed to generate signed download URL');
+      throw new Error(error?.message ?? 'Failed to generate signed download URL')
     }
 
     return {
       downloadUrl: data.signedUrl,
       fileName: doc.fileName,
-    };
+    }
   }
 
   /**
@@ -284,10 +287,10 @@ export class SupplierDocumentService {
    */
   async verifyDocument(
     input: VerifySupplierDocumentInput,
-    context: { companyId: bigint; employeeId: bigint }
+    context: { companyId: bigint; employeeId: bigint },
   ): Promise<SupplierDocumentDTO> {
-    const validated = VerifySupplierDocumentSchema.parse(input);
-    const documentId = parseBigIntId(validated.documentId, 'documentId');
+    const validated = VerifySupplierDocumentSchema.parse(input)
+    const documentId = parseBigIntId(validated.documentId, 'documentId')
 
     const existing = await prisma.supplierDocument.findFirstOrThrow({
       where: {
@@ -295,7 +298,7 @@ export class SupplierDocumentService {
         supplier: { companyId: context.companyId },
       },
       include: { supplier: true },
-    });
+    })
 
     const updated = await prisma.supplierDocument.update({
       where: { id: documentId },
@@ -308,9 +311,9 @@ export class SupplierDocumentService {
       include: {
         verifiedByEmployee: true,
       },
-    });
+    })
 
-    await this.evaluateSupplierCompliance(existing.supplierId, context.companyId);
+    await this.evaluateSupplierCompliance(existing.supplierId, context.companyId)
 
     await this.auditService.logSecurityEvent({
       supplierId: existing.supplierId,
@@ -319,9 +322,9 @@ export class SupplierDocumentService {
       details: `${validated.decision} decision on ${existing.documentType} (${existing.fileName})${
         validated.rejectionReason ? `. Reason: ${validated.rejectionReason}` : ''
       }`,
-    });
+    })
 
-    return this.mapToDTO(updated);
+    return this.mapToDTO(updated)
   }
 
   /**
@@ -329,7 +332,7 @@ export class SupplierDocumentService {
    */
   async listSupplierDocuments(
     supplierId: bigint,
-    companyId: bigint
+    companyId: bigint,
   ): Promise<SupplierDocumentDTO[]> {
     const docs = await prisma.supplierDocument.findMany({
       where: {
@@ -340,9 +343,9 @@ export class SupplierDocumentService {
         verifiedByEmployee: true,
       },
       orderBy: [{ isMandatory: 'desc' }, { expirationDate: 'asc' }],
-    });
+    })
 
-    return docs.map((d) => this.mapToDTO(d));
+    return docs.map((d) => this.mapToDTO(d))
   }
 
   /**
@@ -351,7 +354,7 @@ export class SupplierDocumentService {
   async deleteDocument(
     documentId: bigint,
     supplierId: bigint,
-    context: { companyId: bigint; employeeId: bigint }
+    context: { companyId: bigint; employeeId: bigint },
   ): Promise<void> {
     const doc = await prisma.supplierDocument.findFirstOrThrow({
       where: {
@@ -359,28 +362,28 @@ export class SupplierDocumentService {
         supplierId,
         supplier: { companyId: context.companyId },
       },
-    });
+    })
 
     try {
-      const safeFilePath = assertCompanyScopedFilePath(context.companyId, doc.fileKey);
-      const admin = getSupabaseAdmin();
-      await admin.storage.from(SUPPLIER_DOCUMENTS_BUCKET).remove([safeFilePath]);
+      const safeFilePath = assertCompanyScopedFilePath(context.companyId, doc.fileKey)
+      const admin = getSupabaseAdmin()
+      await admin.storage.from(SUPPLIER_DOCUMENTS_BUCKET).remove([safeFilePath])
     } catch {
       // Non-fatal if storage object already deleted or offline
     }
 
     await prisma.supplierDocument.delete({
       where: { id: documentId },
-    });
+    })
 
-    await this.evaluateSupplierCompliance(supplierId, context.companyId);
+    await this.evaluateSupplierCompliance(supplierId, context.companyId)
 
     await this.auditService.logSecurityEvent({
       supplierId,
       action: 'DOCUMENT_DELETED',
       actorEmployeeId: context.employeeId,
       details: `Deleted compliance document ${doc.documentType} (${doc.fileName})`,
-    });
+    })
   }
 
   /**
@@ -388,41 +391,41 @@ export class SupplierDocumentService {
    */
   async evaluateSupplierCompliance(
     supplierId: bigint,
-    companyId: bigint
+    companyId: bigint,
   ): Promise<{
-    complianceStatus: ComplianceStatus;
-    hasExpiredMandatory: boolean;
-    expiredCount: number;
-    rejectedCount: number;
-    pendingCount: number;
+    complianceStatus: ComplianceStatus
+    hasExpiredMandatory: boolean
+    expiredCount: number
+    rejectedCount: number
+    pendingCount: number
   }> {
     const docs = await prisma.supplierDocument.findMany({
       where: {
         supplierId,
         supplier: { companyId },
       },
-    });
+    })
 
-    const summary = computeSupplierComplianceSummary(docs);
+    const summary = computeSupplierComplianceSummary(docs)
 
     await prisma.supplier.update({
       where: { id: supplierId },
       data: { complianceStatus: summary.complianceStatus },
-    });
+    })
 
-    return summary;
+    return summary
   }
 
   private mapToDTO(doc: any): SupplierDocumentDTO {
-    const now = new Date();
-    let isExpired = doc.verificationStatus === 'EXPIRED';
-    let daysUntilExpiration: number | null = null;
+    const now = new Date()
+    let isExpired = doc.verificationStatus === 'EXPIRED'
+    let daysUntilExpiration: number | null = null
 
     if (doc.expirationDate) {
-      const exp = new Date(doc.expirationDate);
-      if (exp < now) isExpired = true;
-      const diffMs = exp.getTime() - now.getTime();
-      daysUntilExpiration = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      const exp = new Date(doc.expirationDate)
+      if (exp < now) isExpired = true
+      const diffMs = exp.getTime() - now.getTime()
+      daysUntilExpiration = Math.ceil(diffMs / (1000 * 60 * 60 * 24))
     }
 
     return {
@@ -436,9 +439,7 @@ export class SupplierDocumentService {
       mimeType: doc.mimeType,
       fileSizeBytes: doc.fileSizeBytes,
       issueDate: doc.issueDate ? doc.issueDate.toISOString().split('T')[0] : null,
-      expirationDate: doc.expirationDate
-        ? doc.expirationDate.toISOString().split('T')[0]
-        : null,
+      expirationDate: doc.expirationDate ? doc.expirationDate.toISOString().split('T')[0] : null,
       isMandatory: doc.isMandatory,
       isExpired,
       daysUntilExpiration,
@@ -450,6 +451,6 @@ export class SupplierDocumentService {
       rejectionReason: doc.rejectionReason,
       notes: doc.notes,
       createdAt: doc.createdAt.toISOString(),
-    };
+    }
   }
 }

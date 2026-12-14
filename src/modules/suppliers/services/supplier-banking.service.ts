@@ -5,32 +5,32 @@
  * @module modules/suppliers/services/supplier-banking.service
  */
 
-import { prisma } from '@/lib/db/prisma';
+import { prisma } from '@/lib/db/prisma'
 import {
-  encryptBankingData,
-  decryptBankingData,
-  maskAccountNumber,
-  maskIban,
-} from '../utils/banking-crypto';
-import { parseBigIntId } from '../utils/supplier-auth.server';
-import { SupplierAuditService } from './supplier-audit.service';
-import {
-  CreateSupplierBankAccountSchema,
-  VerifySupplierBankAccountSchema,
   type CreateSupplierBankAccountInput,
+  CreateSupplierBankAccountSchema,
   type VerifySupplierBankAccountInput,
-} from '../schemas/supplier-bank.schema';
+  VerifySupplierBankAccountSchema,
+} from '../schemas/supplier-bank.schema'
 import type {
+  BankVerificationStatus,
   SupplierBankAccountDTO,
   SupplierBankAccountUnmaskedDTO,
-  BankVerificationStatus,
-} from '../types/supplier.types';
+} from '../types/supplier.types'
+import {
+  decryptBankingData,
+  encryptBankingData,
+  maskAccountNumber,
+  maskIban,
+} from '../utils/banking-crypto'
+import { parseBigIntId } from '../utils/supplier-auth.server'
+import { SupplierAuditService } from './supplier-audit.service'
 
 export class SupplierBankingService {
-  private auditService: SupplierAuditService;
+  private auditService: SupplierAuditService
 
   constructor() {
-    this.auditService = new SupplierAuditService();
+    this.auditService = new SupplierAuditService()
   }
 
   /**
@@ -38,31 +38,31 @@ export class SupplierBankingService {
    */
   async createBankAccount(
     input: CreateSupplierBankAccountInput,
-    context: { companyId: bigint; employeeId: bigint; userId?: string }
+    context: { companyId: bigint; employeeId: bigint; userId?: string },
   ): Promise<SupplierBankAccountDTO> {
-    const validated = CreateSupplierBankAccountSchema.parse(input);
-    const supplierId = parseBigIntId(validated.supplierId, 'supplierId');
+    const validated = CreateSupplierBankAccountSchema.parse(input)
+    const supplierId = parseBigIntId(validated.supplierId, 'supplierId')
     const currencyId = validated.currencyId
       ? Number(parseBigIntId(validated.currencyId, 'currencyId'))
-      : null;
+      : null
 
     // Verify supplier exists and belongs to company
     const supplier = await prisma.supplier.findFirstOrThrow({
       where: { id: supplierId, companyId: context.companyId },
-    });
+    })
 
-    const encryptedAccount = encryptBankingData(validated.accountNumber);
-    const maskedAccount = maskAccountNumber(validated.accountNumber);
+    const encryptedAccount = encryptBankingData(validated.accountNumber)
+    const maskedAccount = maskAccountNumber(validated.accountNumber)
 
-    const encryptedIban = validated.iban ? encryptBankingData(validated.iban) : null;
-    const maskedIban = validated.iban ? maskIban(validated.iban) : null;
+    const encryptedIban = validated.iban ? encryptBankingData(validated.iban) : null
+    const maskedIban = validated.iban ? maskIban(validated.iban) : null
 
     const account = await prisma.$transaction(async (tx) => {
       if (validated.isPrimary) {
         await tx.supplierBankAccount.updateMany({
           where: { supplierId, isPrimary: true },
           data: { isPrimary: false },
-        });
+        })
       }
 
       return tx.supplierBankAccount.create({
@@ -84,17 +84,17 @@ export class SupplierBankingService {
           currency: true,
           verifiedByEmployee: true,
         },
-      });
-    });
+      })
+    })
 
     await this.auditService.logSecurityEvent({
       supplierId,
       action: 'BANK_ACCOUNT_CREATED',
       actorEmployeeId: context.employeeId,
       details: `Added bank account ${account.bankName} (${maskedAccount}) for supplier ${supplier.code}`,
-    });
+    })
 
-    return this.mapToDTO(account);
+    return this.mapToDTO(account)
   }
 
   /**
@@ -111,9 +111,9 @@ export class SupplierBankingService {
         verifiedByEmployee: true,
       },
       orderBy: [{ isPrimary: 'desc' }, { createdAt: 'desc' }],
-    });
+    })
 
-    return accounts.map(this.mapToDTO);
+    return accounts.map(this.mapToDTO)
   }
 
   /**
@@ -121,15 +121,15 @@ export class SupplierBankingService {
    */
   async unmaskBankAccount(
     bankAccountId: bigint,
-    context: { companyId: bigint; employeeId: bigint; permissions: string[] }
+    context: { companyId: bigint; employeeId: bigint; permissions: string[] },
   ): Promise<SupplierBankAccountUnmaskedDTO> {
     const hasPermission =
       context.permissions.includes('suppliers.bank.view') ||
       context.permissions.includes('admin') ||
-      context.permissions.includes('*');
+      context.permissions.includes('*')
 
     if (!hasPermission) {
-      throw new Error('Forbidden: Insufficient permissions to view sensitive bank coordinates');
+      throw new Error('Forbidden: Insufficient permissions to view sensitive bank coordinates')
     }
 
     const account = await prisma.supplierBankAccount.findFirstOrThrow({
@@ -141,25 +141,23 @@ export class SupplierBankingService {
         currency: true,
         verifiedByEmployee: true,
       },
-    });
+    })
 
-    const decryptedAccount = decryptBankingData(account.accountNumberEncrypted);
-    const decryptedIban = account.ibanEncrypted
-      ? decryptBankingData(account.ibanEncrypted)
-      : null;
+    const decryptedAccount = decryptBankingData(account.accountNumberEncrypted)
+    const decryptedIban = account.ibanEncrypted ? decryptBankingData(account.ibanEncrypted) : null
 
     await this.auditService.logSecurityEvent({
       supplierId: account.supplierId,
       action: 'BANK_DETAILS_UNMASKED',
       actorEmployeeId: context.employeeId,
       details: `Decrypted and viewed coordinates for bank account ${account.bankName} (ID: ${account.id})`,
-    });
+    })
 
     return {
       ...this.mapToDTO(account),
       accountNumber: decryptedAccount,
       iban: decryptedIban,
-    };
+    }
   }
 
   /**
@@ -167,26 +165,26 @@ export class SupplierBankingService {
    */
   async verifyBankAccount(
     input: VerifySupplierBankAccountInput,
-    context: { companyId: bigint; employeeId: bigint; permissions: string[] }
+    context: { companyId: bigint; employeeId: bigint; permissions: string[] },
   ): Promise<SupplierBankAccountDTO> {
     const hasPermission =
       context.permissions.includes('suppliers.bank.manage') ||
       context.permissions.includes('admin') ||
-      context.permissions.includes('*');
+      context.permissions.includes('*')
 
     if (!hasPermission) {
-      throw new Error('Forbidden: Insufficient permissions to verify bank accounts');
+      throw new Error('Forbidden: Insufficient permissions to verify bank accounts')
     }
 
-    const validated = VerifySupplierBankAccountSchema.parse(input);
-    const bankAccountId = parseBigIntId(validated.bankAccountId, 'bankAccountId');
+    const validated = VerifySupplierBankAccountSchema.parse(input)
+    const bankAccountId = parseBigIntId(validated.bankAccountId, 'bankAccountId')
 
     const existing = await prisma.supplierBankAccount.findFirstOrThrow({
       where: {
         id: bankAccountId,
         supplier: { companyId: context.companyId },
       },
-    });
+    })
 
     const updated = await prisma.supplierBankAccount.update({
       where: { id: bankAccountId },
@@ -199,7 +197,7 @@ export class SupplierBankingService {
         currency: true,
         verifiedByEmployee: true,
       },
-    });
+    })
 
     await this.auditService.logSecurityEvent({
       supplierId: existing.supplierId,
@@ -208,9 +206,9 @@ export class SupplierBankingService {
       details: `Secondary verification decision '${validated.decision}' applied to account ${existing.bankName} (${existing.accountNumberMasked})${
         validated.rejectionReason ? `. Reason: ${validated.rejectionReason}` : ''
       }`,
-    });
+    })
 
-    return this.mapToDTO(updated);
+    return this.mapToDTO(updated)
   }
 
   /**
@@ -218,25 +216,25 @@ export class SupplierBankingService {
    */
   async deleteBankAccount(
     bankAccountId: bigint,
-    context: { companyId: bigint; employeeId: bigint }
+    context: { companyId: bigint; employeeId: bigint },
   ): Promise<void> {
     const account = await prisma.supplierBankAccount.findFirstOrThrow({
       where: {
         id: bankAccountId,
         supplier: { companyId: context.companyId },
       },
-    });
+    })
 
     await prisma.supplierBankAccount.delete({
       where: { id: bankAccountId },
-    });
+    })
 
     await this.auditService.logSecurityEvent({
       supplierId: account.supplierId,
       action: 'BANK_ACCOUNT_DELETED',
       actorEmployeeId: context.employeeId,
       details: `Deleted bank account ${account.bankName} (${account.accountNumberMasked})`,
-    });
+    })
   }
 
   private mapToDTO(account: any): SupplierBankAccountDTO {
@@ -258,7 +256,6 @@ export class SupplierBankingService {
         : null,
       verifiedAt: account.verifiedAt ? account.verifiedAt.toISOString() : null,
       createdAt: account.createdAt.toISOString(),
-    };
+    }
   }
 }
-

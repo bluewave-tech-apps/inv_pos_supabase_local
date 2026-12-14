@@ -4,39 +4,40 @@
  * @module modules/suppliers/components/profile/UploadDocumentDialog
  */
 
-import React, { useEffect, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { AlertCircle, FileText, Upload } from 'lucide-react'
+import type React from 'react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { DatePicker } from '@/components/ui/date-picker'
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { AlertCircle, FileText, Upload } from 'lucide-react';
-import { uploadSupplierDocumentServerFn } from '../../api/supplier-documents.api';
-import { MAX_SUPPLIER_DOC_SIZE_BYTES } from '../../schemas/supplier-document.schema';
-import type { DocumentType } from '../../types/supplier.types';
-import { DatePicker } from '@/components/ui/date-picker';
-import { formatLocaleNumber } from '@/lib/i18n/format';
+} from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import { formatLocaleNumber } from '@/lib/i18n/format'
+import { uploadSupplierDocumentServerFn } from '../../api/supplier-documents.api'
+import { MAX_SUPPLIER_DOC_SIZE_BYTES } from '../../schemas/supplier-document.schema'
+import type { DocumentType } from '../../types/supplier.types'
 
 interface UploadDocumentDialogProps {
-  supplierId: string;
-  isOpen: boolean;
-  onClose: () => void;
+  supplierId: string
+  isOpen: boolean
+  onClose: () => void
 }
 
 const DOCUMENT_TYPE_VALUES: DocumentType[] = [
@@ -48,19 +49,19 @@ const DOCUMENT_TYPE_VALUES: DocumentType[] = [
   'CONTRACT',
   'BANK_CERTIFICATE',
   'OTHER',
-];
+]
 
 function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
+    const reader = new FileReader()
     reader.onload = () => {
-      const result = typeof reader.result === 'string' ? reader.result : '';
-      const commaIndex = result.indexOf(',');
-      resolve(commaIndex >= 0 ? result.slice(commaIndex + 1) : result);
-    };
-    reader.onerror = () => reject(reader.error || new Error('Failed to read selected file'));
-    reader.readAsDataURL(file);
-  });
+      const result = typeof reader.result === 'string' ? reader.result : ''
+      const commaIndex = result.indexOf(',')
+      resolve(commaIndex >= 0 ? result.slice(commaIndex + 1) : result)
+    }
+    reader.onerror = () => reject(reader.error || new Error('Failed to read selected file'))
+    reader.readAsDataURL(file)
+  })
 }
 
 export const UploadDocumentDialog: React.FC<UploadDocumentDialogProps> = ({
@@ -68,56 +69,56 @@ export const UploadDocumentDialog: React.FC<UploadDocumentDialogProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { t, i18n } = useTranslation('suppliers');
-  const queryClient = useQueryClient();
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { t, i18n } = useTranslation('suppliers')
+  const queryClient = useQueryClient()
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
-  const [documentType, setDocumentType] = useState<DocumentType>('COMMERCIAL_REGISTRATION');
-  const [documentNumber, setDocumentNumber] = useState('');
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [issueDate, setIssueDate] = useState('');
-  const [expirationDate, setExpirationDate] = useState('');
-  const [isMandatory, setIsMandatory] = useState(false);
-  const [notes, setNotes] = useState('');
+  const [documentType, setDocumentType] = useState<DocumentType>('COMMERCIAL_REGISTRATION')
+  const [documentNumber, setDocumentNumber] = useState('')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [issueDate, setIssueDate] = useState('')
+  const [expirationDate, setExpirationDate] = useState('')
+  const [isMandatory, setIsMandatory] = useState(false)
+  const [notes, setNotes] = useState('')
 
   useEffect(() => {
     if (isOpen) {
-      setErrorMsg(null);
-      setDocumentType('COMMERCIAL_REGISTRATION');
-      setDocumentNumber('');
-      setSelectedFile(null);
-      setIssueDate('');
-      setExpirationDate('');
-      setIsMandatory(false);
-      setNotes('');
+      setErrorMsg(null)
+      setDocumentType('COMMERCIAL_REGISTRATION')
+      setDocumentNumber('')
+      setSelectedFile(null)
+      setIssueDate('')
+      setExpirationDate('')
+      setIsMandatory(false)
+      setNotes('')
     }
-  }, [isOpen]);
+  }, [isOpen])
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] ?? null;
+    const file = e.target.files?.[0] ?? null
     if (!file) {
-      setSelectedFile(null);
-      return;
+      setSelectedFile(null)
+      return
     }
     if (file.size > MAX_SUPPLIER_DOC_SIZE_BYTES) {
-      const msg = t('documents.uploadDialog.fileTooLargeError');
-      setErrorMsg(msg);
-      toast.error(msg);
-      setSelectedFile(null);
-      e.target.value = '';
-      return;
+      const msg = t('documents.uploadDialog.fileTooLargeError')
+      setErrorMsg(msg)
+      toast.error(msg)
+      setSelectedFile(null)
+      e.target.value = ''
+      return
     }
-    setErrorMsg(null);
-    setSelectedFile(file);
-  };
+    setErrorMsg(null)
+    setSelectedFile(file)
+  }
 
   const mutation = useMutation({
     mutationFn: async () => {
-      setErrorMsg(null);
+      setErrorMsg(null)
       if (!selectedFile) {
-        throw new Error(t('documents.uploadDialog.fileRequiredError'));
+        throw new Error(t('documents.uploadDialog.fileRequiredError'))
       }
-      const fileBase64 = await readFileAsBase64(selectedFile);
+      const fileBase64 = await readFileAsBase64(selectedFile)
       return await uploadSupplierDocumentServerFn({
         data: {
           supplierId,
@@ -132,21 +133,21 @@ export const UploadDocumentDialog: React.FC<UploadDocumentDialogProps> = ({
           isMandatory,
           notes: notes.trim() || null,
         },
-      });
+      })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-documents', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      toast.success(t('documents.uploadDialog.successToast'));
-      onClose();
+      queryClient.invalidateQueries({ queryKey: ['supplier-documents', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      toast.success(t('documents.uploadDialog.successToast'))
+      onClose()
     },
     onError: (err: unknown) => {
       const msg =
-        err instanceof Error && err.message ? err.message : t('documents.uploadDialog.failedError');
-      setErrorMsg(msg);
-      toast.error(msg);
+        err instanceof Error && err.message ? err.message : t('documents.uploadDialog.failedError')
+      setErrorMsg(msg)
+      toast.error(msg)
     },
-  });
+  })
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !mutation.isPending && onClose()}>
@@ -220,7 +221,7 @@ export const UploadDocumentDialog: React.FC<UploadDocumentDialogProps> = ({
                   ? `${selectedFile.name} ${t('documents.sizeKb', {
                       size: formatLocaleNumber(
                         Math.max(1, Math.round(selectedFile.size / 1024)),
-                        i18n.language
+                        i18n.language,
                       ),
                     })}`
                   : t('documents.uploadDialog.fileHint')}
@@ -314,5 +315,5 @@ export const UploadDocumentDialog: React.FC<UploadDocumentDialogProps> = ({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-};
+  )
+}

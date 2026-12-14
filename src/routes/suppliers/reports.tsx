@@ -4,70 +4,71 @@
  * @module routes/suppliers/reports
  */
 
-import { useState } from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
-import { useQuery, useMutation } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
-import i18n from '@/lib/i18n';
-import { generateSeoMeta } from '@/lib/seo/meta';
-import { formatLocaleCurrency, formatLocaleNumber } from '@/lib/i18n/format';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import {
+  AlertCircle,
+  AlertTriangle,
   ArrowLeft,
-  FileSpreadsheet,
+  Award,
   Building2,
   Clock,
-  ShieldAlert,
-  AlertTriangle,
   DollarSign,
-  Award,
   Download,
+  FileSpreadsheet,
   RotateCw,
-  AlertCircle,
-} from 'lucide-react';
+  ShieldAlert,
+} from 'lucide-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import i18n from '@/lib/i18n'
+import { formatLocaleCurrency, formatLocaleNumber } from '@/lib/i18n/format'
+import { generateSeoMeta } from '@/lib/seo/meta'
+import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 import {
+  exportSupplierReportServerFn,
   getSupplierAnalyticsDashboardServerFn,
-  getSupplierSpendSummaryServerFn,
   getSupplierComplianceMatrixServerFn,
   getSupplierLeaderboardServerFn,
-  exportSupplierReportServerFn,
-} from '@/modules/suppliers/api/supplier-reports.api';
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
-import { SupplierSpendChart } from '@/modules/suppliers/components/reports/SupplierSpendChart';
-import { SpendByCategoryWidget } from '@/modules/suppliers/components/reports/SpendByCategoryWidget';
-import { ComplianceMatrixTable } from '@/modules/suppliers/components/reports/ComplianceMatrixTable';
-import { VendorLeaderboardTable } from '@/modules/suppliers/components/reports/VendorLeaderboardTable';
-import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
+  getSupplierSpendSummaryServerFn,
+} from '@/modules/suppliers/api/supplier-reports.api'
+import { ComplianceMatrixTable } from '@/modules/suppliers/components/reports/ComplianceMatrixTable'
+import { SpendByCategoryWidget } from '@/modules/suppliers/components/reports/SpendByCategoryWidget'
+import { SupplierSpendChart } from '@/modules/suppliers/components/reports/SupplierSpendChart'
+import { VendorLeaderboardTable } from '@/modules/suppliers/components/reports/VendorLeaderboardTable'
 import type {
   SupplierAnalyticsDashboardDTO,
-  SupplierSpendSummaryDTO,
   SupplierComplianceMatrixRowDTO,
   SupplierPerformanceLeaderboardItemDTO,
-} from '@/modules/suppliers/types/supplier.types';
+  SupplierSpendSummaryDTO,
+} from '@/modules/suppliers/types/supplier.types'
 
 export const Route = createFileRoute('/suppliers/reports')({
   head: () => ({
     meta: generateSeoMeta({
       title: i18n.t('suppliers:seo.reportsTitle'),
       description: i18n.t('suppliers:seo.reportsDesc'),
-      path: '/suppliers/reports',
     }),
   }),
   component: SupplierReportsPage,
-});
+})
 
 function SupplierReportsPage() {
-  const { t, i18n: activeI18n } = useTranslation('suppliers');
-  const companyCurrency = useCompanyCurrency();
-  const { hasPermission, isLoading: isAuthLoading } = useAuthorization();
-  const [activeReportTab, setActiveReportTab] = useState<'spend' | 'compliance' | 'leaderboard'>('spend');
+  const { t, i18n: activeI18n } = useTranslation('suppliers')
+  const companyCurrency = useCompanyCurrency()
+  const { hasPermission, isLoading: isAuthLoading } = useAuthorization()
+  const [activeReportTab, setActiveReportTab] = useState<'spend' | 'compliance' | 'leaderboard'>(
+    'spend',
+  )
 
   const canViewReports =
-    hasPermission('suppliers.reports.view') || hasPermission('suppliers.supplier.manage');
+    hasPermission('suppliers.reports.view') || hasPermission('suppliers.supplier.manage')
   const canExport =
-    hasPermission('suppliers.export.data') || hasPermission('suppliers.supplier.manage');
+    hasPermission('suppliers.export.data') || hasPermission('suppliers.supplier.manage')
 
   // Query: Analytics Dashboard
   const {
@@ -79,10 +80,10 @@ function SupplierReportsPage() {
   } = useQuery({
     queryKey: ['supplier-analytics-dashboard'],
     queryFn: async () => {
-      return (await getSupplierAnalyticsDashboardServerFn({})) as SupplierAnalyticsDashboardDTO;
+      return (await getSupplierAnalyticsDashboardServerFn({})) as SupplierAnalyticsDashboardDTO
     },
     enabled: canViewReports,
-  });
+  })
 
   // Query: Spend Summary
   const {
@@ -93,10 +94,10 @@ function SupplierReportsPage() {
   } = useQuery({
     queryKey: ['supplier-spend-summary'],
     queryFn: async () => {
-      return (await getSupplierSpendSummaryServerFn({})) as SupplierSpendSummaryDTO[];
+      return (await getSupplierSpendSummaryServerFn({})) as SupplierSpendSummaryDTO[]
     },
     enabled: canViewReports,
-  });
+  })
 
   // Query: Compliance Matrix
   const {
@@ -107,10 +108,10 @@ function SupplierReportsPage() {
   } = useQuery({
     queryKey: ['supplier-compliance-matrix'],
     queryFn: async () => {
-      return (await getSupplierComplianceMatrixServerFn({})) as SupplierComplianceMatrixRowDTO[];
+      return (await getSupplierComplianceMatrixServerFn({})) as SupplierComplianceMatrixRowDTO[]
     },
     enabled: canViewReports,
-  });
+  })
 
   // Query: Leaderboard
   const {
@@ -121,20 +122,19 @@ function SupplierReportsPage() {
   } = useQuery({
     queryKey: ['supplier-leaderboard'],
     queryFn: async () => {
-      return (await getSupplierLeaderboardServerFn({})) as SupplierPerformanceLeaderboardItemDTO[];
+      return (await getSupplierLeaderboardServerFn({})) as SupplierPerformanceLeaderboardItemDTO[]
     },
     enabled: canViewReports,
-  });
+  })
 
   const isRefreshing =
     isDashboardLoading ||
     isDashboardFetching ||
     isSpendFetching ||
     isComplianceFetching ||
-    isLeaderboardFetching;
+    isLeaderboardFetching
 
-  const hasAnyError =
-    isDashboardError || isSpendError || isComplianceError || isLeaderboardError;
+  const hasAnyError = isDashboardError || isSpendError || isComplianceError || isLeaderboardError
 
   const handleRefreshAll = async () => {
     await Promise.all([
@@ -142,8 +142,8 @@ function SupplierReportsPage() {
       refetchSpend(),
       refetchCompliance(),
       refetchLeaderboard(),
-    ]);
-  };
+    ])
+  }
 
   // Mutation: Export CSV
   const exportMutation = useMutation({
@@ -153,24 +153,24 @@ function SupplierReportsPage() {
           reportType,
           format: 'CSV',
         },
-      });
+      })
     },
     onSuccess: (result) => {
-      if (!result?.data) return;
-      const blob = new Blob([result.data], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', result.filename || 'supplier_report.csv');
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      if (!result?.data) return
+      const blob = new Blob([result.data], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.setAttribute('download', result.filename || 'supplier_report.csv')
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error && err.message ? err.message : t('reports.loadError'));
+      toast.error(err instanceof Error && err.message ? err.message : t('reports.loadError'))
     },
-  });
+  })
 
   if (!isAuthLoading && !canViewReports) {
     return (
@@ -188,10 +188,10 @@ function SupplierReportsPage() {
           <Link to="/suppliers">{t('detailPage.returnToDirectory')}</Link>
         </Button>
       </div>
-    );
+    )
   }
 
-  const totalSpendNum = parseFloat(dashboard?.totalYtdSpendAmount || '0') || 0;
+  const totalSpendNum = parseFloat(dashboard?.totalYtdSpendAmount || '0') || 0
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
@@ -210,9 +210,7 @@ function SupplierReportsPage() {
               {t('reports.title')}
             </h1>
           </div>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            {t('reports.subtitle')}
-          </p>
+          <p className="text-sm text-muted-foreground mt-0.5">{t('reports.subtitle')}</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -231,7 +229,7 @@ function SupplierReportsPage() {
               size="sm"
               onClick={() =>
                 exportMutation.mutate(
-                  activeReportTab.toUpperCase() as 'SPEND' | 'COMPLIANCE' | 'LEADERBOARD'
+                  activeReportTab.toUpperCase() as 'SPEND' | 'COMPLIANCE' | 'LEADERBOARD',
                 )
               }
               disabled={exportMutation.isPending}
@@ -285,7 +283,7 @@ function SupplierReportsPage() {
               {t('reports.kpis.activeVendorsCount', {
                 count: formatLocaleNumber(
                   dashboard?.activeSuppliersCount ?? 0,
-                  activeI18n.language
+                  activeI18n.language,
                 ),
               })}
             </p>
@@ -337,9 +335,7 @@ function SupplierReportsPage() {
             <div className="text-xl font-bold font-mono text-foreground">
               {formatLocaleNumber(dashboard?.expiringDocuments30dCount ?? 0, activeI18n.language)}
             </div>
-            <p className="text-[10px] text-muted-foreground">
-              {t('reports.kpis.docsNeedRenewal')}
-            </p>
+            <p className="text-[10px] text-muted-foreground">{t('reports.kpis.docsNeedRenewal')}</p>
           </CardContent>
         </Card>
 
@@ -355,12 +351,10 @@ function SupplierReportsPage() {
               {formatLocaleCurrency(
                 totalSpendNum,
                 activeI18n.language,
-                companyCurrency.code || 'EGP'
+                companyCurrency.code || 'EGP',
               )}
             </div>
-            <p className="text-[10px] text-muted-foreground">
-              {t('reports.kpis.approvedPOs')}
-            </p>
+            <p className="text-[10px] text-muted-foreground">{t('reports.kpis.approvedPOs')}</p>
           </CardContent>
         </Card>
 
@@ -377,9 +371,7 @@ function SupplierReportsPage() {
                 ? `${formatLocaleNumber(dashboard.averageEvaluationScore, activeI18n.language)}/100`
                 : t('common.na')}
             </div>
-            <p className="text-[10px] text-muted-foreground">
-              {t('reports.kpis.acrossEvaluated')}
-            </p>
+            <p className="text-[10px] text-muted-foreground">{t('reports.kpis.acrossEvaluated')}</p>
           </CardContent>
         </Card>
       </div>
@@ -462,9 +454,7 @@ function SupplierReportsPage() {
                 <CardTitle className="text-base font-semibold tracking-tight text-foreground">
                   {t('reports.spendLedger.title')}
                 </CardTitle>
-                <p className="text-xs text-muted-foreground">
-                  {t('reports.spendLedger.subtitle')}
-                </p>
+                <p className="text-xs text-muted-foreground">{t('reports.spendLedger.subtitle')}</p>
               </div>
               {canExport && (
                 <Button
@@ -484,12 +474,24 @@ function SupplierReportsPage() {
                 <table className="w-full text-xs">
                   <thead className="bg-muted/40 border-b">
                     <tr>
-                      <th className="text-start font-medium p-3">{t('reports.spendLedger.supplier')}</th>
-                      <th className="text-start font-medium p-3">{t('reports.spendLedger.category')}</th>
-                      <th className="text-end font-medium p-3">{t('reports.spendLedger.purchaseOrders')}</th>
-                      <th className="text-end font-medium p-3">{t('reports.spendLedger.totalSpend')}</th>
-                      <th className="text-end font-medium p-3">{t('reports.spendLedger.avgOrderValue')}</th>
-                      <th className="text-end font-medium p-3">{t('reports.spendLedger.spendShare')}</th>
+                      <th className="text-start font-medium p-3">
+                        {t('reports.spendLedger.supplier')}
+                      </th>
+                      <th className="text-start font-medium p-3">
+                        {t('reports.spendLedger.category')}
+                      </th>
+                      <th className="text-end font-medium p-3">
+                        {t('reports.spendLedger.purchaseOrders')}
+                      </th>
+                      <th className="text-end font-medium p-3">
+                        {t('reports.spendLedger.totalSpend')}
+                      </th>
+                      <th className="text-end font-medium p-3">
+                        {t('reports.spendLedger.avgOrderValue')}
+                      </th>
+                      <th className="text-end font-medium p-3">
+                        {t('reports.spendLedger.spendShare')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -518,18 +520,21 @@ function SupplierReportsPage() {
                           <td className="p-3 text-end font-mono">
                             {formatLocaleNumber(item.totalPurchaseOrders, activeI18n.language)}
                           </td>
-                          <td className="p-3 text-end font-mono font-bold text-foreground" dir="ltr">
+                          <td
+                            className="p-3 text-end font-mono font-bold text-foreground"
+                            dir="ltr"
+                          >
                             {formatLocaleCurrency(
                               parseFloat(item.totalSpendAmount) || 0,
                               activeI18n.language,
-                              item.currencyCode || companyCurrency.code || 'EGP'
+                              item.currencyCode || companyCurrency.code || 'EGP',
                             )}
                           </td>
                           <td className="p-3 text-end font-mono text-muted-foreground" dir="ltr">
                             {formatLocaleCurrency(
                               parseFloat(item.averageOrderValue) || 0,
                               activeI18n.language,
-                              item.currencyCode || companyCurrency.code || 'EGP'
+                              item.currencyCode || companyCurrency.code || 'EGP',
                             )}
                           </td>
                           <td className="p-3 text-end font-mono font-semibold text-primary">
@@ -550,5 +555,5 @@ function SupplierReportsPage() {
         )}
       </div>
     </div>
-  );
+  )
 }

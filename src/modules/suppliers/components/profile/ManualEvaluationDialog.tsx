@@ -4,48 +4,49 @@
  * @module modules/suppliers/components/profile/ManualEvaluationDialog
  */
 
-import React, { useEffect, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { AlertCircle, Award, Plus, Trash2 } from 'lucide-react'
+import type React from 'react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { DatePicker } from '@/components/ui/date-picker'
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { Plus, Trash2, AlertCircle, Award } from 'lucide-react';
-import { createManualEvaluationServerFn } from '../../api/supplier-evaluations.api';
-import type { EvaluationCategory } from '../../types/supplier.types';
-import { DatePicker } from '@/components/ui/date-picker';
-import { formatLocaleNumber } from '@/lib/i18n/format';
+} from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import { formatLocaleNumber } from '@/lib/i18n/format'
+import { createManualEvaluationServerFn } from '../../api/supplier-evaluations.api'
+import type { EvaluationCategory } from '../../types/supplier.types'
 
 interface EvaluationItemRowState {
-  id: string;
-  criterionName: string;
-  category: EvaluationCategory;
-  weightPercent: string;
-  targetScore: string;
-  actualScore: string;
-  commentary: string;
+  id: string
+  criterionName: string
+  category: EvaluationCategory
+  weightPercent: string
+  targetScore: string
+  actualScore: string
+  commentary: string
 }
 
 interface ManualEvaluationDialogProps {
-  supplierId: string;
-  isOpen: boolean;
-  onClose: () => void;
+  supplierId: string
+  isOpen: boolean
+  onClose: () => void
 }
 
 const EVALUATION_CATEGORIES: EvaluationCategory[] = [
@@ -54,16 +55,16 @@ const EVALUATION_CATEGORIES: EvaluationCategory[] = [
   'FULFILLMENT',
   'PRICING',
   'SERVICE',
-];
+]
 
 function getDefaultEvaluationDates(): { periodStart: string; periodEnd: string } {
-  const today = new Date();
-  const ninetyDaysAgo = new Date(today);
-  ninetyDaysAgo.setDate(today.getDate() - 90);
+  const today = new Date()
+  const ninetyDaysAgo = new Date(today)
+  ninetyDaysAgo.setDate(today.getDate() - 90)
   return {
     periodStart: ninetyDaysAgo.toISOString().split('T')[0],
     periodEnd: today.toISOString().split('T')[0],
-  };
+  }
 }
 
 export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
@@ -71,22 +72,22 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { t, i18n } = useTranslation('suppliers');
-  const queryClient = useQueryClient();
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { t, i18n } = useTranslation('suppliers')
+  const queryClient = useQueryClient()
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
-  const [periodStart, setPeriodStart] = useState('');
-  const [periodEnd, setPeriodEnd] = useState('');
-  const [notes, setNotes] = useState('');
-  const [items, setItems] = useState<EvaluationItemRowState[]>([]);
+  const [periodStart, setPeriodStart] = useState('')
+  const [periodEnd, setPeriodEnd] = useState('')
+  const [notes, setNotes] = useState('')
+  const [items, setItems] = useState<EvaluationItemRowState[]>([])
 
   useEffect(() => {
     if (isOpen) {
-      const dates = getDefaultEvaluationDates();
-      setErrorMsg(null);
-      setPeriodStart(dates.periodStart);
-      setPeriodEnd(dates.periodEnd);
-      setNotes('');
+      const dates = getDefaultEvaluationDates()
+      setErrorMsg(null)
+      setPeriodStart(dates.periodStart)
+      setPeriodEnd(dates.periodEnd)
+      setNotes('')
       setItems([
         {
           id: '1',
@@ -133,31 +134,31 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
           actualScore: '90',
           commentary: '',
         },
-      ]);
+      ])
     }
-  }, [isOpen, t]);
+  }, [isOpen, t])
 
   // Calculate total weight and projected score
-  let totalWeight = 0;
-  let projectedScore = 0;
+  let totalWeight = 0
+  let projectedScore = 0
 
   for (const item of items) {
-    const w = parseFloat(item.weightPercent) || 0;
-    const a = parseFloat(item.actualScore) || 0;
-    totalWeight += w;
-    projectedScore += (a * w) / 100;
+    const w = parseFloat(item.weightPercent) || 0
+    const a = parseFloat(item.actualScore) || 0
+    totalWeight += w
+    projectedScore += (a * w) / 100
   }
 
-  const isWeightValid = Math.abs(totalWeight - 100) < 0.001;
+  const isWeightValid = Math.abs(totalWeight - 100) < 0.001
 
   const formattedWeight = formatLocaleNumber(totalWeight, i18n.language, {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
-  });
+  })
   const formattedProjected = formatLocaleNumber(projectedScore, i18n.language, {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
-  });
+  })
 
   const handleAddItem = () => {
     setItems((prev) => [
@@ -171,29 +172,23 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
         actualScore: '100',
         commentary: '',
       },
-    ]);
-  };
+    ])
+  }
 
   const handleRemoveItem = (id: string) => {
-    if (items.length <= 1) return;
-    setItems((prev) => prev.filter((item) => item.id !== id));
-  };
+    if (items.length <= 1) return
+    setItems((prev) => prev.filter((item) => item.id !== id))
+  }
 
-  const handleUpdateItem = (
-    id: string,
-    field: keyof EvaluationItemRowState,
-    value: string
-  ) => {
-    setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, [field]: value } : item))
-    );
-  };
+  const handleUpdateItem = (id: string, field: keyof EvaluationItemRowState, value: string) => {
+    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, [field]: value } : item)))
+  }
 
   const createMutation = useMutation({
     mutationFn: async () => {
-      setErrorMsg(null);
+      setErrorMsg(null)
       if (!isWeightValid) {
-        throw new Error(t('evaluation.manualDialog.weightError', { weight: formattedWeight }));
+        throw new Error(t('evaluation.manualDialog.weightError', { weight: formattedWeight }))
       }
 
       return await createManualEvaluationServerFn({
@@ -212,21 +207,21 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
             commentary: i.commentary || undefined,
           })),
         },
-      });
+      })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-evaluations', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      toast.success(t('evaluation.manualDialog.successToast'));
-      onClose();
+      queryClient.invalidateQueries({ queryKey: ['supplier-evaluations', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      toast.success(t('evaluation.manualDialog.successToast'))
+      onClose()
     },
     onError: (err: unknown) => {
       const msg =
-        err instanceof Error && err.message ? err.message : t('evaluation.manualDialog.failedError');
-      setErrorMsg(msg);
-      toast.error(msg);
+        err instanceof Error && err.message ? err.message : t('evaluation.manualDialog.failedError')
+      setErrorMsg(msg)
+      toast.error(msg)
     },
-  });
+  })
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !createMutation.isPending && onClose()}>
@@ -305,9 +300,7 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
                       </Label>
                       <Input
                         value={item.criterionName}
-                        onChange={(e) =>
-                          handleUpdateItem(item.id, 'criterionName', e.target.value)
-                        }
+                        onChange={(e) => handleUpdateItem(item.id, 'criterionName', e.target.value)}
                         placeholder={t('evaluation.manualDialog.criterionNamePlaceholder')}
                         className="h-8 text-xs"
                       />
@@ -344,9 +337,7 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
                         min="1"
                         max="100"
                         value={item.weightPercent}
-                        onChange={(e) =>
-                          handleUpdateItem(item.id, 'weightPercent', e.target.value)
-                        }
+                        onChange={(e) => handleUpdateItem(item.id, 'weightPercent', e.target.value)}
                         className="h-8 text-xs font-mono"
                       />
                     </div>
@@ -361,9 +352,7 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
                           min="0"
                           max="100"
                           value={item.actualScore}
-                          onChange={(e) =>
-                            handleUpdateItem(item.id, 'actualScore', e.target.value)
-                          }
+                          onChange={(e) => handleUpdateItem(item.id, 'actualScore', e.target.value)}
                           className="h-8 text-xs font-mono"
                         />
                       </div>
@@ -385,9 +374,7 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
                   <div>
                     <Input
                       value={item.commentary}
-                      onChange={(e) =>
-                        handleUpdateItem(item.id, 'commentary', e.target.value)
-                      }
+                      onChange={(e) => handleUpdateItem(item.id, 'commentary', e.target.value)}
                       placeholder={t('evaluation.manualDialog.commentaryPlaceholder')}
                       className="h-7 text-xs bg-background/60"
                     />
@@ -460,9 +447,7 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
           <Button
             type="button"
             onClick={() => createMutation.mutate()}
-            disabled={
-              createMutation.isPending || !isWeightValid || !periodStart || !periodEnd
-            }
+            disabled={createMutation.isPending || !isWeightValid || !periodStart || !periodEnd}
           >
             {createMutation.isPending
               ? t('evaluation.manualDialog.submitting')
@@ -471,5 +456,5 @@ export const ManualEvaluationDialog: React.FC<ManualEvaluationDialogProps> = ({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-};
+  )
+}

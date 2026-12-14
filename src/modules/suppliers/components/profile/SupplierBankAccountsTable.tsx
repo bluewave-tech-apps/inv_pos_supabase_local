@@ -4,19 +4,22 @@
  * @module modules/suppliers/components/profile/SupplierBankAccountsTable
  */
 
-import React, { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableCell,
-} from '@/components/ui/table';
-import { Button } from '@/components/ui/button';
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Lock,
+  Star,
+  Trash2,
+  X,
+  XCircle,
+} from 'lucide-react'
+import type React from 'react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,54 +29,52 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
 import {
-  AlertCircle,
-  Eye,
-  EyeOff,
-  CheckCircle2,
-  X,
-  XCircle,
-  Trash2,
-  Star,
-  Lock,
-} from 'lucide-react';
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 import {
+  deleteSupplierBankAccountServerFn,
   unmaskSupplierBankAccountServerFn,
   verifySupplierBankAccountServerFn,
-  deleteSupplierBankAccountServerFn,
-} from '../../api/supplier-banking.api';
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
-import type { SupplierBankAccountDTO } from '../../types/supplier.types';
+} from '../../api/supplier-banking.api'
+import type { SupplierBankAccountDTO } from '../../types/supplier.types'
 
 interface SupplierBankAccountsTableProps {
-  supplierId: string;
-  bankAccounts: SupplierBankAccountDTO[];
+  supplierId: string
+  bankAccounts: SupplierBankAccountDTO[]
 }
 
 export const SupplierBankAccountsTable: React.FC<SupplierBankAccountsTableProps> = ({
   supplierId,
   bankAccounts,
 }) => {
-  const { t } = useTranslation('suppliers');
-  const { hasPermission } = useAuthorization();
-  const canUnmask = hasPermission('suppliers.bank.view');
-  const canManage = hasPermission('suppliers.bank.manage');
+  const { t } = useTranslation('suppliers')
+  const { hasPermission } = useAuthorization()
+  const canUnmask = hasPermission('suppliers.bank.view')
+  const canManage = hasPermission('suppliers.bank.manage')
 
-  const queryClient = useQueryClient();
+  const queryClient = useQueryClient()
   const [unmaskedAccounts, setUnmaskedAccounts] = useState<
     Record<string, { accountNumber: string; iban: string | null }>
-  >({});
-  const [loadingUnmaskId, setLoadingUnmaskId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<SupplierBankAccountDTO | null>(null);
+  >({})
+  const [loadingUnmaskId, setLoadingUnmaskId] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<SupplierBankAccountDTO | null>(null)
 
   // Unmask mutation
   const unmaskMutation = useMutation({
     mutationFn: async (bankAccountId: string) => {
-      setActionError(null);
-      setLoadingUnmaskId(bankAccountId);
-      return await unmaskSupplierBankAccountServerFn({ data: bankAccountId });
+      setActionError(null)
+      setLoadingUnmaskId(bankAccountId)
+      return await unmaskSupplierBankAccountServerFn({ data: bankAccountId })
     },
     onSuccess: (data, bankAccountId) => {
       setUnmaskedAccounts((prev) => ({
@@ -82,29 +83,29 @@ export const SupplierBankAccountsTable: React.FC<SupplierBankAccountsTableProps>
           accountNumber: data.accountNumber,
           iban: data.iban,
         },
-      }));
-      setLoadingUnmaskId(null);
+      }))
+      setLoadingUnmaskId(null)
     },
     onError: (err: unknown) => {
       const msg =
-        err instanceof Error && err.message ? err.message : t('financials.unmaskFailedError');
-      setActionError(msg);
-      toast.error(msg);
-      setLoadingUnmaskId(null);
+        err instanceof Error && err.message ? err.message : t('financials.unmaskFailedError')
+      setActionError(msg)
+      toast.error(msg)
+      setLoadingUnmaskId(null)
     },
-  });
+  })
 
   const toggleUnmask = (bankAccountId: string) => {
     if (unmaskedAccounts[bankAccountId]) {
       setUnmaskedAccounts((prev) => {
-        const next = { ...prev };
-        delete next[bankAccountId];
-        return next;
-      });
+        const next = { ...prev }
+        delete next[bankAccountId]
+        return next
+      })
     } else {
-      unmaskMutation.mutate(bankAccountId);
+      unmaskMutation.mutate(bankAccountId)
     }
-  };
+  }
 
   // Verification mutation
   const verifyMutation = useMutation({
@@ -112,56 +113,56 @@ export const SupplierBankAccountsTable: React.FC<SupplierBankAccountsTableProps>
       bankAccountId,
       decision,
     }: {
-      bankAccountId: string;
-      decision: 'VERIFIED' | 'REJECTED';
+      bankAccountId: string
+      decision: 'VERIFIED' | 'REJECTED'
     }) => {
-      setActionError(null);
+      setActionError(null)
       return await verifySupplierBankAccountServerFn({
         data: {
           bankAccountId,
           decision,
         },
-      });
+      })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-bank-accounts', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      toast.success(t('financials.verifiedToast'));
+      queryClient.invalidateQueries({ queryKey: ['supplier-bank-accounts', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      toast.success(t('financials.verifiedToast'))
     },
     onError: (err: unknown) => {
       const msg =
-        err instanceof Error && err.message ? err.message : t('financials.verifyFailedError');
-      setActionError(msg);
-      toast.error(msg);
+        err instanceof Error && err.message ? err.message : t('financials.verifyFailedError')
+      setActionError(msg)
+      toast.error(msg)
     },
-  });
+  })
 
   // Delete mutation
   const deleteMutation = useMutation({
     mutationFn: async (bankAccountId: string) => {
-      setActionError(null);
-      return await deleteSupplierBankAccountServerFn({ data: bankAccountId });
+      setActionError(null)
+      return await deleteSupplierBankAccountServerFn({ data: bankAccountId })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-bank-accounts', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      setDeleteTarget(null);
-      toast.success(t('financials.deletedToast'));
+      queryClient.invalidateQueries({ queryKey: ['supplier-bank-accounts', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      setDeleteTarget(null)
+      toast.success(t('financials.deletedToast'))
     },
     onError: (err: unknown) => {
       const msg =
-        err instanceof Error && err.message ? err.message : t('financials.deleteFailedError');
-      setActionError(msg);
-      toast.error(msg);
+        err instanceof Error && err.message ? err.message : t('financials.deleteFailedError')
+      setActionError(msg)
+      toast.error(msg)
     },
-  });
+  })
 
   if (bankAccounts.length === 0) {
     return (
       <div className="text-center py-10 border border-dashed rounded-lg bg-muted/20 text-muted-foreground text-xs">
         {t('financials.emptyAccounts')}
       </div>
-    );
+    )
   }
 
   return (
@@ -201,8 +202,8 @@ export const SupplierBankAccountsTable: React.FC<SupplierBankAccountsTableProps>
             </TableHeader>
             <TableBody>
               {bankAccounts.map((account) => {
-                const isUnmasked = !!unmaskedAccounts[account.id];
-                const unmaskedData = unmaskedAccounts[account.id];
+                const isUnmasked = !!unmaskedAccounts[account.id]
+                const unmaskedData = unmaskedAccounts[account.id]
 
                 return (
                   <TableRow key={account.id} className="text-xs">
@@ -241,14 +242,10 @@ export const SupplierBankAccountsTable: React.FC<SupplierBankAccountsTableProps>
                             disabled={loadingUnmaskId === account.id}
                             className="h-6 w-6 text-muted-foreground hover:text-foreground"
                             title={
-                              isUnmasked
-                                ? t('financials.maskTitle')
-                                : t('financials.unmaskTitle')
+                              isUnmasked ? t('financials.maskTitle') : t('financials.unmaskTitle')
                             }
                             aria-label={
-                              isUnmasked
-                                ? t('financials.maskTitle')
-                                : t('financials.unmaskTitle')
+                              isUnmasked ? t('financials.maskTitle') : t('financials.unmaskTitle')
                             }
                           >
                             {isUnmasked ? (
@@ -277,7 +274,10 @@ export const SupplierBankAccountsTable: React.FC<SupplierBankAccountsTableProps>
                         )}
                       </div>
                       {account.swiftBic && (
-                        <span dir="ltr" className="text-[10px] text-muted-foreground font-mono block">
+                        <span
+                          dir="ltr"
+                          className="text-[10px] text-muted-foreground font-mono block"
+                        >
                           {t('financials.swiftPrefix', { code: account.swiftBic })}
                         </span>
                       )}
@@ -363,7 +363,7 @@ export const SupplierBankAccountsTable: React.FC<SupplierBankAccountsTableProps>
                       </div>
                     </TableCell>
                   </TableRow>
-                );
+                )
               })}
             </TableBody>
           </Table>
@@ -373,7 +373,7 @@ export const SupplierBankAccountsTable: React.FC<SupplierBankAccountsTableProps>
       <AlertDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {
-          if (!open && !deleteMutation.isPending) setDeleteTarget(null);
+          if (!open && !deleteMutation.isPending) setDeleteTarget(null)
         }}
       >
         <AlertDialogContent>
@@ -393,7 +393,7 @@ export const SupplierBankAccountsTable: React.FC<SupplierBankAccountsTableProps>
               disabled={deleteMutation.isPending}
               onClick={() => {
                 if (deleteTarget) {
-                  deleteMutation.mutate(deleteTarget.id);
+                  deleteMutation.mutate(deleteTarget.id)
                 }
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -404,6 +404,5 @@ export const SupplierBankAccountsTable: React.FC<SupplierBankAccountsTableProps>
         </AlertDialogContent>
       </AlertDialog>
     </>
-  );
-};
-
+  )
+}

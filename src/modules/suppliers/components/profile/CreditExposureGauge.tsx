@@ -4,57 +4,56 @@
  * @module modules/suppliers/components/profile/CreditExposureGauge
  */
 
-import React from 'react';
-import { useTranslation } from 'react-i18next';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { ShieldAlert } from 'lucide-react';
-import type { SupplierFinancialExposureDTO } from '../../types/supplier.types';
-import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
-import { formatLocaleCurrency, formatLocaleNumber } from '@/lib/i18n/format';
+import { ShieldAlert } from 'lucide-react'
+import type React from 'react'
+import { useTranslation } from 'react-i18next'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatLocaleCurrency, formatLocaleNumber } from '@/lib/i18n/format'
+import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext'
+import type { SupplierFinancialExposureDTO } from '../../types/supplier.types'
 
 interface CreditExposureGaugeProps {
-  exposure: SupplierFinancialExposureDTO;
-  currencyCode?: string;
+  exposure: SupplierFinancialExposureDTO
+  currencyCode?: string
 }
 
 export const CreditExposureGauge: React.FC<CreditExposureGaugeProps> = ({
   exposure,
   currencyCode: propCurrencyCode,
 }) => {
-  const { t, i18n } = useTranslation('suppliers');
-  const companyCurrency = useCompanyCurrency();
-  const currencyCode = propCurrencyCode || companyCurrency.code || 'EGP';
-  const creditLimit = parseFloat(exposure.creditLimit) || 0;
-  const openCommitments = parseFloat(exposure.totalOpenCommitments) || 0;
-  const availableCredit = parseFloat(exposure.availableCredit) || 0;
-  const percent = exposure.creditUtilizationPercent || 0;
+  const { t, i18n } = useTranslation('suppliers')
+  const companyCurrency = useCompanyCurrency()
+  const currencyCode = propCurrencyCode || companyCurrency.code || 'EGP'
+  const creditLimit = parseFloat(exposure.creditLimit) || 0
+  const openCommitments = parseFloat(exposure.totalOpenCommitments) || 0
+  const availableCredit = parseFloat(exposure.availableCredit) || 0
+  const percent = exposure.creditUtilizationPercent || 0
 
   // Determine health state & colors
-  let statusColor = 'bg-emerald-500';
-  let badgeClass = 'text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-400';
-  let statusText = t('financials.exposure.normal');
+  let statusColor = 'bg-emerald-500'
+  let badgeClass = 'text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-400'
+  let statusText = t('financials.exposure.normal')
 
   if (exposure.isCreditExceeded || percent > 100) {
-    statusColor = 'bg-rose-600';
-    badgeClass = 'text-rose-700 bg-rose-50 dark:bg-rose-950/40 dark:text-rose-400';
-    statusText = t('financials.exposure.exceeded');
+    statusColor = 'bg-rose-600'
+    badgeClass = 'text-rose-700 bg-rose-50 dark:bg-rose-950/40 dark:text-rose-400'
+    statusText = t('financials.exposure.exceeded')
   } else if (percent >= 85) {
-    statusColor = 'bg-amber-500';
-    badgeClass = 'text-amber-700 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-400';
-    statusText = t('financials.exposure.nearLimit');
+    statusColor = 'bg-amber-500'
+    badgeClass = 'text-amber-700 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-400'
+    statusText = t('financials.exposure.nearLimit')
   } else if (percent >= 50) {
-    statusColor = 'bg-blue-500';
-    badgeClass = 'text-blue-700 bg-blue-50 dark:bg-blue-950/40 dark:text-blue-400';
-    statusText = t('financials.exposure.moderate');
+    statusColor = 'bg-blue-500'
+    badgeClass = 'text-blue-700 bg-blue-50 dark:bg-blue-950/40 dark:text-blue-400'
+    statusText = t('financials.exposure.moderate')
   }
 
-  const formatMoney = (val: number) =>
-    formatLocaleCurrency(val, currencyCode, i18n.language);
+  const formatMoney = (val: number) => formatLocaleCurrency(val, currencyCode, i18n.language)
 
   const formattedPercent = formatLocaleNumber(percent, i18n.language, {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
-  });
+  })
 
   return (
     <Card className="border border-border/80 shadow-xs">
@@ -147,6 +146,5 @@ export const CreditExposureGauge: React.FC<CreditExposureGaugeProps> = ({
         )}
       </CardContent>
     </Card>
-  );
-};
-
+  )
+}

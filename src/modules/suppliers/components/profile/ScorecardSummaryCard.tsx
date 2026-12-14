@@ -4,28 +4,28 @@
  * @module modules/suppliers/components/profile/ScorecardSummaryCard
  */
 
-import React from 'react';
-import { useTranslation } from 'react-i18next';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import {
-  Award,
-  Clock,
-  CheckCircle2,
-  PackageCheck,
-  TrendingUp,
   AlertTriangle,
-  RotateCw,
+  Award,
   Calendar,
-} from 'lucide-react';
-import { formatLocaleDate, formatLocaleNumber } from '@/lib/i18n/format';
-import type { AutomatedScorecardResultDTO } from '../../types/supplier.types';
+  CheckCircle2,
+  Clock,
+  PackageCheck,
+  RotateCw,
+  TrendingUp,
+} from 'lucide-react'
+import type React from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatLocaleDate, formatLocaleNumber } from '@/lib/i18n/format'
+import type { AutomatedScorecardResultDTO } from '../../types/supplier.types'
 
 interface ScorecardSummaryCardProps {
-  scorecard: AutomatedScorecardResultDTO | null;
-  isLoading?: boolean;
-  onRefresh?: () => void;
-  onSaveAsEvaluation?: () => void;
+  scorecard: AutomatedScorecardResultDTO | null
+  isLoading?: boolean
+  onRefresh?: () => void
+  onSaveAsEvaluation?: () => void
 }
 
 export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
@@ -34,7 +34,7 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
   onRefresh,
   onSaveAsEvaluation,
 }) => {
-  const { t, i18n } = useTranslation('suppliers');
+  const { t, i18n } = useTranslation('suppliers')
 
   if (!scorecard) {
     return (
@@ -56,7 +56,7 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
           )}
         </CardContent>
       </Card>
-    );
+    )
   }
 
   const {
@@ -72,23 +72,23 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
     minOrdersThreshold,
     periodStart,
     periodEnd,
-  } = scorecard;
+  } = scorecard
 
   // Grade color badges
   const getGradeStyle = (g: string) => {
     switch (g) {
       case 'A':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800';
+        return 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800'
       case 'B':
-        return 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800';
+        return 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800'
       case 'C':
-        return 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800';
+        return 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800'
       case 'D':
-        return 'bg-orange-50 text-orange-700 border-orange-300 dark:bg-orange-950/40 dark:text-orange-400 dark:border-orange-800';
+        return 'bg-orange-50 text-orange-700 border-orange-300 dark:bg-orange-950/40 dark:text-orange-400 dark:border-orange-800'
       default:
-        return 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800';
+        return 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800'
     }
-  };
+  }
 
   const metrics = [
     {
@@ -126,13 +126,13 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
       icon: Award,
       color: 'bg-purple-500',
     },
-  ];
+  ]
 
   const formatScore = (val: number) =>
     formatLocaleNumber(val, i18n.language, {
       minimumFractionDigits: 1,
       maximumFractionDigits: 1,
-    });
+    })
 
   return (
     <Card className="border border-border/80 shadow-xs">
@@ -203,7 +203,7 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
               <div
                 dir="ltr"
                 className={`w-16 h-16 rounded-2xl flex items-center justify-center text-3xl font-black border-2 shadow-sm ${getGradeStyle(
-                  grade
+                  grade,
                 )}`}
               >
                 {grade}
@@ -213,10 +213,16 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
             <div className="md:col-span-3 flex flex-col justify-center space-y-2">
               <div className="flex items-baseline justify-between">
                 <div>
-                  <span dir="ltr" className="text-3xl font-black tracking-tight text-foreground inline-block">
+                  <span
+                    dir="ltr"
+                    className="text-3xl font-black tracking-tight text-foreground inline-block"
+                  >
                     {formatScore(compositeScore)}
                   </span>
-                  <span dir="ltr" className="text-sm text-muted-foreground ms-1.5 font-medium inline-block">
+                  <span
+                    dir="ltr"
+                    className="text-sm text-muted-foreground ms-1.5 font-medium inline-block"
+                  >
                     {t('evaluation.scorecard.outOf100')}
                   </span>
                 </div>
@@ -225,14 +231,20 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
                 </span>
               </div>
 
-              <div dir="ltr" className="h-3 w-full bg-muted rounded-full overflow-hidden border border-border/40">
+              <div
+                dir="ltr"
+                className="h-3 w-full bg-muted rounded-full overflow-hidden border border-border/40"
+              >
                 <div
                   className="h-full bg-primary transition-all duration-500 rounded-full"
                   style={{ width: `${Math.min(100, Math.max(0, compositeScore))}%` }}
                 />
               </div>
 
-              <div dir="ltr" className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <div
+                dir="ltr"
+                className="flex items-center justify-between text-[11px] text-muted-foreground"
+              >
                 <span>{t('evaluation.scorecard.scaleUnacceptable')}</span>
                 <span>{t('evaluation.scorecard.scaleTarget')}</span>
                 <span>{t('evaluation.scorecard.scaleOptimal')}</span>
@@ -249,7 +261,7 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {metrics.map((m) => {
-              const Icon = m.icon;
+              const Icon = m.icon
               return (
                 <div
                   key={m.label}
@@ -263,7 +275,10 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
                       <span className="text-xs font-medium text-foreground">{m.label}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span dir="ltr" className="text-[11px] font-mono text-muted-foreground px-1.5 py-0.5 rounded bg-muted/60">
+                      <span
+                        dir="ltr"
+                        className="text-[11px] font-mono text-muted-foreground px-1.5 py-0.5 rounded bg-muted/60"
+                      >
                         {m.weight}
                       </span>
                       <span dir="ltr" className="text-xs font-bold font-mono text-foreground">
@@ -279,12 +294,11 @@ export const ScorecardSummaryCard: React.FC<ScorecardSummaryCardProps> = ({
                     />
                   </div>
                 </div>
-              );
+              )
             })}
           </div>
         </div>
       </CardContent>
     </Card>
-  );
-};
-
+  )
+}

@@ -4,17 +4,14 @@
  * @module modules/suppliers/api/supplier-approvals.api
  */
 
-import { createServerFn } from '@tanstack/react-start';
-import { z } from 'zod';
-import { prisma } from '@/lib/db/prisma';
-import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server';
-import {
-  parseBigIntId,
-  requireAuthorizedSupplierContext,
-} from '../utils/supplier-auth.server';
-import { SupplierApprovalService } from '../services/supplier-approval.service';
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import { prisma } from '@/lib/db/prisma'
+import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server'
+import { SupplierApprovalService } from '../services/supplier-approval.service'
+import { parseBigIntId, requireAuthorizedSupplierContext } from '../utils/supplier-auth.server'
 
-const getApprovalService = () => new SupplierApprovalService();
+const getApprovalService = () => new SupplierApprovalService()
 
 const ExecuteApprovalSchema = z.object({
   documentType: z.enum([
@@ -27,7 +24,7 @@ const ExecuteApprovalSchema = z.object({
   documentId: z.string().min(1),
   decision: z.enum(['APPROVED', 'REJECTED']),
   comments: z.string().optional(),
-});
+})
 
 /**
  * Execute an approval or rejection decision with separation of duties
@@ -38,21 +35,21 @@ export const executeApprovalDecisionServerFn = createServerFn({ method: 'POST' }
     const requiredPermission =
       data.documentType === 'SUPPLIER_SUSPENSION'
         ? 'suppliers.supplier.suspend'
-        : 'suppliers.supplier.approve';
+        : 'suppliers.supplier.approve'
 
     const ctx = await requireAuthorizedSupplierContext(requiredPermission, {
       isMutation: true,
-    });
-    const safeDocId = parseBigIntId(data.documentId, 'documentId').toString();
-    const permissions: string[] = [requiredPermission];
+    })
+    const safeDocId = parseBigIntId(data.documentId, 'documentId').toString()
+    const permissions: string[] = [requiredPermission]
 
     const canBypass = await authorizeOperation({
       requiredPermission: 'suppliers.approval.bypass_sod',
       employeeId: ctx.employeeId.toString(),
       throwOnDenied: false,
-    });
+    })
     if (canBypass.allowed) {
-      permissions.push('suppliers.approval.bypass_sod');
+      permissions.push('suppliers.approval.bypass_sod')
     }
 
     return await getApprovalService().executeApprovalDecision(
@@ -64,9 +61,9 @@ export const executeApprovalDecisionServerFn = createServerFn({ method: 'POST' }
         companyId: ctx.companyId,
         employeeId: ctx.employeeId,
         permissions,
-      }
-    );
-  });
+      },
+    )
+  })
 
 /**
  * List historical approval actions for a supplier
@@ -77,12 +74,12 @@ export const listSupplierApprovalHistoryServerFn = createServerFn({ method: 'GET
     const ctx = await requireAuthorizedSupplierContext([
       'suppliers.supplier.view',
       'suppliers.supplier.approve',
-    ]);
+    ])
     return await getApprovalService().listSupplierApprovalHistory(
       parseBigIntId(supplierId, 'supplierId'),
-      ctx.companyId
-    );
-  });
+      ctx.companyId,
+    )
+  })
 
 /**
  * Get comprehensive immutable audit trail for a supplier (status history + approvals + security logs)
@@ -93,15 +90,15 @@ export const getSupplierAuditTrailServerFn = createServerFn({ method: 'GET' })
     const ctx = await requireAuthorizedSupplierContext([
       'suppliers.supplier.view',
       'security.audit_logs.view',
-    ]);
-    const sid = parseBigIntId(supplierId, 'supplierId');
+    ])
+    const sid = parseBigIntId(supplierId, 'supplierId')
 
     const ownedSupplier = await prisma.supplier.findFirst({
       where: { id: sid, companyId: ctx.companyId },
       select: { id: true },
-    });
+    })
     if (!ownedSupplier) {
-      throw new Error('Supplier not found in your company');
+      throw new Error('Supplier not found in your company')
     }
 
     // 1. Status history
@@ -111,7 +108,7 @@ export const getSupplierAuditTrailServerFn = createServerFn({ method: 'GET' })
         changedByEmployee: true,
       },
       orderBy: { createdAt: 'desc' },
-    });
+    })
 
     // 2. Approval actions
     const approvalActions = await prisma.approvalAction.findMany({
@@ -124,7 +121,7 @@ export const getSupplierAuditTrailServerFn = createServerFn({ method: 'GET' })
         approver: true,
       },
       orderBy: { createdAt: 'desc' },
-    });
+    })
 
     return {
       statusHistory: statusHistory.map((s) => ({
@@ -143,6 +140,5 @@ export const getSupplierAuditTrailServerFn = createServerFn({ method: 'GET' })
         approverName: `${a.approver.firstName} ${a.approver.lastName}`,
         createdAt: a.createdAt.toISOString(),
       })),
-    };
-  });
-
+    }
+  })

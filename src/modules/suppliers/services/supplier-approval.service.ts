@@ -5,9 +5,9 @@
  * @module modules/suppliers/services/supplier-approval.service
  */
 
-import { prisma } from '@/lib/db/prisma';
-import { SupplierStatus } from '../types/supplier.types';
-import { parseBigIntId } from '../utils/supplier-auth.server';
+import { prisma } from '@/lib/db/prisma'
+import { SupplierStatus } from '../types/supplier.types'
+import { parseBigIntId } from '../utils/supplier-auth.server'
 
 export interface ExecuteApprovalDecisionInput {
   documentType:
@@ -15,21 +15,21 @@ export interface ExecuteApprovalDecisionInput {
     | 'SUPPLIER_BANK_ACCOUNT'
     | 'SUPPLIER_CREDIT_LIMIT'
     | 'SUPPLIER_PRICE_SCHEDULE'
-    | 'SUPPLIER_SUSPENSION';
-  documentId: string;
-  decision: 'APPROVED' | 'REJECTED';
-  comments?: string;
+    | 'SUPPLIER_SUSPENSION'
+  documentId: string
+  decision: 'APPROVED' | 'REJECTED'
+  comments?: string
 }
 
 export interface ApprovalActionDTO {
-  id: string;
-  documentType: string;
-  documentId: string;
-  approverEmployeeId: string;
-  approverEmployeeName: string;
-  action: 'APPROVED' | 'REJECTED' | 'CANCELLED';
-  comments: string | null;
-  createdAt: string;
+  id: string
+  documentType: string
+  documentId: string
+  approverEmployeeId: string
+  approverEmployeeName: string
+  action: 'APPROVED' | 'REJECTED' | 'CANCELLED'
+  comments: string | null
+  createdAt: string
 }
 
 export class SupplierApprovalService {
@@ -38,27 +38,27 @@ export class SupplierApprovalService {
    */
   async executeApprovalDecision(
     input: ExecuteApprovalDecisionInput,
-    context: { companyId: bigint; employeeId: bigint; permissions: string[] }
+    context: { companyId: bigint; employeeId: bigint; permissions: string[] },
   ): Promise<ApprovalActionDTO> {
     if (input.decision === 'REJECTED' && (!input.comments || input.comments.trim().length === 0)) {
-      throw new Error('Rejection comments are mandatory. Please provide a formal justification.');
+      throw new Error('Rejection comments are mandatory. Please provide a formal justification.')
     }
 
-    const docIdBigInt = parseBigIntId(input.documentId, 'documentId');
+    const docIdBigInt = parseBigIntId(input.documentId, 'documentId')
     const owned = await this.verifyCompanyOwnershipAndResolveSubmitter(
       input.documentType,
       docIdBigInt,
-      context.companyId
-    );
+      context.companyId,
+    )
 
     const isSelfApproval =
-      owned.submitterEmployeeId !== null && owned.submitterEmployeeId === context.employeeId;
+      owned.submitterEmployeeId !== null && owned.submitterEmployeeId === context.employeeId
     if (isSelfApproval) {
-      const hasBypassPermission = context.permissions.includes('suppliers.approval.bypass_sod');
+      const hasBypassPermission = context.permissions.includes('suppliers.approval.bypass_sod')
       if (!hasBypassPermission) {
         throw new Error(
-          'SeparationOfDutiesError: Cannot approve your own request. Separation of duties prohibits self-approval. A distinct approver with \'suppliers.supplier.approve\' permission is required unless holding \'suppliers.approval.bypass_sod\'.'
-        );
+          "SeparationOfDutiesError: Cannot approve your own request. Separation of duties prohibits self-approval. A distinct approver with 'suppliers.supplier.approve' permission is required unless holding 'suppliers.approval.bypass_sod'.",
+        )
       }
     }
 
@@ -75,17 +75,17 @@ export class SupplierApprovalService {
         include: {
           approver: true,
         },
-      });
+      })
 
       if (input.documentType === 'SUPPLIER_ONBOARDING') {
         const toStatus =
-          input.decision === 'APPROVED' ? SupplierStatus.ACTIVE : SupplierStatus.DRAFT;
+          input.decision === 'APPROVED' ? SupplierStatus.ACTIVE : SupplierStatus.DRAFT
         const supplier = await tx.supplier.findFirst({
           where: { id: owned.supplierId, companyId: context.companyId },
           select: { status: true },
-        });
+        })
         if (!supplier) {
-          throw new Error('Supplier not found in your company');
+          throw new Error('Supplier not found in your company')
         }
         await tx.supplier.update({
           where: { id: owned.supplierId },
@@ -93,7 +93,7 @@ export class SupplierApprovalService {
             status: toStatus,
             isActive: toStatus === SupplierStatus.ACTIVE,
           },
-        });
+        })
         await tx.supplierStatusHistory.create({
           data: {
             supplierId: owned.supplierId,
@@ -106,7 +106,7 @@ export class SupplierApprovalService {
                 : 'Onboarding rejected.'),
             changedByEmployeeId: context.employeeId,
           },
-        });
+        })
         await tx.securityAuditLog.create({
           data: {
             actorEmployeeId: context.employeeId,
@@ -121,14 +121,14 @@ export class SupplierApprovalService {
             oldValues: { status: supplier.status },
             newValues: { status: toStatus },
           },
-        });
+        })
       } else if (input.documentType === 'SUPPLIER_SUSPENSION' && input.decision === 'APPROVED') {
         const supplier = await tx.supplier.findFirst({
           where: { id: owned.supplierId, companyId: context.companyId },
           select: { status: true },
-        });
+        })
         if (!supplier) {
-          throw new Error('Supplier not found in your company');
+          throw new Error('Supplier not found in your company')
         }
         await tx.supplier.update({
           where: { id: owned.supplierId },
@@ -136,7 +136,7 @@ export class SupplierApprovalService {
             status: SupplierStatus.SUSPENDED,
             isActive: false,
           },
-        });
+        })
         await tx.supplierStatusHistory.create({
           data: {
             supplierId: owned.supplierId,
@@ -145,7 +145,7 @@ export class SupplierApprovalService {
             reason: input.comments || 'Supplier suspension approved.',
             changedByEmployeeId: context.employeeId,
           },
-        });
+        })
         await tx.securityAuditLog.create({
           data: {
             actorEmployeeId: context.employeeId,
@@ -156,7 +156,7 @@ export class SupplierApprovalService {
             oldValues: { status: supplier.status },
             newValues: { status: SupplierStatus.SUSPENDED },
           },
-        });
+        })
       } else if (input.documentType === 'SUPPLIER_BANK_ACCOUNT') {
         await tx.supplierBankAccount.update({
           where: { id: docIdBigInt },
@@ -165,7 +165,7 @@ export class SupplierApprovalService {
             verifiedByEmployeeId: context.employeeId,
             verifiedAt: new Date(),
           },
-        });
+        })
       } else if (input.documentType === 'SUPPLIER_PRICE_SCHEDULE') {
         await tx.supplierProductPrice.update({
           where: { id: docIdBigInt },
@@ -174,7 +174,7 @@ export class SupplierApprovalService {
             approvedByEmployeeId: context.employeeId,
             approvedAt: new Date(),
           },
-        });
+        })
       }
 
       await tx.securityAuditLog.create({
@@ -187,10 +187,10 @@ export class SupplierApprovalService {
             isSelfApproval ? ' [Self-Approved via bypass_sod privilege]' : ''
           }`,
         },
-      });
+      })
 
-      return record;
-    });
+      return record
+    })
 
     return {
       id: actionRecord.id,
@@ -201,7 +201,7 @@ export class SupplierApprovalService {
       action: actionRecord.action as 'APPROVED' | 'REJECTED' | 'CANCELLED',
       comments: actionRecord.comments,
       createdAt: actionRecord.createdAt.toISOString(),
-    };
+    }
   }
 
   /**
@@ -209,14 +209,14 @@ export class SupplierApprovalService {
    */
   async listSupplierApprovalHistory(
     supplierId: bigint,
-    companyId: bigint
+    companyId: bigint,
   ): Promise<ApprovalActionDTO[]> {
     const ownedSupplier = await prisma.supplier.findFirst({
       where: { id: supplierId, companyId },
       select: { id: true },
-    });
+    })
     if (!ownedSupplier) {
-      throw new Error('FORBIDDEN: Supplier not found in your company');
+      throw new Error('FORBIDDEN: Supplier not found in your company')
     }
 
     const actions = await prisma.approvalAction.findMany({
@@ -229,7 +229,7 @@ export class SupplierApprovalService {
         approver: true,
       },
       orderBy: { createdAt: 'desc' },
-    });
+    })
 
     return actions.map((a) => ({
       id: a.id,
@@ -240,7 +240,7 @@ export class SupplierApprovalService {
       action: a.action as 'APPROVED' | 'REJECTED' | 'CANCELLED',
       comments: a.comments,
       createdAt: a.createdAt.toISOString(),
-    }));
+    }))
   }
 
   /**
@@ -249,7 +249,7 @@ export class SupplierApprovalService {
   private async verifyCompanyOwnershipAndResolveSubmitter(
     documentType: ExecuteApprovalDecisionInput['documentType'],
     documentId: bigint,
-    companyId: bigint
+    companyId: bigint,
   ): Promise<{ supplierId: bigint; submitterEmployeeId: bigint | null }> {
     if (
       documentType === 'SUPPLIER_ONBOARDING' ||
@@ -259,9 +259,9 @@ export class SupplierApprovalService {
       const supplier = await prisma.supplier.findFirst({
         where: { id: documentId, companyId },
         select: { id: true },
-      });
+      })
       if (!supplier) {
-        throw new Error('FORBIDDEN: Target supplier not found in your company');
+        throw new Error('FORBIDDEN: Target supplier not found in your company')
       }
 
       if (documentType === 'SUPPLIER_CREDIT_LIMIT') {
@@ -271,11 +271,11 @@ export class SupplierApprovalService {
             eventType: 'SUPPLIER_FINANCIAL_TERMS_UPDATED',
           },
           orderBy: { id: 'desc' },
-        });
+        })
         return {
           supplierId: supplier.id,
           submitterEmployeeId: audit?.actorEmployeeId || null,
-        };
+        }
       }
 
       const history = await prisma.supplierStatusHistory.findFirst({
@@ -284,9 +284,9 @@ export class SupplierApprovalService {
           toStatus: SupplierStatus.PENDING_APPROVAL,
         },
         orderBy: { createdAt: 'desc' },
-      });
+      })
       if (history) {
-        return { supplierId: supplier.id, submitterEmployeeId: history.changedByEmployeeId };
+        return { supplierId: supplier.id, submitterEmployeeId: history.changedByEmployeeId }
       }
 
       const audit = await prisma.securityAuditLog.findFirst({
@@ -295,17 +295,17 @@ export class SupplierApprovalService {
           eventType: 'SUPPLIER_STATUS_PENDING_APPROVAL',
         },
         orderBy: { id: 'desc' },
-      });
-      return { supplierId: supplier.id, submitterEmployeeId: audit?.actorEmployeeId || null };
+      })
+      return { supplierId: supplier.id, submitterEmployeeId: audit?.actorEmployeeId || null }
     }
 
     if (documentType === 'SUPPLIER_BANK_ACCOUNT') {
       const account = await prisma.supplierBankAccount.findFirst({
         where: { id: documentId, supplier: { companyId } },
         select: { id: true, supplierId: true },
-      });
+      })
       if (!account) {
-        throw new Error('FORBIDDEN: Target bank account not found in your company');
+        throw new Error('FORBIDDEN: Target bank account not found in your company')
       }
       const audit = await prisma.securityAuditLog.findFirst({
         where: {
@@ -313,17 +313,17 @@ export class SupplierApprovalService {
           eventType: 'SUPPLIER_BANK_ACCOUNT_CREATED',
         },
         orderBy: { id: 'desc' },
-      });
-      return { supplierId: account.supplierId, submitterEmployeeId: audit?.actorEmployeeId || null };
+      })
+      return { supplierId: account.supplierId, submitterEmployeeId: audit?.actorEmployeeId || null }
     }
 
     // SUPPLIER_PRICE_SCHEDULE
     const schedule = await prisma.supplierProductPrice.findFirst({
       where: { id: documentId, supplierProduct: { supplier: { companyId } } },
       select: { id: true, supplierProduct: { select: { supplierId: true } } },
-    });
+    })
     if (!schedule) {
-      throw new Error('FORBIDDEN: Target price schedule not found in your company');
+      throw new Error('FORBIDDEN: Target price schedule not found in your company')
     }
     const audit = await prisma.securityAuditLog.findFirst({
       where: {
@@ -331,10 +331,10 @@ export class SupplierApprovalService {
         eventType: 'SUPPLIER_PRICE_SCHEDULE_CREATED',
       },
       orderBy: { id: 'desc' },
-    });
+    })
     return {
       supplierId: schedule.supplierProduct.supplierId,
       submitterEmployeeId: audit?.actorEmployeeId || null,
-    };
+    }
   }
 }

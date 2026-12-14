@@ -4,15 +4,15 @@
  * @module modules/suppliers/components/profile/DocumentExpirationBadge
  */
 
-import React from 'react';
-import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Clock, CheckCircle2, ShieldAlert } from 'lucide-react';
-import { formatLocaleNumber } from '@/lib/i18n/format';
+import { AlertTriangle, CheckCircle2, Clock, ShieldAlert } from 'lucide-react'
+import type React from 'react'
+import { useTranslation } from 'react-i18next'
+import { formatLocaleNumber } from '@/lib/i18n/format'
 
 interface DocumentExpirationBadgeProps {
-  expirationDate: string | null;
-  isExpired: boolean;
-  daysUntilExpiration: number | null;
+  expirationDate: string | null
+  isExpired: boolean
+  daysUntilExpiration: number | null
 }
 
 export const DocumentExpirationBadge: React.FC<DocumentExpirationBadgeProps> = ({
@@ -20,14 +20,14 @@ export const DocumentExpirationBadge: React.FC<DocumentExpirationBadgeProps> = (
   isExpired,
   daysUntilExpiration,
 }) => {
-  const { t, i18n } = useTranslation('suppliers');
+  const { t, i18n } = useTranslation('suppliers')
 
   if (!expirationDate) {
     return (
       <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full">
         <span>{t('documents.expiry.noExpiration')}</span>
       </span>
-    );
+    )
   }
 
   if (isExpired || (daysUntilExpiration !== null && daysUntilExpiration <= 0)) {
@@ -40,7 +40,7 @@ export const DocumentExpirationBadge: React.FC<DocumentExpirationBadgeProps> = (
           })}
         </span>
       </span>
-    );
+    )
   }
 
   if (daysUntilExpiration !== null && daysUntilExpiration <= 7) {
@@ -53,7 +53,7 @@ export const DocumentExpirationBadge: React.FC<DocumentExpirationBadgeProps> = (
           })}
         </span>
       </span>
-    );
+    )
   }
 
   if (daysUntilExpiration !== null && daysUntilExpiration <= 30) {
@@ -66,7 +66,7 @@ export const DocumentExpirationBadge: React.FC<DocumentExpirationBadgeProps> = (
           })}
         </span>
       </span>
-    );
+    )
   }
 
   return (
@@ -78,6 +78,5 @@ export const DocumentExpirationBadge: React.FC<DocumentExpirationBadgeProps> = (
         })}
       </span>
     </span>
-  );
-};
-
+  )
+}

@@ -4,59 +4,60 @@
  * @module modules/suppliers/components/profile/PriceScheduleDialog
  */
 
-import React, { useState, useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AlertCircle, Plus, Tag, Trash2 } from 'lucide-react'
+import type React from 'react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { DatePicker } from '@/components/ui/date-picker'
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { AlertCircle, Tag, Plus, Trash2 } from 'lucide-react';
-import { createPriceScheduleServerFn } from '../../api/supplier-pricing.api';
-import type { SupplierProductDTO } from '../../types/supplier.types';
-import { DatePicker } from '@/components/ui/date-picker';
-import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
-import { listCurrenciesServerFn } from '@/modules/finance/api/currency.server';
+} from '@/components/ui/select'
+import { listCurrenciesServerFn } from '@/modules/finance/api/currency.server'
+import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext'
+import { createPriceScheduleServerFn } from '../../api/supplier-pricing.api'
+import type { SupplierProductDTO } from '../../types/supplier.types'
 
 interface PriceScheduleDialogProps {
-  supplierId: string;
-  products: SupplierProductDTO[];
-  preselectedProductId?: string;
-  isOpen: boolean;
-  onClose: () => void;
+  supplierId: string
+  products: SupplierProductDTO[]
+  preselectedProductId?: string
+  isOpen: boolean
+  onClose: () => void
 }
 
 interface PriceTierRow {
-  rowKey: string;
-  minQuantity: string;
-  maxQuantity: string;
-  unitPrice: string;
+  rowKey: string
+  minQuantity: string
+  maxQuantity: string
+  unitPrice: string
 }
 
 interface CurrencyOption {
-  id: string | number | bigint;
-  code: string;
-  symbol?: string | null;
+  id: string | number | bigint
+  code: string
+  symbol?: string | null
 }
 
 const getDefaultTiers = (): PriceTierRow[] => [
   { rowKey: 'tier-1', minQuantity: '1.0000', maxQuantity: '49.0000', unitPrice: '100.0000' },
   { rowKey: 'tier-2', minQuantity: '50.0000', maxQuantity: '', unitPrice: '90.0000' },
-];
+]
 
 export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
   supplierId,
@@ -65,44 +66,46 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { t } = useTranslation('suppliers');
-  const companyCurrency = useCompanyCurrency();
-  const queryClient = useQueryClient();
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { t } = useTranslation('suppliers')
+  const companyCurrency = useCompanyCurrency()
+  const queryClient = useQueryClient()
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   const { data: currencies = [] } = useQuery({
     queryKey: ['currencies-list'],
     queryFn: async () => {
-      return await listCurrenciesServerFn({ data: true });
+      return await listCurrenciesServerFn({ data: true })
     },
     enabled: isOpen,
-  });
+  })
 
   const [supplierProductId, setSupplierProductId] = useState(
-    preselectedProductId || products[0]?.id || ''
-  );
-  const [currencyId, setCurrencyId] = useState(companyCurrency?.id ? companyCurrency.id.toString() : '');
-  const [effectiveFrom, setEffectiveFrom] = useState('');
-  const [effectiveTo, setEffectiveTo] = useState('');
-  const [priceBreaks, setPriceBreaks] = useState<PriceTierRow[]>(getDefaultTiers);
+    preselectedProductId || products[0]?.id || '',
+  )
+  const [currencyId, setCurrencyId] = useState(
+    companyCurrency?.id ? companyCurrency.id.toString() : '',
+  )
+  const [effectiveFrom, setEffectiveFrom] = useState('')
+  const [effectiveTo, setEffectiveTo] = useState('')
+  const [priceBreaks, setPriceBreaks] = useState<PriceTierRow[]>(getDefaultTiers)
 
   useEffect(() => {
     if (isOpen) {
-      setErrorMsg(null);
-      setSupplierProductId(preselectedProductId || products[0]?.id || '');
+      setErrorMsg(null)
+      setSupplierProductId(preselectedProductId || products[0]?.id || '')
       if (companyCurrency?.id) {
-        setCurrencyId(companyCurrency.id.toString());
+        setCurrencyId(companyCurrency.id.toString())
       }
-      setEffectiveFrom(new Date().toISOString().split('T')[0]);
-      setEffectiveTo('');
-      setPriceBreaks(getDefaultTiers());
+      setEffectiveFrom(new Date().toISOString().split('T')[0])
+      setEffectiveTo('')
+      setPriceBreaks(getDefaultTiers())
     }
-  }, [isOpen, preselectedProductId, products, companyCurrency?.id]);
+  }, [isOpen, preselectedProductId, products, companyCurrency?.id])
 
   const addTier = () => {
-    const lastTier = priceBreaks[priceBreaks.length - 1];
+    const lastTier = priceBreaks[priceBreaks.length - 1]
     const nextMin =
-      lastTier && lastTier.maxQuantity ? String(Number(lastTier.maxQuantity) + 1) : '100';
+      lastTier && lastTier.maxQuantity ? String(Number(lastTier.maxQuantity) + 1) : '100'
     setPriceBreaks([
       ...priceBreaks,
       {
@@ -111,29 +114,29 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
         maxQuantity: '',
         unitPrice: '',
       },
-    ]);
-  };
+    ])
+  }
 
   const removeTier = (index: number) => {
-    if (priceBreaks.length <= 1) return;
-    setPriceBreaks(priceBreaks.filter((_, i) => i !== index));
-  };
+    if (priceBreaks.length <= 1) return
+    setPriceBreaks(priceBreaks.filter((_, i) => i !== index))
+  }
 
   const updateTier = (
     index: number,
     field: 'minQuantity' | 'maxQuantity' | 'unitPrice',
-    val: string
+    val: string,
   ) => {
     setPriceBreaks((prev) => {
-      const copy = [...prev];
-      copy[index] = { ...copy[index], [field]: val };
-      return copy;
-    });
-  };
+      const copy = [...prev]
+      copy[index] = { ...copy[index], [field]: val }
+      return copy
+    })
+  }
 
   const mutation = useMutation({
     mutationFn: async () => {
-      setErrorMsg(null);
+      setErrorMsg(null)
       return await createPriceScheduleServerFn({
         data: {
           supplierProductId,
@@ -146,21 +149,21 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
             unitPrice: b.unitPrice,
           })),
         },
-      });
+      })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-pricing-schedules', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      toast.success(t('pricing.dialog.successToast'));
-      onClose();
+      queryClient.invalidateQueries({ queryKey: ['supplier-pricing-schedules', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      toast.success(t('pricing.dialog.successToast'))
+      onClose()
     },
     onError: (err: unknown) => {
       const msg =
-        err instanceof Error && err.message ? err.message : t('pricing.dialog.failedError');
-      setErrorMsg(msg);
-      toast.error(msg);
+        err instanceof Error && err.message ? err.message : t('pricing.dialog.failedError')
+      setErrorMsg(msg)
+      toast.error(msg)
     },
-  });
+  })
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !mutation.isPending && onClose()}>
@@ -347,6 +350,5 @@ export const PriceScheduleDialog: React.FC<PriceScheduleDialogProps> = ({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-};
-
+  )
+}

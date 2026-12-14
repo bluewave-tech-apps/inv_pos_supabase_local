@@ -4,8 +4,8 @@
  * @module modules/suppliers/schemas/supplier-financials.schema
  */
 
-import { z } from 'zod';
-import { PaymentMode } from '../types/supplier.types';
+import { z } from 'zod'
+import { PaymentMode } from '../types/supplier.types'
 
 export const UpdateSupplierFinancialsSchema = z
   .object({
@@ -21,15 +21,15 @@ export const UpdateSupplierFinancialsSchema = z
   .refine(
     (data) => {
       if (data.paymentMode === PaymentMode.CASH) {
-        return Number(data.creditLimit) === 0 && data.creditPeriodDays === 0;
+        return Number(data.creditLimit) === 0 && data.creditPeriodDays === 0
       }
-      return true;
+      return true
     },
     {
-      message: 'Suppliers with CASH payment mode cannot have a positive credit limit or credit period',
+      message:
+        'Suppliers with CASH payment mode cannot have a positive credit limit or credit period',
       path: ['creditLimit'],
-    }
-  );
+    },
+  )
 
-export type UpdateSupplierFinancialsInput = z.infer<typeof UpdateSupplierFinancialsSchema>;
-
+export type UpdateSupplierFinancialsInput = z.infer<typeof UpdateSupplierFinancialsSchema>

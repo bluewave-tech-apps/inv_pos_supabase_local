@@ -4,44 +4,45 @@
  * @module modules/suppliers/components/profile/SupplierPricingTab
  */
 
-import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Plus, Tag } from 'lucide-react';
-import { listAllSupplierPriceSchedulesServerFn } from '../../api/supplier-pricing.api';
-import { listSupplierProductsServerFn } from '../../api/supplier-products.api';
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
-import { PriceBreaksTable } from './PriceBreaksTable';
-import { PriceScheduleDialog } from './PriceScheduleDialog';
-import type { SupplierDetailDTO } from '../../types/supplier.types';
+import { useQuery } from '@tanstack/react-query'
+import { Plus, Tag } from 'lucide-react'
+import type React from 'react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
+import { listAllSupplierPriceSchedulesServerFn } from '../../api/supplier-pricing.api'
+import { listSupplierProductsServerFn } from '../../api/supplier-products.api'
+import type { SupplierDetailDTO } from '../../types/supplier.types'
+import { PriceBreaksTable } from './PriceBreaksTable'
+import { PriceScheduleDialog } from './PriceScheduleDialog'
 
 interface SupplierPricingTabProps {
-  supplier: SupplierDetailDTO;
+  supplier: SupplierDetailDTO
 }
 
 export const SupplierPricingTab: React.FC<SupplierPricingTabProps> = ({ supplier }) => {
-  const { t } = useTranslation('suppliers');
-  const { hasPermission } = useAuthorization();
-  const canManage = hasPermission('suppliers.price.manage');
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const { t } = useTranslation('suppliers')
+  const { hasPermission } = useAuthorization()
+  const canManage = hasPermission('suppliers.price.manage')
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
 
   // Fetch all price schedules
   const { data: schedules = [], isLoading: isLoadingSchedules } = useQuery({
     queryKey: ['supplier-pricing-schedules', supplier.id],
     queryFn: async () => {
-      return await listAllSupplierPriceSchedulesServerFn({ data: supplier.id });
+      return await listAllSupplierPriceSchedulesServerFn({ data: supplier.id })
     },
-  });
+  })
 
   // Fetch linked products for the schedule creation dialog
   const { data: products = [] } = useQuery({
     queryKey: ['supplier-products', supplier.id],
     queryFn: async () => {
-      return await listSupplierProductsServerFn({ data: supplier.id });
+      return await listSupplierProductsServerFn({ data: supplier.id })
     },
-  });
+  })
 
   return (
     <div className="space-y-6">
@@ -73,10 +74,7 @@ export const SupplierPricingTab: React.FC<SupplierPricingTabProps> = ({ supplier
               {t('pricing.loading')}
             </div>
           ) : (
-            <PriceBreaksTable
-              supplierId={supplier.id}
-              schedules={schedules}
-            />
+            <PriceBreaksTable supplierId={supplier.id} schedules={schedules} />
           )}
         </CardContent>
       </Card>
@@ -89,6 +87,5 @@ export const SupplierPricingTab: React.FC<SupplierPricingTabProps> = ({ supplier
         onClose={() => setIsDialogOpen(false)}
       />
     </div>
-  );
-};
-
+  )
+}

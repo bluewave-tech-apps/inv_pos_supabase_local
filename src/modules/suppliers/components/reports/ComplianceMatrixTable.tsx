@@ -4,33 +4,34 @@
  * @module modules/suppliers/components/reports/ComplianceMatrixTable
  */
 
-import React, { useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { formatLocaleDate, formatLocaleNumber } from '@/lib/i18n/format';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  ShieldAlert,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react'
+import type React from 'react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Table,
-  TableHeader,
   TableBody,
-  TableHead,
-  TableRow,
   TableCell,
-} from '@/components/ui/table';
-import {
-  ShieldCheck,
-  ShieldAlert,
-  CheckCircle2,
-  AlertTriangle,
-  XCircle,
-  Download,
-} from 'lucide-react';
-import type { SupplierComplianceMatrixRowDTO } from '../../types/supplier.types';
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { formatLocaleDate, formatLocaleNumber } from '@/lib/i18n/format'
+import type { SupplierComplianceMatrixRowDTO } from '../../types/supplier.types'
 
 interface ComplianceMatrixTableProps {
-  rows: SupplierComplianceMatrixRowDTO[];
-  onExportCsv?: () => void;
-  isExporting?: boolean;
+  rows: SupplierComplianceMatrixRowDTO[]
+  onExportCsv?: () => void
+  isExporting?: boolean
 }
 
 export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
@@ -38,17 +39,17 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
   onExportCsv,
   isExporting,
 }) => {
-  const { t, i18n } = useTranslation('suppliers');
-  const [filterMode, setFilterMode] = useState<'ALL' | 'COMPLIANT' | 'NON_COMPLIANT'>('ALL');
+  const { t, i18n } = useTranslation('suppliers')
+  const [filterMode, setFilterMode] = useState<'ALL' | 'COMPLIANT' | 'NON_COMPLIANT'>('ALL')
 
   const filteredRows = rows.filter((r) => {
-    if (filterMode === 'COMPLIANT') return r.isCompliant;
-    if (filterMode === 'NON_COMPLIANT') return !r.isCompliant;
-    return true;
-  });
+    if (filterMode === 'COMPLIANT') return r.isCompliant
+    if (filterMode === 'NON_COMPLIANT') return !r.isCompliant
+    return true
+  })
 
   const getDocBadge = (status: string, expiry: string | null) => {
-    const formattedExpiry = expiry ? formatLocaleDate(expiry, i18n.language) : null;
+    const formattedExpiry = expiry ? formatLocaleDate(expiry, i18n.language) : null
     switch (status) {
       case 'VERIFIED':
         return (
@@ -58,12 +59,10 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
               {t('reports.complianceMatrix.verified')}
             </span>
             {formattedExpiry && (
-              <span className="text-[10px] text-muted-foreground font-mono">
-                {formattedExpiry}
-              </span>
+              <span className="text-[10px] text-muted-foreground font-mono">{formattedExpiry}</span>
             )}
           </div>
-        );
+        )
       case 'EXPIRED':
         return (
           <div className="flex flex-col">
@@ -75,7 +74,7 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
               <span className="text-[10px] text-rose-500 font-mono">{formattedExpiry}</span>
             )}
           </div>
-        );
+        )
       case 'PENDING':
         return (
           <div className="flex flex-col">
@@ -84,26 +83,24 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
               {t('reports.complianceMatrix.pendingReview')}
             </span>
             {formattedExpiry && (
-              <span className="text-[10px] text-muted-foreground font-mono">
-                {formattedExpiry}
-              </span>
+              <span className="text-[10px] text-muted-foreground font-mono">{formattedExpiry}</span>
             )}
           </div>
-        );
+        )
       case 'MISSING':
         return (
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-600 bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded">
             {t('reports.complianceMatrix.missing')}
           </span>
-        );
+        )
       default:
         return (
           <span className="text-[11px] text-muted-foreground">
             {t('reports.complianceMatrix.na')}
           </span>
-        );
+        )
     }
-  };
+  }
 
   return (
     <Card className="border border-border/80 shadow-xs">
@@ -113,9 +110,7 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
             <ShieldCheck className="h-4 w-4 text-primary" />
             <span>{t('reports.complianceMatrix.title')}</span>
           </CardTitle>
-          <p className="text-xs text-muted-foreground">
-            {t('reports.complianceMatrix.subtitle')}
-          </p>
+          <p className="text-xs text-muted-foreground">{t('reports.complianceMatrix.subtitle')}</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -268,6 +263,5 @@ export const ComplianceMatrixTable: React.FC<ComplianceMatrixTableProps> = ({
         </Table>
       </CardContent>
     </Card>
-  );
-};
-
+  )
+}

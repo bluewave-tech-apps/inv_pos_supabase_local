@@ -2,15 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
   mockTransaction,
-  mockSupplierFindFirst,
+  mockSupplierFindFirstOrThrow,
   mockPurchaseOrderFindMany,
-  mockGoodsReceiptFindMany,
+  mockPurchaseReceiptFindMany,
   mockAuditLogSecurityEvent,
 } = vi.hoisted(() => ({
   mockTransaction: vi.fn(),
-  mockSupplierFindFirst: vi.fn(),
+  mockSupplierFindFirstOrThrow: vi.fn(),
   mockPurchaseOrderFindMany: vi.fn(),
-  mockGoodsReceiptFindMany: vi.fn(),
+  mockPurchaseReceiptFindMany: vi.fn(),
   mockAuditLogSecurityEvent: vi.fn(),
 }))
 
@@ -36,9 +36,9 @@ vi.mock('@tanstack/react-start', () => ({
 vi.mock('@/lib/db/prisma', () => ({
   prisma: {
     $transaction: mockTransaction,
-    supplier: { findFirst: mockSupplierFindFirst },
+    supplier: { findFirstOrThrow: mockSupplierFindFirstOrThrow },
     purchaseOrder: { findMany: mockPurchaseOrderFindMany },
-    goodsReceipt: { findMany: mockGoodsReceiptFindMany },
+    purchaseReceipt: { findMany: mockPurchaseReceiptFindMany },
   },
 }))
 
@@ -52,18 +52,18 @@ vi.mock('@/modules/suppliers/services/supplier-audit.service', () => ({
   },
 }))
 
-import { parseBigIntId } from '@/modules/suppliers/utils/supplier-auth.server'
+import { resolveTransitionStatusPermission } from '@/modules/suppliers/api/suppliers.api'
 import { UpdateSupplierRequestSchema } from '@/modules/suppliers/schemas/supplier.schema'
-import { UpdateSupplierContactRequestSchema } from '@/modules/suppliers/schemas/supplier-contact.schema'
 import { UpdateSupplierAddressRequestSchema } from '@/modules/suppliers/schemas/supplier-address.schema'
+import { UpdateSupplierContactRequestSchema } from '@/modules/suppliers/schemas/supplier-contact.schema'
 import {
   assertCompanyScopedFilePath,
   computeSupplierComplianceSummary,
 } from '@/modules/suppliers/services/supplier-document.service'
-import { escapeCsvCell } from '@/modules/suppliers/services/supplier-reports.service'
-import { resolveTransitionStatusPermission } from '@/modules/suppliers/api/suppliers.api'
 import { SupplierEvaluationService } from '@/modules/suppliers/services/supplier-evaluation.service'
+import { escapeCsvCell } from '@/modules/suppliers/services/supplier-reports.service'
 import { ComplianceStatus } from '@/modules/suppliers/types/supplier.types'
+import { parseBigIntId } from '@/modules/suppliers/utils/supplier-auth.server'
 
 describe('Suppliers Module Security, Schema, & Business Logic Remediation', () => {
   beforeEach(() => {
@@ -111,13 +111,13 @@ describe('Suppliers Module Security, Schema, & Business Logic Remediation', () =
     expect(assertCompanyScopedFilePath(5n, '5/10/doc.pdf')).toBe('5/10/doc.pdf')
     expect(() => assertCompanyScopedFilePath(5n, '6/10/doc.pdf')).toThrow(/FORBIDDEN/)
     expect(() => assertCompanyScopedFilePath(5n, '5/../6/doc.pdf')).toThrow(
-      /Invalid document storage path/
+      /Invalid document storage path/,
     )
     expect(() => assertCompanyScopedFilePath(5n, '/5/10/doc.pdf')).toThrow(
-      /Invalid document storage path/
+      /Invalid document storage path/,
     )
     expect(() => assertCompanyScopedFilePath(5n, '5\\10\\doc.pdf')).toThrow(
-      /Invalid document storage path/
+      /Invalid document storage path/,
     )
   })
 
@@ -172,39 +172,51 @@ describe('Suppliers Module Security, Schema, & Business Logic Remediation', () =
       periodEnd: new Date('2026-03-31'),
     }
 
-    mockSupplierFindFirst.mockResolvedValue({ id: 10n, companyId: 7n })
+    mockSupplierFindFirstOrThrow.mockResolvedValue({ id: 10n, companyId: 7n })
     mockPurchaseOrderFindMany.mockResolvedValue([])
-    mockGoodsReceiptFindMany.mockResolvedValue([])
+    mockPurchaseReceiptFindMany.mockResolvedValue([])
 
     await expect(service.saveAutomatedScorecard(10n, 7n, period, 99n)).rejects.toThrow(
-      /Insufficient purchase receipt history/
+      /Insufficient purchase receipt history/,
     )
     expect(mockTransaction).not.toHaveBeenCalled()
 
     const deliveryDate = new Date('2026-02-01')
     mockPurchaseOrderFindMany.mockResolvedValue([
-      { id: 1n, expectedDeliveryDate: deliveryDate },
-      { id: 2n, expectedDeliveryDate: deliveryDate },
-      { id: 3n, expectedDeliveryDate: deliveryDate },
+      {
+        id: 1n,
+        expectedDeliveryDate: deliveryDate,
+        lines: [{ orderedBaseQuantity: 10, receivedBaseQuantity: 10 }],
+      },
+      {
+        id: 2n,
+        expectedDeliveryDate: deliveryDate,
+        lines: [{ orderedBaseQuantity: 10, receivedBaseQuantity: 10 }],
+      },
+      {
+        id: 3n,
+        expectedDeliveryDate: deliveryDate,
+        lines: [{ orderedBaseQuantity: 10, receivedBaseQuantity: 10 }],
+      },
     ])
-    mockGoodsReceiptFindMany.mockResolvedValue([
+    mockPurchaseReceiptFindMany.mockResolvedValue([
       {
         id: 101n,
         receivedDate: deliveryDate,
         purchaseOrder: { expectedDeliveryDate: deliveryDate },
-        lines: [{ quantityOrdered: 10, quantityReceived: 10, quantityAccepted: 10 }],
+        lines: [{ receivedQuantity: 10, inspectionStatus: 'PASSED' }],
       },
       {
         id: 102n,
         receivedDate: deliveryDate,
         purchaseOrder: { expectedDeliveryDate: deliveryDate },
-        lines: [{ quantityOrdered: 10, quantityReceived: 10, quantityAccepted: 10 }],
+        lines: [{ receivedQuantity: 10, inspectionStatus: 'PASSED' }],
       },
       {
         id: 103n,
         receivedDate: deliveryDate,
         purchaseOrder: { expectedDeliveryDate: deliveryDate },
-        lines: [{ quantityOrdered: 10, quantityReceived: 10, quantityAccepted: 10 }],
+        lines: [{ receivedQuantity: 10, inspectionStatus: 'PASSED' }],
       },
     ])
 

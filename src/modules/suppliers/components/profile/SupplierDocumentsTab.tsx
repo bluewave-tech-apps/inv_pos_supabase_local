@@ -4,20 +4,22 @@
  * @module modules/suppliers/components/profile/SupplierDocumentsTab
  */
 
-import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableCell,
-} from '@/components/ui/table';
+  CheckCircle2,
+  Download,
+  FileText,
+  Plus,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  XCircle,
+} from 'lucide-react'
+import type React from 'react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,110 +29,113 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
-  FileText,
-  Plus,
-  ShieldCheck,
-  ShieldAlert,
-  Trash2,
-  Download,
-  RefreshCw,
-  CheckCircle2,
-  XCircle,
-} from 'lucide-react';
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { formatLocaleDate, formatLocaleNumber } from '@/lib/i18n/format'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 import {
-  listSupplierDocumentsServerFn,
   deleteSupplierDocumentServerFn,
-  runDocumentExpirationSweepServerFn,
   getSupplierDocumentDownloadUrlServerFn,
-} from '../../api/supplier-documents.api';
-import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
-import { formatLocaleDate, formatLocaleNumber } from '@/lib/i18n/format';
-import { DocumentExpirationBadge } from './DocumentExpirationBadge';
-import { UploadDocumentDialog } from './UploadDocumentDialog';
-import { DocumentVerificationDialog } from './DocumentVerificationDialog';
-import type { SupplierDetailDTO, SupplierDocumentDTO } from '../../types/supplier.types';
+  listSupplierDocumentsServerFn,
+  runDocumentExpirationSweepServerFn,
+} from '../../api/supplier-documents.api'
+import type { SupplierDetailDTO, SupplierDocumentDTO } from '../../types/supplier.types'
+import { DocumentExpirationBadge } from './DocumentExpirationBadge'
+import { DocumentVerificationDialog } from './DocumentVerificationDialog'
+import { UploadDocumentDialog } from './UploadDocumentDialog'
 
 interface SupplierDocumentsTabProps {
-  supplier: SupplierDetailDTO;
+  supplier: SupplierDetailDTO
 }
 
 export const SupplierDocumentsTab: React.FC<SupplierDocumentsTabProps> = ({ supplier }) => {
-  const { t, i18n } = useTranslation('suppliers');
-  const { hasPermission } = useAuthorization();
-  const canManage = hasPermission('suppliers.document.manage');
-  const canVerify = hasPermission('suppliers.document.verify');
+  const { t, i18n } = useTranslation('suppliers')
+  const { hasPermission } = useAuthorization()
+  const canManage = hasPermission('suppliers.document.manage')
+  const canVerify = hasPermission('suppliers.document.verify')
 
-  const queryClient = useQueryClient();
-  const [isUploadOpen, setIsUploadOpen] = useState(false);
-  const [selectedVerifyDoc, setSelectedVerifyDoc] = useState<SupplierDocumentDTO | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<SupplierDocumentDTO | null>(null);
-  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const queryClient = useQueryClient()
+  const [isUploadOpen, setIsUploadOpen] = useState(false)
+  const [selectedVerifyDoc, setSelectedVerifyDoc] = useState<SupplierDocumentDTO | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<SupplierDocumentDTO | null>(null)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
 
   // Fetch documents
   const { data: documents = [], isLoading } = useQuery({
     queryKey: ['supplier-documents', supplier.id],
     queryFn: async () => {
-      return await listSupplierDocumentsServerFn({ data: supplier.id });
+      return await listSupplierDocumentsServerFn({ data: supplier.id })
     },
-  });
+  })
 
   // Manual expiration sweep mutation
   const sweepMutation = useMutation({
     mutationFn: async () => {
-      return await runDocumentExpirationSweepServerFn();
+      return await runDocumentExpirationSweepServerFn()
     },
     onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-documents', supplier.id] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplier.id] });
+      queryClient.invalidateQueries({ queryKey: ['supplier-documents', supplier.id] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplier.id] })
       toast.success(
         t('documents.sweepSuccessToast', {
           count: formatLocaleNumber(result.evaluatedDocumentsCount, i18n.language),
           alerts: formatLocaleNumber(result.alertsCreated, i18n.language),
-        })
-      );
+        }),
+      )
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error && err.message ? err.message : t('documents.sweepFailedError'));
+      toast.error(
+        err instanceof Error && err.message ? err.message : t('documents.sweepFailedError'),
+      )
     },
-  });
+  })
 
   // Delete document mutation
   const deleteMutation = useMutation({
     mutationFn: async (documentId: string) => {
       return await deleteSupplierDocumentServerFn({
         data: { id: documentId, supplierId: supplier.id },
-      });
+      })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-documents', supplier.id] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplier.id] });
-      setDeleteTarget(null);
-      toast.success(t('documents.deletedToast'));
+      queryClient.invalidateQueries({ queryKey: ['supplier-documents', supplier.id] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplier.id] })
+      setDeleteTarget(null)
+      toast.success(t('documents.deletedToast'))
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error && err.message ? err.message : t('documents.deleteFailedError'));
+      toast.error(
+        err instanceof Error && err.message ? err.message : t('documents.deleteFailedError'),
+      )
     },
-  });
+  })
 
   const handleDownload = async (doc: SupplierDocumentDTO) => {
     try {
-      setDownloadingId(doc.id);
+      setDownloadingId(doc.id)
       const result = await getSupplierDocumentDownloadUrlServerFn({
         data: { documentId: doc.id },
-      });
-      window.open(result.downloadUrl, '_blank', 'noopener,noreferrer');
+      })
+      window.open(result.downloadUrl, '_blank', 'noopener,noreferrer')
     } catch (err) {
       toast.error(
-        err instanceof Error && err.message ? err.message : t('documents.downloadFailedError')
-      );
+        err instanceof Error && err.message ? err.message : t('documents.downloadFailedError'),
+      )
     } finally {
-      setDownloadingId(null);
+      setDownloadingId(null)
     }
-  };
+  }
 
-  const complianceKey = supplier.complianceStatus || 'PENDING';
+  const complianceKey = supplier.complianceStatus || 'PENDING'
 
   return (
     <>
@@ -149,8 +154,8 @@ export const SupplierDocumentsTab: React.FC<SupplierDocumentsTabProps> = ({ supp
                     complianceKey === 'COMPLIANT'
                       ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
                       : complianceKey === 'EXPIRED_DOCUMENTS' || complianceKey === 'NON_COMPLIANT'
-                      ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400'
-                      : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
+                        ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400'
+                        : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
                   }`}
                 >
                   {t(`enums.complianceStatus.${complianceKey}`, { defaultValue: complianceKey })}
@@ -204,7 +209,9 @@ export const SupplierDocumentsTab: React.FC<SupplierDocumentsTabProps> = ({ supp
                       <TableHead className="text-xs">{t('documents.colRefFile')}</TableHead>
                       <TableHead className="text-xs">{t('documents.colExpiry')}</TableHead>
                       <TableHead className="text-xs">{t('documents.colVerification')}</TableHead>
-                      <TableHead className="text-xs text-end">{t('documents.colActions')}</TableHead>
+                      <TableHead className="text-xs text-end">
+                        {t('documents.colActions')}
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -228,7 +235,10 @@ export const SupplierDocumentsTab: React.FC<SupplierDocumentsTabProps> = ({ supp
 
                         {/* Reference & File */}
                         <TableCell>
-                          <span dir="ltr" className="font-mono text-xs text-foreground inline-block">
+                          <span
+                            dir="ltr"
+                            className="font-mono text-xs text-foreground inline-block"
+                          >
                             {doc.documentNumber || t('common.none')}
                           </span>
                           <div className="flex items-center gap-1 text-[11px] text-muted-foreground mt-0.5">
@@ -237,7 +247,7 @@ export const SupplierDocumentsTab: React.FC<SupplierDocumentsTabProps> = ({ supp
                               {t('documents.sizeKb', {
                                 size: formatLocaleNumber(
                                   Math.max(1, Math.round(doc.fileSizeBytes / 1024)),
-                                  i18n.language
+                                  i18n.language,
                                 ),
                               })}
                             </span>
@@ -368,7 +378,7 @@ export const SupplierDocumentsTab: React.FC<SupplierDocumentsTabProps> = ({ supp
       <AlertDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {
-          if (!open && !deleteMutation.isPending) setDeleteTarget(null);
+          if (!open && !deleteMutation.isPending) setDeleteTarget(null)
         }}
       >
         <AlertDialogContent>
@@ -388,7 +398,7 @@ export const SupplierDocumentsTab: React.FC<SupplierDocumentsTabProps> = ({ supp
               disabled={deleteMutation.isPending}
               onClick={() => {
                 if (deleteTarget) {
-                  deleteMutation.mutate(deleteTarget.id);
+                  deleteMutation.mutate(deleteTarget.id)
                 }
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -399,6 +409,5 @@ export const SupplierDocumentsTab: React.FC<SupplierDocumentsTabProps> = ({ supp
         </AlertDialogContent>
       </AlertDialog>
     </>
-  );
-};
-
+  )
+}

@@ -33,7 +33,7 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
   const navigate = useNavigate()
   const loginCooldown = useRateLimitCooldown('auth:login')
 
-  const schema = useMemo(() => createLoginSchema((key) => t(key)), [t, i18n.language])
+  const schema = useMemo(() => createLoginSchema((key) => t(key)), [t])
 
   const {
     register,
@@ -65,11 +65,7 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
       await navigate({ to: redirectTo as never })
     } else if (!result.rateLimited) {
       setServerError(
-        translateAuthServerError(
-          result.message,
-          (key) => t(key),
-          'auth:login.errorFallback',
-        ),
+        translateAuthServerError(result.message, (key) => t(key), 'auth:login.errorFallback'),
       )
     }
   }

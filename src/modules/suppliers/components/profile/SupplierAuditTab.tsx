@@ -4,38 +4,38 @@
  * @module modules/suppliers/components/profile/SupplierAuditTab
  */
 
-import React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { useQuery } from '@tanstack/react-query'
+import { ArrowRight, CheckCircle2, History, Lock, ShieldCheck, XCircle } from 'lucide-react'
+import type React from 'react'
+import { useTranslation } from 'react-i18next'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Table,
-  TableHeader,
   TableBody,
-  TableHead,
-  TableRow,
   TableCell,
-} from '@/components/ui/table';
-import { History, ShieldCheck, Lock, CheckCircle2, XCircle, ArrowRight } from 'lucide-react';
-import { getSupplierAuditTrailServerFn } from '../../api/supplier-approvals.api';
-import { SupplierStatusBadge } from '../list/SupplierStatusBadge';
-import { formatLocaleDateTime } from '@/lib/i18n/format';
-import type { SupplierDetailDTO, SupplierStatus } from '../../types/supplier.types';
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { formatLocaleDateTime } from '@/lib/i18n/format'
+import { getSupplierAuditTrailServerFn } from '../../api/supplier-approvals.api'
+import type { SupplierDetailDTO, SupplierStatus } from '../../types/supplier.types'
+import { SupplierStatusBadge } from '../list/SupplierStatusBadge'
 
 interface SupplierAuditTabProps {
-  supplier: SupplierDetailDTO;
+  supplier: SupplierDetailDTO
 }
 
 export const SupplierAuditTab: React.FC<SupplierAuditTabProps> = ({ supplier }) => {
-  const { t, i18n } = useTranslation('suppliers');
+  const { t, i18n } = useTranslation('suppliers')
   const { data: auditData, isLoading } = useQuery({
     queryKey: ['supplier-audit-trail', supplier.id],
     queryFn: async () => {
-      return await getSupplierAuditTrailServerFn({ data: supplier.id });
+      return await getSupplierAuditTrailServerFn({ data: supplier.id })
     },
-  });
+  })
 
-  const formatDate = (iso: string) => formatLocaleDateTime(iso, i18n.language);
+  const formatDate = (iso: string) => formatLocaleDateTime(iso, i18n.language)
 
   return (
     <div className="space-y-6">
@@ -179,6 +179,5 @@ export const SupplierAuditTab: React.FC<SupplierAuditTabProps> = ({ supplier }) 
         </CardContent>
       </Card>
     </div>
-  );
-};
-
+  )
+}

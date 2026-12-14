@@ -4,28 +4,28 @@
  * @module modules/suppliers/components/reports/SupplierSpendChart
  */
 
-import React from 'react';
-import { useTranslation } from 'react-i18next';
-import { formatLocaleCurrency, formatLocaleNumber } from '@/lib/i18n/format';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { TrendingUp } from 'lucide-react';
-import type { SupplierSpendSummaryDTO } from '../../types/supplier.types';
-import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext';
+import { TrendingUp } from 'lucide-react'
+import type React from 'react'
+import { useTranslation } from 'react-i18next'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatLocaleCurrency, formatLocaleNumber } from '@/lib/i18n/format'
+import { useCompanyCurrency } from '@/modules/organization/hooks/useCompanyContext'
+import type { SupplierSpendSummaryDTO } from '../../types/supplier.types'
 
 interface SupplierSpendChartProps {
-  spendSummaries: SupplierSpendSummaryDTO[];
-  currencyCode?: string;
+  spendSummaries: SupplierSpendSummaryDTO[]
+  currencyCode?: string
 }
 
 export const SupplierSpendChart: React.FC<SupplierSpendChartProps> = ({
   spendSummaries,
   currencyCode: propCurrencyCode,
 }) => {
-  const { t, i18n } = useTranslation('suppliers');
-  const companyCurrency = useCompanyCurrency();
-  const currencyCode = propCurrencyCode || companyCurrency.code || 'EGP';
-  const top10 = spendSummaries.slice(0, 10);
-  const maxSpend = top10.length > 0 ? parseFloat(top10[0].totalSpendAmount) : 1;
+  const { t, i18n } = useTranslation('suppliers')
+  const companyCurrency = useCompanyCurrency()
+  const currencyCode = propCurrencyCode || companyCurrency.code || 'EGP'
+  const top10 = spendSummaries.slice(0, 10)
+  const maxSpend = top10.length > 0 ? parseFloat(top10[0].totalSpendAmount) : 1
 
   return (
     <Card className="border border-border/80 shadow-xs">
@@ -35,9 +35,7 @@ export const SupplierSpendChart: React.FC<SupplierSpendChartProps> = ({
             <TrendingUp className="h-4 w-4 text-primary" />
             <span>{t('reports.spendChart.title')}</span>
           </CardTitle>
-          <p className="text-xs text-muted-foreground">
-            {t('reports.spendChart.subtitle')}
-          </p>
+          <p className="text-xs text-muted-foreground">{t('reports.spendChart.subtitle')}</p>
         </div>
         <span className="text-xs font-mono font-medium text-muted-foreground">
           {t('reports.spendChart.topCount', {
@@ -54,8 +52,9 @@ export const SupplierSpendChart: React.FC<SupplierSpendChartProps> = ({
         ) : (
           <div className="space-y-3.5">
             {top10.map((item, idx) => {
-              const spend = parseFloat(item.totalSpendAmount) || 0;
-              const barWidth = maxSpend > 0 ? Math.min(100, Math.max(5, (spend / maxSpend) * 100)) : 0;
+              const spend = parseFloat(item.totalSpendAmount) || 0
+              const barWidth =
+                maxSpend > 0 ? Math.min(100, Math.max(5, (spend / maxSpend) * 100)) : 0
 
               return (
                 <div key={item.supplierId} className="space-y-1.5">
@@ -87,7 +86,7 @@ export const SupplierSpendChart: React.FC<SupplierSpendChartProps> = ({
                         {formatLocaleCurrency(
                           spend,
                           i18n.language,
-                          item.currencyCode || currencyCode
+                          item.currencyCode || currencyCode,
                         )}
                       </span>
                       <span className="text-[11px] font-mono font-semibold text-primary w-12 text-end">
@@ -108,12 +107,11 @@ export const SupplierSpendChart: React.FC<SupplierSpendChartProps> = ({
                     />
                   </div>
                 </div>
-              );
+              )
             })}
           </div>
         )}
       </CardContent>
     </Card>
-  );
-};
-
+  )
+}

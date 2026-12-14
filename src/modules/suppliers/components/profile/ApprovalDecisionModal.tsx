@@ -4,35 +4,36 @@
  * @module modules/suppliers/components/profile/ApprovalDecisionModal
  */
 
-import React, { useEffect, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { AlertCircle, ShieldCheck, XCircle } from 'lucide-react'
+import type React from 'react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
-import { AlertCircle, ShieldCheck, XCircle } from 'lucide-react';
-import { executeApprovalDecisionServerFn } from '../../api/supplier-approvals.api';
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { executeApprovalDecisionServerFn } from '../../api/supplier-approvals.api'
 
 interface ApprovalDecisionModalProps {
-  supplierId: string;
+  supplierId: string
   documentType:
     | 'SUPPLIER_ONBOARDING'
     | 'SUPPLIER_BANK_ACCOUNT'
     | 'SUPPLIER_CREDIT_LIMIT'
     | 'SUPPLIER_PRICE_SCHEDULE'
-    | 'SUPPLIER_SUSPENSION';
-  documentId: string;
-  decision: 'APPROVED' | 'REJECTED';
-  isOpen: boolean;
-  onClose: () => void;
+    | 'SUPPLIER_SUSPENSION'
+  documentId: string
+  decision: 'APPROVED' | 'REJECTED'
+  isOpen: boolean
+  onClose: () => void
 }
 
 export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
@@ -43,23 +44,23 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { t } = useTranslation('suppliers');
-  const queryClient = useQueryClient();
-  const [comments, setComments] = useState('');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { t } = useTranslation('suppliers')
+  const queryClient = useQueryClient()
+  const [comments, setComments] = useState('')
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
-  const isReject = decision === 'REJECTED';
+  const isReject = decision === 'REJECTED'
 
   useEffect(() => {
     if (isOpen) {
-      setComments('');
-      setErrorMsg(null);
+      setComments('')
+      setErrorMsg(null)
     }
-  }, [isOpen, decision, documentId]);
+  }, [isOpen, decision, documentId])
 
   const mutation = useMutation({
     mutationFn: async () => {
-      setErrorMsg(null);
+      setErrorMsg(null)
       return await executeApprovalDecisionServerFn({
         data: {
           documentType,
@@ -67,24 +68,24 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
           decision,
           comments: comments.trim() || undefined,
         },
-      });
+      })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] });
-      queryClient.invalidateQueries({ queryKey: ['suppliers-list'] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-audit-trail', supplierId] });
-      toast.success(t('approvals.successToast'));
-      onClose();
+      queryClient.invalidateQueries({ queryKey: ['supplier-detail', supplierId] })
+      queryClient.invalidateQueries({ queryKey: ['suppliers-list'] })
+      queryClient.invalidateQueries({ queryKey: ['supplier-audit-trail', supplierId] })
+      toast.success(t('approvals.successToast'))
+      onClose()
     },
     onError: (err: unknown) => {
-      const rawMsg = err instanceof Error && err.message ? err.message : '';
+      const rawMsg = err instanceof Error && err.message ? err.message : ''
       const friendly = rawMsg.includes('SeparationOfDutiesError')
         ? t('errors.selfApprovalForbidden')
-        : rawMsg || t('approvals.failedError');
-      setErrorMsg(friendly);
-      toast.error(friendly);
+        : rawMsg || t('approvals.failedError')
+      setErrorMsg(friendly)
+      toast.error(friendly)
     },
-  });
+  })
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !mutation.isPending && onClose()}>
@@ -116,17 +117,14 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
 
           <div>
             <Label htmlFor="comments" className="text-xs">
-              {t('approvals.notesLabel')}{' '}
-              {isReject && <span className="text-destructive">*</span>}
+              {t('approvals.notesLabel')} {isReject && <span className="text-destructive">*</span>}
             </Label>
             <Textarea
               id="comments"
               value={comments}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setComments(e.target.value)}
               placeholder={
-                isReject
-                  ? t('approvals.rejectPlaceholder')
-                  : t('approvals.approvePlaceholder')
+                isReject ? t('approvals.rejectPlaceholder') : t('approvals.approvePlaceholder')
               }
               className="mt-1 text-xs min-h-[80px]"
               required={isReject}
@@ -160,5 +158,5 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-};
+  )
+}

@@ -4,21 +4,18 @@
  * @module modules/suppliers/api/supplier-pricing.api
  */
 
-import { createServerFn } from '@tanstack/react-start';
-import { z } from 'zod';
-import { Decimal } from 'decimal.js';
-import { prisma } from '@/lib/db/prisma';
+import { createServerFn } from '@tanstack/react-start'
+import { Decimal } from 'decimal.js'
+import { z } from 'zod'
+import { prisma } from '@/lib/db/prisma'
 import {
-  parseBigIntId,
-  requireAuthorizedSupplierContext,
-} from '../utils/supplier-auth.server';
-import { SupplierPricingService } from '../services/supplier-pricing.service';
-import {
-  CreatePriceScheduleSchema,
   ApprovePriceScheduleSchema,
-} from '../schemas/supplier-pricing.schema';
+  CreatePriceScheduleSchema,
+} from '../schemas/supplier-pricing.schema'
+import { SupplierPricingService } from '../services/supplier-pricing.service'
+import { parseBigIntId, requireAuthorizedSupplierContext } from '../utils/supplier-auth.server'
 
-const getPricingService = () => new SupplierPricingService();
+const getPricingService = () => new SupplierPricingService()
 
 /**
  * Create a draft price schedule with tiered volume price breaks
@@ -28,12 +25,12 @@ export const createPriceScheduleServerFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const ctx = await requireAuthorizedSupplierContext('suppliers.price.manage', {
       isMutation: true,
-    });
+    })
     return await getPricingService().createPriceSchedule(data, {
       companyId: ctx.companyId,
       employeeId: ctx.employeeId,
-    });
-  });
+    })
+  })
 
 /**
  * Approve or reject a price schedule
@@ -43,12 +40,12 @@ export const approvePriceScheduleServerFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const ctx = await requireAuthorizedSupplierContext('suppliers.price.manage', {
       isMutation: true,
-    });
+    })
     return await getPricingService().approvePriceSchedule(data, {
       companyId: ctx.companyId,
       employeeId: ctx.employeeId,
-    });
-  });
+    })
+  })
 
 /**
  * List price schedules for a specific supplier product mapping
@@ -59,12 +56,12 @@ export const listPriceSchedulesServerFn = createServerFn({ method: 'GET' })
     const ctx = await requireAuthorizedSupplierContext([
       'suppliers.supplier.view',
       'suppliers.price.manage',
-    ]);
+    ])
     return await getPricingService().listPriceSchedules(
       parseBigIntId(supplierProductId, 'supplierProductId'),
-      ctx.companyId
-    );
-  });
+      ctx.companyId,
+    )
+  })
 
 /**
  * List all price schedules for a supplier across all linked products
@@ -75,12 +72,12 @@ export const listAllSupplierPriceSchedulesServerFn = createServerFn({ method: 'G
     const ctx = await requireAuthorizedSupplierContext([
       'suppliers.supplier.view',
       'suppliers.price.manage',
-    ]);
+    ])
     return await getPricingService().listAllSupplierPriceSchedules(
       parseBigIntId(supplierId, 'supplierId'),
-      ctx.companyId
-    );
-  });
+      ctx.companyId,
+    )
+  })
 
 /**
  * Resolve price for a specific product, quantity, and date
@@ -94,36 +91,33 @@ export const resolveSupplierPriceServerFn = createServerFn({ method: 'POST' })
         currencyId: z.number().int(),
         orderDate: z.string().optional(),
       })
-      .parse(data)
+      .parse(data),
   )
   .handler(async ({ data }) => {
     const ctx = await requireAuthorizedSupplierContext([
       'suppliers.supplier.view',
       'suppliers.price.manage',
       'purchasing.orders.create',
-    ]);
-    const safeSupplierProductId = parseBigIntId(
-      data.supplierProductId,
-      'supplierProductId'
-    );
+    ])
+    const safeSupplierProductId = parseBigIntId(data.supplierProductId, 'supplierProductId')
     const sp = await prisma.supplierProduct.findFirst({
       where: {
         id: safeSupplierProductId,
         supplier: { companyId: ctx.companyId },
       },
       select: { id: true },
-    });
+    })
     if (!sp) {
-      throw new Error('Supplier product mapping not found in your company');
+      throw new Error('Supplier product mapping not found in your company')
     }
     const res = await getPricingService().resolvePrice({
       supplierProductId: safeSupplierProductId,
       quantity: new Decimal(data.quantity),
       currencyId: data.currencyId,
       orderDate: data.orderDate ? new Date(data.orderDate) : new Date(),
-    });
+    })
 
-    if (!res) return null;
+    if (!res) return null
 
     return {
       unitPrice: res.unitPrice.toString(),
@@ -131,6 +125,5 @@ export const resolveSupplierPriceServerFn = createServerFn({ method: 'POST' })
       priceBreakId: res.priceBreakId.toString(),
       tierMinQuantity: res.tierMinQuantity.toString(),
       tierMaxQuantity: res.tierMaxQuantity ? res.tierMaxQuantity.toString() : null,
-    };
-  });
-
+    }
+  })

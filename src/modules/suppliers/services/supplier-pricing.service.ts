@@ -4,26 +4,23 @@
  * @module modules/suppliers/services/supplier-pricing.service
  */
 
-import { prisma } from '@/lib/db/prisma';
-import { Decimal } from 'decimal.js';
+import { Decimal } from 'decimal.js'
+import { prisma } from '@/lib/db/prisma'
 import {
-  CreatePriceScheduleSchema,
+  type ApprovePriceScheduleInput,
   ApprovePriceScheduleSchema,
   type CreatePriceScheduleInput,
-  type ApprovePriceScheduleInput,
-} from '../schemas/supplier-pricing.schema';
-import { parseBigIntId } from '../utils/supplier-auth.server';
-import { SupplierAuditService } from './supplier-audit.service';
-import type {
-  SupplierProductPriceDTO,
-  PriceScheduleStatus,
-} from '../types/supplier.types';
+  CreatePriceScheduleSchema,
+} from '../schemas/supplier-pricing.schema'
+import type { PriceScheduleStatus, SupplierProductPriceDTO } from '../types/supplier.types'
+import { parseBigIntId } from '../utils/supplier-auth.server'
+import { SupplierAuditService } from './supplier-audit.service'
 
 export class SupplierPricingService {
-  private auditService: SupplierAuditService;
+  private auditService: SupplierAuditService
 
   constructor() {
-    this.auditService = new SupplierAuditService();
+    this.auditService = new SupplierAuditService()
   }
 
   /**
@@ -31,14 +28,11 @@ export class SupplierPricingService {
    */
   async createPriceSchedule(
     input: CreatePriceScheduleInput,
-    context: { companyId: bigint; employeeId: bigint }
+    context: { companyId: bigint; employeeId: bigint },
   ): Promise<SupplierProductPriceDTO> {
-    const validated = CreatePriceScheduleSchema.parse(input);
-    const supplierProductId = parseBigIntId(
-      validated.supplierProductId,
-      'supplierProductId'
-    );
-    const currencyId = Number(parseBigIntId(validated.currencyId, 'currencyId'));
+    const validated = CreatePriceScheduleSchema.parse(input)
+    const supplierProductId = parseBigIntId(validated.supplierProductId, 'supplierProductId')
+    const currencyId = Number(parseBigIntId(validated.currencyId, 'currencyId'))
 
     // Verify mapping exists and belongs to company
     const mapping = await prisma.supplierProduct.findFirstOrThrow({
@@ -50,10 +44,10 @@ export class SupplierPricingService {
         supplier: true,
         product: true,
       },
-    });
+    })
 
-    const effectiveFrom = new Date(validated.effectiveFrom);
-    const effectiveTo = validated.effectiveTo ? new Date(validated.effectiveTo) : null;
+    const effectiveFrom = new Date(validated.effectiveFrom)
+    const effectiveTo = validated.effectiveTo ? new Date(validated.effectiveTo) : null
 
     const schedule = await prisma.$transaction(async (tx) => {
       const price = await tx.supplierProductPrice.create({
@@ -77,19 +71,19 @@ export class SupplierPricingService {
           priceBreaks: { orderBy: { minQuantity: 'asc' } },
           approvedByEmployee: true,
         },
-      });
+      })
 
-      return price;
-    });
+      return price
+    })
 
     await this.auditService.logSecurityEvent({
       supplierId: mapping.supplierId,
       action: 'PRICE_SCHEDULE_CREATED',
       actorEmployeeId: context.employeeId,
       details: `Created draft price schedule for product ${mapping.product.productCode} (${validated.priceBreaks.length} tiers)`,
-    });
+    })
 
-    return this.mapToDTO(schedule);
+    return this.mapToDTO(schedule)
   }
 
   /**
@@ -97,10 +91,10 @@ export class SupplierPricingService {
    */
   async approvePriceSchedule(
     input: ApprovePriceScheduleInput,
-    context: { companyId: bigint; employeeId: bigint }
+    context: { companyId: bigint; employeeId: bigint },
   ): Promise<SupplierProductPriceDTO> {
-    const validated = ApprovePriceScheduleSchema.parse(input);
-    const priceScheduleId = parseBigIntId(validated.priceScheduleId, 'priceScheduleId');
+    const validated = ApprovePriceScheduleSchema.parse(input)
+    const priceScheduleId = parseBigIntId(validated.priceScheduleId, 'priceScheduleId')
 
     const existing = await prisma.supplierProductPrice.findFirstOrThrow({
       where: {
@@ -114,7 +108,7 @@ export class SupplierPricingService {
           include: { supplier: true, product: true },
         },
       },
-    });
+    })
 
     // Update status (trigger trg_supplier_product_prices_check_overlap executes on APPROVED)
     const updated = await prisma.supplierProductPrice.update({
@@ -129,7 +123,7 @@ export class SupplierPricingService {
         priceBreaks: { orderBy: { minQuantity: 'asc' } },
         approvedByEmployee: true,
       },
-    });
+    })
 
     await this.auditService.logSecurityEvent({
       supplierId: existing.supplierProduct.supplierId,
@@ -138,27 +132,27 @@ export class SupplierPricingService {
       details: `${validated.decision} price schedule (ID: ${priceScheduleId}) for ${existing.supplierProduct.product.productCode}${
         validated.comments ? `. Comments: ${validated.comments}` : ''
       }`,
-    });
+    })
 
-    return this.mapToDTO(updated);
+    return this.mapToDTO(updated)
   }
 
   /**
    * Deterministically resolves unit price given order quantity, date, and currency
    */
   async resolvePrice(params: {
-    supplierProductId: bigint;
-    quantity: Decimal;
-    currencyId: number;
-    orderDate: Date;
+    supplierProductId: bigint
+    quantity: Decimal
+    currencyId: number
+    orderDate: Date
   }): Promise<{
-    unitPrice: Decimal;
-    priceScheduleId: bigint;
-    priceBreakId: bigint;
-    tierMinQuantity: Decimal;
-    tierMaxQuantity: Decimal | null;
+    unitPrice: Decimal
+    priceScheduleId: bigint
+    priceBreakId: bigint
+    tierMinQuantity: Decimal
+    tierMaxQuantity: Decimal | null
   } | null> {
-    const { supplierProductId, quantity, currencyId, orderDate } = params;
+    const { supplierProductId, quantity, currencyId, orderDate } = params
 
     const schedules = await prisma.supplierProductPrice.findMany({
       where: {
@@ -174,16 +168,16 @@ export class SupplierPricingService {
       },
       orderBy: { effectiveFrom: 'desc' },
       take: 1,
-    });
+    })
 
     if (schedules.length === 0) {
-      return null;
+      return null
     }
 
-    const schedule = schedules[0];
+    const schedule = schedules[0]
     for (const tier of schedule.priceBreaks) {
-      const minQty = new Decimal(tier.minQuantity.toString());
-      const maxQty = tier.maxQuantity ? new Decimal(tier.maxQuantity.toString()) : null;
+      const minQty = new Decimal(tier.minQuantity.toString())
+      const maxQty = tier.maxQuantity ? new Decimal(tier.maxQuantity.toString()) : null
 
       if (quantity.greaterThanOrEqualTo(minQty)) {
         if (!maxQty || quantity.lessThanOrEqualTo(maxQty)) {
@@ -193,12 +187,12 @@ export class SupplierPricingService {
             priceBreakId: tier.id,
             tierMinQuantity: minQty,
             tierMaxQuantity: maxQty,
-          };
+          }
         }
       }
     }
 
-    return null;
+    return null
   }
 
   /**
@@ -206,7 +200,7 @@ export class SupplierPricingService {
    */
   async listPriceSchedules(
     supplierProductId: bigint,
-    companyId: bigint
+    companyId: bigint,
   ): Promise<SupplierProductPriceDTO[]> {
     const schedules = await prisma.supplierProductPrice.findMany({
       where: {
@@ -219,9 +213,9 @@ export class SupplierPricingService {
         approvedByEmployee: true,
       },
       orderBy: { effectiveFrom: 'desc' },
-    });
+    })
 
-    return schedules.map(this.mapToDTO);
+    return schedules.map(this.mapToDTO)
   }
 
   /**
@@ -229,13 +223,13 @@ export class SupplierPricingService {
    */
   async listAllSupplierPriceSchedules(
     supplierId: bigint,
-    companyId: bigint
+    companyId: bigint,
   ): Promise<
     Array<
       SupplierProductPriceDTO & {
-        productName: string;
-        productSku: string;
-        supplierSku: string | null;
+        productName: string
+        productSku: string
+        supplierSku: string | null
       }
     >
   > {
@@ -255,14 +249,14 @@ export class SupplierPricingService {
         approvedByEmployee: true,
       },
       orderBy: [{ status: 'asc' }, { effectiveFrom: 'desc' }],
-    });
+    })
 
     return schedules.map((s) => ({
       ...this.mapToDTO(s),
       productName: s.supplierProduct.product.name,
       productSku: s.supplierProduct.product.primarySku,
       supplierSku: s.supplierProduct.supplierSku,
-    }));
+    }))
   }
 
   private mapToDTO(schedule: any): SupplierProductPriceDTO {
@@ -286,7 +280,6 @@ export class SupplierPricingService {
         unitPrice: b.unitPrice.toString(),
       })),
       createdAt: schedule.createdAt.toISOString(),
-    };
+    }
   }
 }
-
