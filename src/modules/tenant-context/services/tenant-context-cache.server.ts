@@ -9,12 +9,6 @@
  */
 
 import pg from 'pg'
-import {
-  DEFAULT_PG_KEEPALIVE_INITIAL_DELAY_MS,
-  formatPgErrorDiagnostics,
-  resolvePgConnectionTimeoutMs,
-  resolvePgSslConfig,
-} from '@/lib/db/pg-config.server'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import type { TenantContext } from '../types/tenant-context.types'
 
@@ -169,23 +163,13 @@ export async function ensureTenantContextListenerStarted(): Promise<void> {
 
   listenerStarting = true
   try {
-    const client = new pg.Client({
-      connectionString: connStr,
-      ssl: resolvePgSslConfig(),
-      connectionTimeoutMillis: resolvePgConnectionTimeoutMs(),
-      keepAlive: true,
-      keepAliveInitialDelayMillis: DEFAULT_PG_KEEPALIVE_INITIAL_DELAY_MS,
-    })
+    const client = new pg.Client({ connectionString: connStr })
     client.on('notification', (msg) => {
       if (msg.channel === 'tenant_context_changed' && msg.payload) {
         handlePgTenantChangePayload(msg.payload)
       }
     })
-    client.on('error', (err) => {
-      console.warn(
-        '[tenant-context-cache] PG LISTEN client error:',
-        formatPgErrorDiagnostics(err, { connectionString: connStr }),
-      )
+    client.on('error', () => {
       void stopTenantContextListener()
       if (!reconnectTimer) {
         reconnectTimer = setTimeout(() => {
@@ -198,12 +182,8 @@ export async function ensureTenantContextListenerStarted(): Promise<void> {
     await client.connect()
     await client.query('LISTEN tenant_context_changed')
     listenClient = client
-  } catch (err) {
+  } catch {
     // Non-fatal: short TTL cache still bounds staleness
-    console.warn(
-      '[tenant-context-cache] PG LISTEN startup skipped:',
-      formatPgErrorDiagnostics(err, { connectionString: connStr }),
-    )
   } finally {
     listenerStarting = false
   }

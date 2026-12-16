@@ -46,7 +46,7 @@ services:
       PG_SSL_CA_PATH: ${PG_SSL_CA_PATH:-}
       PG_POOL_MAX: ${PG_POOL_MAX:-10}
       PG_IDLE_TIMEOUT_MS: ${PG_IDLE_TIMEOUT_MS:-30000}
-      PG_CONNECTION_TIMEOUT_MS: ${PG_CONNECTION_TIMEOUT_MS:-10000}
+      PG_CONNECTION_TIMEOUT_MS: ${PG_CONNECTION_TIMEOUT_MS:-5000}
       VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
       SUPABASE_URL: ${SUPABASE_URL:-}
       VITE_SUPABASE_KEY: ${VITE_SUPABASE_KEY:-}
@@ -80,9 +80,9 @@ services:
         max-file: "3"
         compress: "true"
 
-# Share Coolify's external Docker network so the app container can connect directly
-# to internal Supabase services (e.g. supabase-db-<uuid>:5432) without hairpin NAT.
-networks:
-  default:
-    name: ${COOLIFY_NETWORK_NAME:-coolify}
-    external: true
+# Optional: Uncomment if self-hosted Supabase runs on the same Coolify server
+# and you want container-to-container connectivity over Coolify's shared network.
+# networks:
+#   default:
+#     name: coolify
+#     external: true

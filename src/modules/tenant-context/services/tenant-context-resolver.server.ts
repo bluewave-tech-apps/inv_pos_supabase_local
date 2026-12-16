@@ -9,10 +9,6 @@
  * @module modules/tenant-context/services/tenant-context-resolver.server
  */
 
-import {
-  formatPgErrorDiagnostics,
-  isTransientPgConnectionError,
-} from '@/lib/db/pg-config.server'
 import { queryBluewaveCore } from '@/lib/db/tenant-db.server'
 import {
   bindTenantContextToCurrentRequest,
@@ -110,8 +106,6 @@ interface RawResolvedPayload {
   } | null
 }
 
-const CONTROL_PLANE_RETRY_DELAY_MS = 150
-
 function buildUnauthenticatedContext(): TenantContext {
   return {
     userId: '',
@@ -145,50 +139,6 @@ function buildUnauthenticatedContext(): TenantContext {
       userMessage: 'Authentication is required.',
     },
     resolvedAt: new Date().toISOString(),
-  }
-}
-
-function buildSystemErrorContext(authUserId: string): TenantContext {
-  return {
-    ...buildUnauthenticatedContext(),
-    userId: authUserId,
-    accountStatus: 'error',
-    access: {
-      authenticated: true,
-      tenantValidated: false,
-      schemaValidated: false,
-      subscriptionValidated: false,
-      canAccessApplication: false,
-      decisionCode: 'SYSTEM_ERROR',
-      redirectPath: TENANT_STATUS_REDIRECT_MAP.SYSTEM_ERROR,
-      userMessage:
-        'Unable to verify workspace status due to a temporary service error. Please retry.',
-    },
-  }
-}
-
-async function executeControlPlaneWithRetry<T>(
-  fn: () => Promise<T>,
-  options: { disableRetry?: boolean; retryDelayMs?: number } = {},
-): Promise<
-  | { ok: true; value: T }
-  | { ok: false; error: unknown; attempts: number }
-> {
-  try {
-    return { ok: true, value: await fn() }
-  } catch (err) {
-    if (options.disableRetry || !isTransientPgConnectionError(err)) {
-      return { ok: false, error: err, attempts: 1 }
-    }
-    const delayMs = options.retryDelayMs ?? CONTROL_PLANE_RETRY_DELAY_MS
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, delayMs)
-    })
-    try {
-      return { ok: true, value: await fn() }
-    } catch (retryErr) {
-      return { ok: false, error: retryErr, attempts: 2 }
-    }
   }
 }
 
@@ -401,7 +351,6 @@ export interface ResolveTenantContextOptions {
   email?: string | null
   emailConfirmed?: boolean
   bypassCache?: boolean
-  disableRetry?: boolean
   request?: Request
   now?: Date
   skipNotifications?: boolean
@@ -449,30 +398,31 @@ export async function resolveTenantContext(
     }
   }
 
-  const controlPlaneStartedAt = Date.now()
-  const controlPlaneOutcome = await executeControlPlaneWithRetry(
-    async () => {
-      const dbRes = await queryBluewaveCore<{ ctx: RawResolvedPayload }>(
-        `SELECT bluewave_core.resolve_user_tenant_context_raw($1::uuid, $2::text) AS ctx`,
-        [authUserId, email],
-      )
-      return dbRes.rows[0]?.ctx
-    },
-    { disableRetry: options.disableRetry },
-  )
-
-  if (!controlPlaneOutcome.ok) {
-    console.error(
-      '[tenant-context-resolver] Control-plane resolution failed:',
-      formatPgErrorDiagnostics(controlPlaneOutcome.error, {
-        elapsedMs: Date.now() - controlPlaneStartedAt,
-        attempt: controlPlaneOutcome.attempts,
-      }),
+  let raw: RawResolvedPayload | undefined
+  try {
+    const dbRes = await queryBluewaveCore<{ ctx: RawResolvedPayload }>(
+      `SELECT bluewave_core.resolve_user_tenant_context_raw($1::uuid, $2::text) AS ctx`,
+      [authUserId, email],
     )
-    return buildSystemErrorContext(authUserId)
+    raw = dbRes.rows[0]?.ctx
+  } catch (err) {
+    console.error('[tenant-context-resolver] Control-plane resolution failed:', err)
+    return {
+      ...buildUnauthenticatedContext(),
+      userId: authUserId,
+      accountStatus: 'error',
+      access: {
+        authenticated: true,
+        tenantValidated: false,
+        schemaValidated: false,
+        subscriptionValidated: false,
+        canAccessApplication: false,
+        decisionCode: 'SYSTEM_ERROR',
+        redirectPath: TENANT_STATUS_REDIRECT_MAP.SYSTEM_ERROR,
+        userMessage: 'Unable to verify workspace status due to a temporary service error. Please retry.',
+      },
+    }
   }
-
-  const raw = controlPlaneOutcome.value
 
   if (!raw?.authenticated) {
     return buildUnauthenticatedContext()
@@ -626,40 +576,21 @@ export async function resolveTenantContext(
   const accountResult = validateTenantAccountStatus(tenant)
 
   // Dimension B: Deployment & PostgreSQL Schema Validation
-  let schemaResult: Awaited<ReturnType<typeof validateTenantSchema>>
-  if (accountResult.tenantValidated) {
-    const schemaStartedAt = Date.now()
-    const schemaOutcome = await executeControlPlaneWithRetry(
-      () =>
-        validateTenantSchema({
-          schemaName: rawSchemaName,
-          deploymentMode,
-          provisionStatus: raw.deployment?.provision_status,
-          lastError: raw.deployment?.last_error,
-        }),
-      { disableRetry: options.disableRetry },
-    )
-    if (!schemaOutcome.ok) {
-      console.error(
-        '[tenant-context-resolver] Schema readiness validation failed:',
-        formatPgErrorDiagnostics(schemaOutcome.error, {
-          elapsedMs: Date.now() - schemaStartedAt,
-          attempt: schemaOutcome.attempts,
-        }),
-      )
-      return buildSystemErrorContext(authUserId)
-    }
-    schemaResult = schemaOutcome.value
-  } else {
-    schemaResult = {
-      schemaValidated: false,
-      schemaName: rawSchemaName,
-      decisionCode: accountResult.decisionCode,
-      redirectPath: accountResult.redirectPath,
-      userMessage: accountResult.userMessage,
-      missingTables: [],
-    }
-  }
+  const schemaResult = accountResult.tenantValidated
+    ? await validateTenantSchema({
+        schemaName: rawSchemaName,
+        deploymentMode,
+        provisionStatus: raw.deployment?.provision_status,
+        lastError: raw.deployment?.last_error,
+      })
+    : {
+        schemaValidated: false,
+        schemaName: rawSchemaName,
+        decisionCode: accountResult.decisionCode,
+        redirectPath: accountResult.redirectPath,
+        userMessage: accountResult.userMessage,
+        missingTables: [],
+      }
 
   // Dimension C: Subscription Validation (always evaluate so status pages can display plan/expiry metadata)
   const subResult = validateTenantSubscription(raw.subscription, {
