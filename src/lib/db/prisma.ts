@@ -1,7 +1,13 @@
-import fs from 'node:fs'
 import { PrismaClient, Prisma, $Enums } from '../../generated/prisma/client.ts'
 import { PrismaPg } from '@prisma/adapter-pg'
 import pg from 'pg'
+import {
+  DEFAULT_PG_KEEPALIVE_INITIAL_DELAY_MS,
+  describePgTarget,
+  parsePositiveInt,
+  resolvePgConnectionTimeoutMs,
+  resolvePgSslConfig,
+} from './pg-config.server'
 import {
   assertValidSchemaName,
   getActiveTenantRequestStore,
@@ -27,31 +33,6 @@ function resolveConnectionString(): string {
   }
 
   return configured
-}
-
-function resolveSslConfig(): pg.PoolConfig['ssl'] {
-  const rawSsl = process.env.PG_SSL?.trim().toLowerCase()
-  if (!rawSsl) {
-    return undefined
-  }
-  if (rawSsl === 'no-verify') {
-    return { rejectUnauthorized: false }
-  }
-  if (rawSsl === 'true' || rawSsl === 'require') {
-    const rejectUnauthorized = process.env.PG_SSL_REJECT_UNAUTHORIZED !== 'false'
-    const caPath = process.env.PG_SSL_CA_PATH?.trim()
-    const ca = caPath && fs.existsSync(caPath) ? fs.readFileSync(caPath, 'utf8') : undefined
-    return {
-      rejectUnauthorized,
-      ...(ca ? { ca } : {}),
-    }
-  }
-  return undefined
-}
-
-function parsePositiveInt(raw: string | undefined, fallback: number): number {
-  const parsed = Number(raw)
-  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback
 }
 
 function computePrismaSchemaFingerprint(): string {
@@ -144,16 +125,23 @@ function initializePrismaAndPool(targetConnectionString: string): {
     })
   }
 
+  const poolMax = parsePositiveInt(process.env.PG_POOL_MAX, 10)
   const createdPool = new pg.Pool({
     connectionString: targetConnectionString,
-    max: parsePositiveInt(process.env.PG_POOL_MAX, 10),
+    max: poolMax,
     idleTimeoutMillis: parsePositiveInt(process.env.PG_IDLE_TIMEOUT_MS, 30000),
-    connectionTimeoutMillis: parsePositiveInt(
-      process.env.PG_CONNECTION_TIMEOUT_MS,
-      5000,
-    ),
-    ssl: resolveSslConfig(),
+    connectionTimeoutMillis: resolvePgConnectionTimeoutMs(),
+    ssl: resolvePgSslConfig(),
+    keepAlive: true,
+    keepAliveInitialDelayMillis: DEFAULT_PG_KEEPALIVE_INITIAL_DELAY_MS,
   })
+
+  if (!process.env.VITEST && process.env.NODE_ENV !== 'test') {
+    console.info('[Prisma] pg.Pool initialized:', {
+      ...describePgTarget(targetConnectionString),
+      max: poolMax,
+    })
+  }
 
   createdPool.on('error', (err) => {
     console.error('[Prisma][pg.Pool] Unexpected idle client error:', err)

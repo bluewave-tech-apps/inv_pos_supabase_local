@@ -76,7 +76,11 @@ export function bindTenantContextToCurrentRequest(ctx: TenantContext): void {
   } else {
     store.schemaName = null
   }
-  if (ctx.userId) {
+  if (
+    ctx.userId &&
+    ctx.access.authenticated &&
+    ctx.access.decisionCode !== 'SYSTEM_ERROR'
+  ) {
     store.memoizedContexts.set(ctx.userId, ctx)
   }
 }
@@ -86,6 +90,9 @@ export function getRequestMemoizedTenantContext(authUserId: string): TenantConte
 }
 
 export function setRequestMemoizedTenantContext(authUserId: string, ctx: TenantContext): void {
+  if (!ctx.access.authenticated || ctx.access.decisionCode === 'SYSTEM_ERROR') {
+    return
+  }
   const store = tenantRequestStorage.getStore()
   if (!store) return
   store.memoizedContexts.set(authUserId, ctx)
