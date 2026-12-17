@@ -397,6 +397,103 @@ describe('Auth Session Service & Server Functions', () => {
       expect(res.message).not.toContain('6433')
       expect(mockCookieSignOut).toHaveBeenCalledTimes(1)
     })
+
+    it('clears SSR cookies and returns clean failure when resolveTenantContext returns SYSTEM_ERROR', async () => {
+      mockSignInWithPassword.mockResolvedValue({
+        data: {
+          user: {
+            id: VALID_UUID,
+            email: 'sara@company.com',
+            email_confirmed_at: '2026-01-01T00:00:00Z',
+          },
+          session: {
+            access_token: 'tok',
+            refresh_token: 'ref',
+            expires_at: 9999999999,
+          },
+        },
+        error: null,
+      })
+      mockResolveTenantContext.mockResolvedValue(
+        makeActiveTenantContext({
+          tenantId: null,
+          schemaName: null,
+          accountStatus: 'error',
+          access: {
+            authenticated: true,
+            tenantValidated: false,
+            schemaValidated: false,
+            subscriptionValidated: false,
+            canAccessApplication: false,
+            decisionCode: 'SYSTEM_ERROR',
+            redirectPath: '/tenant/error',
+            userMessage:
+              'Unable to verify workspace status due to a temporary service error. Please retry.',
+          },
+        }),
+      )
+
+      const res = await loginServerFn({
+        data: {
+          email: 'sara@company.com',
+          password: 'Password@123',
+          rememberMe: false,
+        },
+      })
+
+      expect(res.success).toBe(false)
+      expect(res.session).toBeNull()
+      expect(res.employeeProfile).toBeNull()
+      expect(res.message).toContain('temporary service error')
+      expect(mockCookieSignOut).toHaveBeenCalledTimes(1)
+      expect(mockFindUnique).not.toHaveBeenCalled()
+    })
+
+    it('preserves session and tenantContext for genuine non-error workspace statuses like TENANT_PENDING_APPROVAL', async () => {
+      mockSignInWithPassword.mockResolvedValue({
+        data: {
+          user: {
+            id: VALID_UUID,
+            email: 'sara@company.com',
+            email_confirmed_at: '2026-01-01T00:00:00Z',
+          },
+          session: {
+            access_token: 'tok',
+            refresh_token: 'ref',
+            expires_at: 9999999999,
+          },
+        },
+        error: null,
+      })
+      mockResolveTenantContext.mockResolvedValue(
+        makeActiveTenantContext({
+          accountStatus: 'pending',
+          access: {
+            authenticated: true,
+            tenantValidated: false,
+            schemaValidated: false,
+            subscriptionValidated: false,
+            canAccessApplication: false,
+            decisionCode: 'TENANT_PENDING_APPROVAL',
+            redirectPath: '/tenant/pending',
+            userMessage: 'Your workspace registration is pending final approval.',
+          },
+        }),
+      )
+
+      const res = await loginServerFn({
+        data: {
+          email: 'sara@company.com',
+          password: 'Password@123',
+          rememberMe: false,
+        },
+      })
+
+      expect(res.success).toBe(true)
+      expect(res.session).not.toBeNull()
+      expect(res.tenantContext?.access.decisionCode).toBe('TENANT_PENDING_APPROVAL')
+      expect(mockCookieSignOut).not.toHaveBeenCalled()
+    })
   })
 
   describe('completeFirstLoginPasswordChangeServerFn', () => {

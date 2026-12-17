@@ -174,7 +174,32 @@ export const loginServerFn = createServerFn({ method: 'POST' })
         }
       }
 
-      // 2B. If tenant account, schema, or subscription blocks app entry, preserve session so
+      // 2B. Reject login cleanly on transient control-plane DB errors instead of opening a partial session
+      if (tenantContext.access.decisionCode === 'SYSTEM_ERROR') {
+        await signOutCurrentRequestSession()
+        await logSecurityEvent({
+          actorAuthId: authUser.id,
+          actorEmployeeId: null,
+          eventType: 'AUTH_LOGIN_FAILED',
+          targetEntityType: 'AUTH',
+          targetEntityId: authUser.id,
+          targetEmployeeId: null,
+          ipAddress,
+          userAgent,
+          reason: 'Tenant context control-plane unavailable (SYSTEM_ERROR)',
+        })
+
+        return {
+          success: false,
+          message:
+            tenantContext.access.userMessage ||
+            'Unable to verify workspace status due to a temporary service error. Please retry.',
+          session: null,
+          employeeProfile: null,
+        }
+      }
+
+      // 2C. If tenant account, schema, or subscription blocks app entry, preserve session so
       // router can redirect directly to the informative /tenant/* status page while blocking app data
       if (!tenantContext.access.canAccessApplication) {
         await logSecurityEvent({

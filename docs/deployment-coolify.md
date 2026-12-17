@@ -118,6 +118,14 @@ In Coolify -> **Resource -> Environment Variables**, add the variables from [.en
 > [!TIP]
 > **Supabase Cloud SSL Note**: If you remove `?sslmode=require` from `DATABASE_URL` / `DIRECT_URL` and set `PG_SSL=no-verify` (with `PG_SSL_REJECT_UNAUTHORIZED=false`), `node-postgres` encrypts the connection with TLS without failing on Supabase's intermediate CA chain inside Alpine Linux. If you enforce `PG_SSL=require` + `PG_SSL_REJECT_UNAUTHORIZED=true`, mount Supabase's root CA certificate and pass `NODE_EXTRA_CA_CERTS`.
 
+### Self-Hosted Supabase on Coolify (Internal Docker Network + HTTPS Gateway)
+
+When running Coolify's self-hosted Supabase template on the same Coolify server:
+1. **Attach Shared Docker Network**: In Coolify -> **Resource -> Network**, enable **Connect to Predefined Network** (`coolify`), or uncomment the `coolify` external network at the bottom of [docker-compose.prod.yml](../docker-compose.prod.yml), so the app container can resolve the Supabase DB/Supavisor container hostname directly.
+2. **Disable Internal Postgres TLS**: Internal Docker Postgres/Supavisor containers typically do not serve TLS on the bridge network. Set `PG_SSL=disable` (Runtime Only) and ensure `DATABASE_URL` / `DIRECT_URL` point to the internal container hostname/port (e.g. `supabase-db:5432` or `supabase-pooler:6543`) **without** `?sslmode=require`.
+3. **Public HTTPS Gateway Parity**: Set **both** `VITE_SUPABASE_URL` and `SUPABASE_URL` to your public HTTPS Kong URL (e.g. `https://supabasekong-....sslip.io`, no trailing slash) with **Build + Runtime** enabled so browser `window.__APP_CONFIG__`, server Auth requests, and CSP `connect-src` all match.
+4. **Timeout Troubleshooting**: If Coolify logs show `[tenant-context-resolver] Control-plane resolution failed: Error: Connection terminated due to connection timeout`, verify that the app container is on the `coolify` network, `DATABASE_URL` uses the live Postgres/Supavisor container name and port, and `PG_SSL=disable` is set.
+
 ---
 
 ## 5. Configure Supabase Cloud Auth & Fleetbase Webhooks

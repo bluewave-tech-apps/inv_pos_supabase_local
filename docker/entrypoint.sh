@@ -34,6 +34,12 @@ EOF
   fi
   if [ -z "$supa_url" ]; then
     echo "[entrypoint] WARNING: Neither VITE_SUPABASE_URL nor SUPABASE_URL is set; Supabase Auth/API calls may fail." >&2
+  else
+    case "$supa_url" in
+      http://*)
+        echo "[entrypoint] WARNING: VITE_SUPABASE_URL/SUPABASE_URL starts with http://; production CSP requires https:// origins." >&2
+        ;;
+    esac
   fi
   if [ -z "$supa_key" ]; then
     echo "[entrypoint] WARNING: VITE_SUPABASE_KEY is not set; browser Supabase client initialization may fail." >&2

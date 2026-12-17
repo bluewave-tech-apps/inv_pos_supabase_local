@@ -1,6 +1,5 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
-import LanguageDetector from 'i18next-browser-languagedetector'
 import enTranslations from './locales/en.json'
 import arTranslations from './locales/ar.json'
 
@@ -224,24 +223,35 @@ const resources = {
 
 if (!i18n.isInitialized) {
   i18n
-    .use(LanguageDetector)
     .use(initReactI18next)
     .init({
       resources,
+      lng: 'en',
       fallbackLng: 'en',
       supportedLngs: ['en', 'ar'],
       interpolation: {
         escapeValue: false,
       },
-      detection: {
-        order: ['localStorage', 'navigator'],
-        lookupLocalStorage: 'app_i18n_lang',
-        caches: ['localStorage'],
-      },
       react: {
         useSuspense: false,
       },
     })
+}
+
+export function detectPreferredBrowserLanguage(): 'en' | 'ar' {
+  if (typeof window === 'undefined') {
+    return 'en'
+  }
+  try {
+    const saved = window.localStorage?.getItem('app_i18n_lang')
+    if (saved === 'ar' || saved === 'en') {
+      return saved
+    }
+  } catch {
+    // Ignore storage access restrictions
+  }
+  const browserLang = window.navigator?.language?.toLowerCase() ?? ''
+  return browserLang.startsWith('ar') ? 'ar' : 'en'
 }
 
 export default i18n

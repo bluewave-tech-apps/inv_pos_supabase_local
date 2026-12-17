@@ -31,11 +31,11 @@ function addOriginWithWebsocket(
 }
 
 export function resolveConnectSrcOrigins(
-  env: Record<string, string | undefined> = typeof process !== 'undefined'
-    ? process.env
-    : {},
+  env?: Record<string, string | undefined>,
 ): string[] {
-  const isProduction = env.NODE_ENV === 'production'
+  const usedDefaultEnv = env === undefined
+  const activeEnv = env ?? (typeof process !== 'undefined' ? process.env : {})
+  const isProduction = activeEnv.NODE_ENV === 'production'
   const origins = new Set<string>([
     "'self'",
     'https://*.supabase.co',
@@ -50,11 +50,23 @@ export function resolveConnectSrcOrigins(
     origins.add('ws://localhost:8001')
   }
 
-  addOriginWithWebsocket(origins, env.VITE_SUPABASE_URL, isProduction)
-  addOriginWithWebsocket(origins, env.SUPABASE_URL, isProduction)
+  addOriginWithWebsocket(origins, activeEnv.VITE_SUPABASE_URL, isProduction)
+  addOriginWithWebsocket(origins, activeEnv.SUPABASE_URL, isProduction)
 
-  if (env.CSP_EXTRA_CONNECT_SRC) {
-    for (const token of env.CSP_EXTRA_CONNECT_SRC.split(/[\s,]+/)) {
+  if (usedDefaultEnv && !activeEnv.VITE_SUPABASE_URL && !activeEnv.SUPABASE_URL) {
+    const buildTimeViteSupabaseUrl =
+      typeof import.meta !== 'undefined'
+        ? (
+            import.meta as unknown as {
+              env?: Record<string, string | undefined>
+            }
+          ).env?.VITE_SUPABASE_URL
+        : undefined
+    addOriginWithWebsocket(origins, buildTimeViteSupabaseUrl, isProduction)
+  }
+
+  if (activeEnv.CSP_EXTRA_CONNECT_SRC) {
+    for (const token of activeEnv.CSP_EXTRA_CONNECT_SRC.split(/[\s,]+/)) {
       addOriginWithWebsocket(origins, token, isProduction)
     }
   }

@@ -30,6 +30,23 @@ describe('Production Deployment Runtime Config & Security Headers', () => {
     expect(origins).not.toContain('ws://localhost:8001')
   })
 
+  it('includes self-hosted Coolify sslip.io HTTPS and WSS origins in production connect-src', () => {
+    const origins = resolveConnectSrcOrigins({
+      NODE_ENV: 'production',
+      VITE_SUPABASE_URL:
+        'https://supabasekong-rulbwcoscncgpuq6ghnsoriu.79.72.6.5.sslip.io',
+      SUPABASE_URL:
+        'https://supabasekong-rulbwcoscncgpuq6ghnsoriu.79.72.6.5.sslip.io',
+    })
+
+    expect(origins).toContain(
+      'https://supabasekong-rulbwcoscncgpuq6ghnsoriu.79.72.6.5.sslip.io',
+    )
+    expect(origins).toContain(
+      'wss://supabasekong-rulbwcoscncgpuq6ghnsoriu.79.72.6.5.sslip.io',
+    )
+  })
+
   it('builds a full CSP string containing dynamic Supabase connect-src', () => {
     const csp = buildContentSecurityPolicy({
       NODE_ENV: 'production',

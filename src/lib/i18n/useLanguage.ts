@@ -1,7 +1,9 @@
 import { useEffect, useState, useCallback } from 'react'
-import i18n from './index'
+import i18n, { detectPreferredBrowserLanguage } from './index'
 
 export type SupportedLanguage = 'en' | 'ar'
+
+let hasSyncedBrowserLanguage = false
 
 export function useLanguage() {
   const [currentLanguage, setCurrentLanguage] = useState<SupportedLanguage>(
@@ -43,9 +45,19 @@ export function useLanguage() {
       applyDirection(normalizedLang)
     }
 
-    // Initial setup on mount
+    // Initial setup on mount: keep SSR/hydration in sync first, then apply saved/browser language
     const initialLang = (i18n.language?.startsWith('ar') ? 'ar' : 'en') as SupportedLanguage
-    applyDirection(initialLang)
+    if (!hasSyncedBrowserLanguage) {
+      hasSyncedBrowserLanguage = true
+      const preferredLang = detectPreferredBrowserLanguage()
+      if (preferredLang !== initialLang) {
+        void i18n.changeLanguage(preferredLang)
+      } else {
+        applyDirection(initialLang)
+      }
+    } else {
+      applyDirection(initialLang)
+    }
 
     i18n.on('languageChanged', handleLanguageChanged)
     return () => {

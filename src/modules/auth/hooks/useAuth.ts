@@ -285,10 +285,26 @@ export function useAuth() {
         // Set session in client Supabase client for browser persistence
         if (response.session.accessToken && response.session.refreshToken) {
           suppressNextSignedInSyncUntil = Date.now() + 3000
-          await supabase.auth.setSession({
-            access_token: response.session.accessToken,
-            refresh_token: response.session.refreshToken,
-          })
+          try {
+            const { error: setSessionError } = await supabase.auth.setSession({
+              access_token: response.session.accessToken,
+              refresh_token: response.session.refreshToken,
+            })
+            if (setSessionError) {
+              throw setSessionError
+            }
+          } catch (sessionErr: unknown) {
+            const rawMsg =
+              sessionErr instanceof Error ? sessionErr.message : String(sessionErr)
+            const isNetworkFetchError =
+              sessionErr instanceof TypeError ||
+              rawMsg.toLowerCase().includes('failed to fetch')
+            const friendlyMsg = isNetworkFetchError
+              ? 'Unable to complete browser authentication with the auth server. Please refresh the page and try again.'
+              : rawMsg || 'Unable to establish browser authentication session.'
+            setError(friendlyMsg)
+            return { success: false, message: friendlyMsg }
+          }
         }
 
         useRateLimitStore.getState().clearScopedCooldown('auth:login')

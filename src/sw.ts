@@ -19,29 +19,28 @@ const SYNC_TAG = 'invpos-offline-sync'
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
 
-// Never cache non-GET requests (mutations, checkout POSTs, sync POSTs)
+// Never cache non-GET requests (mutations, checkout POSTs, sync POSTs); leave cross-origin requests to browser
 registerRoute(
-  ({ request }) => request.method !== 'GET',
+  ({ request, url }) => url.origin === self.location.origin && request.method !== 'GET',
   new NetworkOnly()
 )
 
-// Never cache API responses, auth, health probes, server functions, or Supabase realtime/auth endpoints
+// Never cache same-origin API responses, health probes, or server functions; cross-origin Supabase requests bypass SW
 registerRoute(
   ({ url }) =>
-    url.pathname.startsWith('/api/') ||
-    url.pathname.startsWith('/_serverFn') ||
-    url.pathname.includes('/auth/v1/') ||
-    url.pathname.includes('/realtime/v1/'),
+    url.origin === self.location.origin &&
+    (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_serverFn')),
   new NetworkOnly()
 )
 
-// Hashed static assets & fonts: CacheFirst
+// Hashed static assets & fonts: CacheFirst (same-origin only)
 registerRoute(
   ({ request, url }) =>
-    url.pathname.startsWith('/assets/') ||
-    request.destination === 'script' ||
-    request.destination === 'style' ||
-    request.destination === 'font',
+    url.origin === self.location.origin &&
+    (url.pathname.startsWith('/assets/') ||
+      request.destination === 'script' ||
+      request.destination === 'style' ||
+      request.destination === 'font'),
   new CacheFirst({
     cacheName: ASSETS_CACHE,
     plugins: [
@@ -53,9 +52,10 @@ registerRoute(
   })
 )
 
-// Images & icons: StaleWhileRevalidate
+// Images & icons: StaleWhileRevalidate (same-origin only)
 registerRoute(
-  ({ request }) => request.destination === 'image',
+  ({ request, url }) =>
+    url.origin === self.location.origin && request.destination === 'image',
   new StaleWhileRevalidate({
     cacheName: IMAGES_CACHE,
     plugins: [

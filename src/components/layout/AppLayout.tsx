@@ -32,6 +32,13 @@ const UtcClock = React.memo(function UtcClock() {
 export function AppLayout() {
   const { t } = useTranslation()
   const { isAuthenticated } = useAuth()
+  const [hasMounted, setHasMounted] = useState(false)
+
+  useEffect(() => {
+    setHasMounted(true)
+  }, [])
+
+  const showAuthenticatedChrome = hasMounted && isAuthenticated
 
   const {
     isSidebarCollapsed,
@@ -48,7 +55,7 @@ export function AppLayout() {
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground font-sans antialiased transition-colors duration-200 print:block print:min-h-0 print:bg-white print:text-slate-950">
       {/* Collapsible Sidebar - Only displayed when user is authenticated */}
-      {isAuthenticated && (
+      {showAuthenticatedChrome && (
         <div className="print:hidden">
           <AppSidebar
             isCollapsed={isSidebarCollapsed}
@@ -78,7 +85,7 @@ export function AppLayout() {
         </div>
 
         {/* Mandatory First-Login Password Change Guard */}
-        {isAuthenticated && (
+        {showAuthenticatedChrome && (
           <div className="print:hidden">
             <FirstLoginPasswordDialog />
           </div>
@@ -102,7 +109,7 @@ export function AppLayout() {
         <RateLimitBanner />
 
         {/* Tenant Subscription Warning & Platform Support Session Banner */}
-        {isAuthenticated && <TenantSubscriptionBanner />}
+        {showAuthenticatedChrome && <TenantSubscriptionBanner />}
 
         {/* Main Routed Page Content with Framer Motion transitions */}
         <main className="flex-1 overflow-x-hidden print:overflow-visible">

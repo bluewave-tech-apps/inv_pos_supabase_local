@@ -9,6 +9,10 @@
  */
 
 import pg from 'pg'
+import {
+  resolvePgConnectionTimeoutMs,
+  resolvePgSslConfig,
+} from '@/lib/db/prisma'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import type { TenantContext } from '../types/tenant-context.types'
 
@@ -163,7 +167,13 @@ export async function ensureTenantContextListenerStarted(): Promise<void> {
 
   listenerStarting = true
   try {
-    const client = new pg.Client({ connectionString: connStr })
+    const client = new pg.Client({
+      connectionString: connStr,
+      ssl: resolvePgSslConfig(),
+      connectionTimeoutMillis: resolvePgConnectionTimeoutMs(),
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10000,
+    })
     client.on('notification', (msg) => {
       if (msg.channel === 'tenant_context_changed' && msg.payload) {
         handlePgTenantChangePayload(msg.payload)

@@ -14,6 +14,7 @@ const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient
   pgPool?: pg.Pool
   pgConnectionString?: string
+  pgSslFingerprint?: string
   prismaSchemaFingerprint?: string
   schemaPrismaClients?: Map<string, PrismaClient>
 }
@@ -29,10 +30,18 @@ function resolveConnectionString(): string {
   return configured
 }
 
-function resolveSslConfig(): pg.PoolConfig['ssl'] {
+export function resolvePgSslConfig(): pg.PoolConfig['ssl'] {
   const rawSsl = process.env.PG_SSL?.trim().toLowerCase()
   if (!rawSsl) {
     return undefined
+  }
+  if (
+    rawSsl === 'false' ||
+    rawSsl === 'disable' ||
+    rawSsl === 'off' ||
+    rawSsl === '0'
+  ) {
+    return false
   }
   if (rawSsl === 'no-verify') {
     return { rejectUnauthorized: false }
@@ -52,6 +61,20 @@ function resolveSslConfig(): pg.PoolConfig['ssl'] {
 function parsePositiveInt(raw: string | undefined, fallback: number): number {
   const parsed = Number(raw)
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback
+}
+
+export function resolvePgConnectionTimeoutMs(): number {
+  return parsePositiveInt(process.env.PG_CONNECTION_TIMEOUT_MS, 10000)
+}
+
+function computeSslFingerprint(sslConfig: pg.PoolConfig['ssl']): string {
+  if (sslConfig === false) return 'false'
+  if (sslConfig === undefined) return 'undefined'
+  if (typeof sslConfig === 'boolean') return String(sslConfig)
+  return JSON.stringify({
+    rejectUnauthorized: sslConfig.rejectUnauthorized ?? true,
+    hasCa: Boolean(sslConfig.ca),
+  })
 }
 
 function computePrismaSchemaFingerprint(): string {
@@ -114,11 +137,14 @@ function initializePrismaAndPool(targetConnectionString: string): {
   poolInstance: pg.Pool
 } {
   const targetSchemaFingerprint = computePrismaSchemaFingerprint()
+  const targetSslConfig = resolvePgSslConfig()
+  const targetSslFingerprint = computeSslFingerprint(targetSslConfig)
 
   if (
     globalForPrisma.prisma &&
     globalForPrisma.pgPool &&
     globalForPrisma.pgConnectionString === targetConnectionString &&
+    globalForPrisma.pgSslFingerprint === targetSslFingerprint &&
     globalForPrisma.prismaSchemaFingerprint === targetSchemaFingerprint &&
     globalForPrisma.prisma instanceof PrismaClient
   ) {
@@ -148,11 +174,10 @@ function initializePrismaAndPool(targetConnectionString: string): {
     connectionString: targetConnectionString,
     max: parsePositiveInt(process.env.PG_POOL_MAX, 10),
     idleTimeoutMillis: parsePositiveInt(process.env.PG_IDLE_TIMEOUT_MS, 30000),
-    connectionTimeoutMillis: parsePositiveInt(
-      process.env.PG_CONNECTION_TIMEOUT_MS,
-      5000,
-    ),
-    ssl: resolveSslConfig(),
+    connectionTimeoutMillis: resolvePgConnectionTimeoutMs(),
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
+    ssl: targetSslConfig,
   })
 
   createdPool.on('error', (err) => {
@@ -170,6 +195,7 @@ function initializePrismaAndPool(targetConnectionString: string): {
   globalForPrisma.prisma = createdPrisma
   globalForPrisma.pgPool = createdPool
   globalForPrisma.pgConnectionString = targetConnectionString
+  globalForPrisma.pgSslFingerprint = targetSslFingerprint
   globalForPrisma.prismaSchemaFingerprint = targetSchemaFingerprint
 
   return {
@@ -347,6 +373,7 @@ export async function closePrismaPool(): Promise<void> {
   globalForPrisma.prisma = undefined
   globalForPrisma.pgPool = undefined
   globalForPrisma.pgConnectionString = undefined
+  globalForPrisma.pgSslFingerprint = undefined
   globalForPrisma.prismaSchemaFingerprint = undefined
   globalForPrisma.schemaPrismaClients = undefined
 }

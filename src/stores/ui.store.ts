@@ -68,9 +68,9 @@ export const useUIStore = create<UIState>()(
   devtools(
     persist(
       (set, get) => ({
-        // Theme State (default to OS preference via 'system')
+        // Theme State (SSR-safe default; initializeTheme() applies OS/persisted preference after mount)
         theme: 'system',
-        resolvedTheme: getSystemTheme(),
+        resolvedTheme: 'light',
 
         setTheme: (theme: ThemeMode) => {
           const resolved = applyThemeToDocument(theme)

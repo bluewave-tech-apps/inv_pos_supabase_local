@@ -103,30 +103,55 @@ function buildDynamicCsp() {
     origins.add('http://localhost:8001')
     origins.add('ws://localhost:8001')
   }
-  addOriginWithWebsocket(origins, process.env.VITE_SUPABASE_URL, isProduction)
-  addOriginWithWebsocket(origins, process.env.SUPABASE_URL, isProduction)
-  if (process.env.CSP_EXTRA_CONNECT_SRC) {
-    for (const token of process.env.CSP_EXTRA_CONNECT_SRC.split(/[\s,]+/)) {
+
+  const rawViteSupabaseUrl = process.env.VITE_SUPABASE_URL?.trim() || ''
+  const rawSupabaseUrl = process.env.SUPABASE_URL?.trim() || ''
+  const rawExtraConnectSrc = process.env.CSP_EXTRA_CONNECT_SRC?.trim() || ''
+
+  if (isProduction) {
+    if (
+      rawViteSupabaseUrl.toLowerCase().startsWith('http://') ||
+      rawSupabaseUrl.toLowerCase().startsWith('http://')
+    ) {
+      console.warn(
+        '[prod-server] Warning: Production CSP strips plaintext http:// Supabase origins; set VITE_SUPABASE_URL and SUPABASE_URL to https:// in runtime env.',
+      )
+    }
+    if (!rawViteSupabaseUrl && !rawSupabaseUrl && !rawExtraConnectSrc) {
+      console.warn(
+        '[prod-server] Warning: VITE_SUPABASE_URL / SUPABASE_URL not set at runtime; custom Supabase origins are not in CSP connect-src.',
+      )
+    }
+  }
+
+  addOriginWithWebsocket(origins, rawViteSupabaseUrl, isProduction)
+  addOriginWithWebsocket(origins, rawSupabaseUrl, isProduction)
+  if (rawExtraConnectSrc) {
+    for (const token of rawExtraConnectSrc.split(/[\s,]+/)) {
       addOriginWithWebsocket(origins, token, isProduction)
     }
   }
-  return [
-    "default-src 'self'",
-    "base-uri 'self'",
-    "form-action 'self'",
-    "object-src 'none'",
-    "script-src 'self' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "img-src 'self' data: https: blob:",
-    "font-src 'self' data: https://fonts.gstatic.com",
-    "worker-src 'self' blob:",
-    "manifest-src 'self'",
-    `connect-src ${Array.from(origins).join(' ')}`,
-    "frame-ancestors 'none'",
-  ].join('; ')
+  const connectSrcList = Array.from(origins)
+  return {
+    csp: [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "object-src 'none'",
+      "script-src 'self' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "img-src 'self' data: https: blob:",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "worker-src 'self' blob:",
+      "manifest-src 'self'",
+      `connect-src ${connectSrcList.join(' ')}`,
+      "frame-ancestors 'none'",
+    ].join('; '),
+    connectSrcList,
+  }
 }
 
-const STATIC_CSP = buildDynamicCsp()
+const { csp: STATIC_CSP, connectSrcList: STATIC_CONNECT_SRC_ORIGINS } = buildDynamicCsp()
 
 function buildStaticAssetIndex(baseDir) {
   const index = new Map()
@@ -609,6 +634,9 @@ server.requestTimeout = REQUEST_TIMEOUT_MS
 server.listen(PORT, HOST, () => {
   console.log(
     `[prod-server] Listening on http://${HOST}:${PORT} (NODE_ENV=${process.env.NODE_ENV || 'production'}, assets=${staticAssets.size})`,
+  )
+  console.log(
+    `[prod-server] Active CSP connect-src origins: ${STATIC_CONNECT_SRC_ORIGINS.join(' ')}`,
   )
 })
 
