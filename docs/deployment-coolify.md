@@ -9,7 +9,7 @@ This guide covers deploying the **Inventory & POS Operations Platform** (TanStac
 - **Reverse Proxy & TLS**: Handled by Coolify's built-in Traefik/Caddy proxy (no extra proxy container is bundled).
 - **App Container**: Runs a hardened multi-stage **Node 24 Alpine** image ([Dockerfile.prod](../Dockerfile.prod)) with `tini` as PID 1, non-root `appuser`, `curl` for healthchecks, and `scripts/prod-server.mjs` serving pre-compressed (`.br` / `.gz`) `dist/client` assets + `dist/server/server.js` SSR/API routes on port **`4000`**.
 - **Startup Preflight & Fast Liveness**: `docker/entrypoint.sh` validates `DATABASE_URL` / `DIRECT_URL` at container boot (failing fast in `< 1s` with actionable diagnostics if missing), while `prod-server.mjs` handles `GET /api/health` directly in `< 1ms` and routes `GET /api/ready` through Prisma (`SELECT 1`).
-- **Database & Auth (Supabase Cloud)**: Connects to Supabase Cloud's Supavisor pooler (`DATABASE_URL` port `6543`), direct Postgres (`DIRECT_URL` port `5432` for migrations), and Supabase Auth/Storage (`VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`).
+- **Database & Auth (Supabase Cloud)**: Connects to PostgreSQL via `DIRECT_URL` first (falling back to `DATABASE_URL` when `DIRECT_URL` is unset), and Supabase Auth/Storage (`VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`).
 - **Fleetbase Delivery Integration**: Server-side SDK (`@fleetbase/sdk`) configured via runtime-only `FLEETBASE_HOST` and `FLEETBASE_KEY`, plus inbound webhooks at `POST /api/webhooks/fleetbase` verified with `FLEETBASE_WEBHOOK_SECRET`.
 - **Runtime Public Config + Dynamic CSP**: SSR injects `window.__APP_CONFIG__` on initial document load and dynamically computes `Content-Security-Policy` `connect-src` headers from `VITE_SUPABASE_URL` / `SUPABASE_URL` / `CSP_EXTRA_CONNECT_SRC`.
 
@@ -94,8 +94,8 @@ In Coolify -> **Resource -> Environment Variables**, add the variables from [.en
 | `SUPABASE_URL` | Runtime | `https://<project-ref>.supabase.co` | Server-side fallback for public URL |
 | `VITE_SUPABASE_KEY` | **Build + Runtime** | `sb_publishable_...` (or anon JWT) | Public Supabase client key |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Runtime Only** | `sb_secret_...` (or service_role JWT) | Server-side admin secret — never check Build Variable |
-| `DATABASE_URL` | **Runtime Only** | `postgresql://postgres.<ref>:<pw>@aws-0-<region>.pooler.supabase.com:6543/postgres?pgbouncer=true` | Supavisor pooled connection (`6543`) — must be enabled at Runtime |
-| `DIRECT_URL` | **Runtime Only** | `postgresql://postgres:<pw>@db.<ref>.supabase.com:5432/postgres` | Direct connection (`5432`) for migrations |
+| `DATABASE_URL` | **Runtime Only** | `postgresql://postgres.<ref>:<pw>@aws-0-<region>.pooler.supabase.com:6543/postgres?pgbouncer=true` | Fallback connection string used when `DIRECT_URL` is unset — must be enabled at Runtime |
+| `DIRECT_URL` | **Runtime Only** | `postgresql://postgres:<pw>@db.<ref>.supabase.com:5432/postgres` | Primary runtime & migration PostgreSQL connection (`5432`) — prioritized over `DATABASE_URL` |
 | `PG_SSL` | Runtime | `no-verify` | Recommended for Supabase Cloud with `pg` unless mounting Supabase CA cert |
 | `PG_SSL_REJECT_UNAUTHORIZED` | Runtime | `false` | Matches `PG_SSL=no-verify` |
 | `PG_POOL_MAX` | Runtime | `10` | Max Postgres pool connections per container |
@@ -122,9 +122,9 @@ In Coolify -> **Resource -> Environment Variables**, add the variables from [.en
 
 When running Coolify's self-hosted Supabase template on the same Coolify server:
 1. **Attach Shared Docker Network**: In Coolify -> **Resource -> Network**, enable **Connect to Predefined Network** (`coolify`), or uncomment the `coolify` external network at the bottom of [docker-compose.prod.yml](../docker-compose.prod.yml), so the app container can resolve the Supabase DB/Supavisor container hostname directly.
-2. **Disable Internal Postgres TLS**: Internal Docker Postgres/Supavisor containers typically do not serve TLS on the bridge network. Set `PG_SSL=disable` (Runtime Only) and ensure `DATABASE_URL` / `DIRECT_URL` point to the internal container hostname/port (e.g. `supabase-db:5432` or `supabase-pooler:6543`) **without** `?sslmode=require`.
+2. **Disable Internal Postgres TLS**: Internal Docker Postgres/Supavisor containers typically do not serve TLS on the bridge network. Set `PG_SSL=disable` (Runtime Only) and ensure `DIRECT_URL` (primary runtime connection) points to the internal container hostname/port (e.g. `supabase-db:5432`). When `PG_SSL=disable`, conflicting `?sslmode=...` query params are automatically stripped.
 3. **Public HTTPS Gateway Parity**: Set **both** `VITE_SUPABASE_URL` and `SUPABASE_URL` to your public HTTPS Kong URL (e.g. `https://supabasekong-....sslip.io`, no trailing slash) with **Build + Runtime** enabled so browser `window.__APP_CONFIG__`, server Auth requests, and CSP `connect-src` all match.
-4. **Timeout Troubleshooting**: If Coolify logs show `[tenant-context-resolver] Control-plane resolution failed: Error: Connection terminated due to connection timeout`, verify that the app container is on the `coolify` network, `DATABASE_URL` uses the live Postgres/Supavisor container name and port, and `PG_SSL=disable` is set.
+4. **Timeout Troubleshooting**: If Coolify logs show `[tenant-context-resolver] Control-plane resolution failed: Error: Connection terminated due to connection timeout`, verify that the app container is on the `coolify` network, `DIRECT_URL` uses the live Postgres container name and port (`5432`), and `PG_SSL=disable` is set.
 
 ---
 

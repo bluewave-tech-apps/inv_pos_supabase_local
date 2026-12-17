@@ -10,6 +10,7 @@
 
 import pg from 'pg'
 import {
+  resolveDatabaseConnectionString,
   resolvePgConnectionTimeoutMs,
   resolvePgSslConfig,
 } from '@/lib/db/prisma'
@@ -162,14 +163,18 @@ export async function ensureTenantContextListenerStarted(): Promise<void> {
     return
   }
 
-  const connStr = process.env.DIRECT_URL || process.env.DATABASE_URL
-  if (!connStr) return
+  if (!process.env.DIRECT_URL?.trim() && !process.env.DATABASE_URL?.trim()) {
+    return
+  }
+
+  const sslConfig = resolvePgSslConfig()
+  const connStr = resolveDatabaseConnectionString(sslConfig)
 
   listenerStarting = true
   try {
     const client = new pg.Client({
       connectionString: connStr,
-      ssl: resolvePgSslConfig(),
+      ssl: sslConfig,
       connectionTimeoutMillis: resolvePgConnectionTimeoutMs(),
       keepAlive: true,
       keepAliveInitialDelayMillis: 10000,

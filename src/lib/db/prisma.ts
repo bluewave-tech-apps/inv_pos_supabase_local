@@ -19,12 +19,30 @@ const globalForPrisma = globalThis as unknown as {
   schemaPrismaClients?: Map<string, PrismaClient>
 }
 
-function resolveConnectionString(): string {
-  const configured = process.env.DATABASE_URL || process.env.DIRECT_URL
+export function resolveDatabaseConnectionString(
+  sslConfig: pg.PoolConfig['ssl'] = resolvePgSslConfig(),
+): string {
+  const configured =
+    process.env.DIRECT_URL?.trim() || process.env.DATABASE_URL?.trim()
   if (!configured) {
     throw new Error(
       '[Prisma] Neither DATABASE_URL nor DIRECT_URL is configured. Check your environment configuration.',
     )
+  }
+
+  if (sslConfig === false) {
+    try {
+      const parsed = new URL(configured)
+      for (const key of Array.from(parsed.searchParams.keys())) {
+        const lower = key.toLowerCase()
+        if (lower === 'sslmode' || lower === 'ssl') {
+          parsed.searchParams.delete(key)
+        }
+      }
+      return parsed.toString()
+    } catch {
+      return configured
+    }
   }
 
   return configured
@@ -122,7 +140,7 @@ function computePrismaSchemaFingerprint(): string {
   return parts.length > 0 ? parts.join('|') : 'default'
 }
 
-const connectionString = resolveConnectionString()
+const connectionString = resolveDatabaseConnectionString()
 
 function disposeSchemaClientMap(): void {
   if (!globalForPrisma.schemaPrismaClients) return

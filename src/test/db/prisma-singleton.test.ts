@@ -111,6 +111,8 @@ describe('Prisma singleton connectionString & schema invalidation', () => {
     globalForPrisma.pgConnectionString = undefined
     globalForPrisma.pgSslFingerprint = undefined
     globalForPrisma.prismaSchemaFingerprint = undefined
+    delete process.env.DATABASE_URL
+    delete process.env.DIRECT_URL
     delete process.env.PG_SSL
     delete process.env.PG_CONNECTION_TIMEOUT_MS
     mockPrismaState.PrismaClient = MockPrismaClientV1
@@ -260,5 +262,29 @@ describe('Prisma singleton connectionString & schema invalidation', () => {
     expect(poolCtorCalls[1]?.ssl).toEqual({ rejectUnauthorized: false })
     expect(mockDisconnect).toHaveBeenCalledTimes(1)
     expect(mockPoolEnd).toHaveBeenCalledTimes(1)
+  })
+
+  it('prioritizes DIRECT_URL over DATABASE_URL when both are configured', async () => {
+    process.env.DATABASE_URL = 'postgresql://postgres.pool:pw@pooler:6543/postgres?pgbouncer=true'
+    process.env.DIRECT_URL = 'postgresql://postgres:pw@supabase-db:5432/postgres'
+
+    await import('@/lib/db/prisma')
+    expect(poolCtorCalls).toHaveLength(1)
+    expect(poolCtorCalls[0]?.connectionString).toBe(
+      'postgresql://postgres:pw@supabase-db:5432/postgres',
+    )
+  })
+
+  it('strips conflicting sslmode and ssl query params from DIRECT_URL when PG_SSL=disable', async () => {
+    process.env.DIRECT_URL =
+      'postgresql://postgres:pw@supabase-db:5432/postgres?sslmode=require&ssl=true&application_name=invpos'
+    process.env.PG_SSL = 'disable'
+
+    await import('@/lib/db/prisma')
+    expect(poolCtorCalls).toHaveLength(1)
+    expect(poolCtorCalls[0]?.ssl).toBe(false)
+    expect(poolCtorCalls[0]?.connectionString).toBe(
+      'postgresql://postgres:pw@supabase-db:5432/postgres?application_name=invpos',
+    )
   })
 })
