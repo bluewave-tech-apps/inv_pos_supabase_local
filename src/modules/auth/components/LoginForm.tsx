@@ -5,6 +5,7 @@
  */
 
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { AlertCircle, Eye, EyeOff, Loader2, LogIn, ShieldCheck, Timer } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -15,6 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { useRateLimitCooldown } from '@/hooks/useRateLimit'
 import { useAuth } from '../hooks/useAuth'
+import { ROUTE_SESSION_QUERY_KEY } from '../utils/route-session-cache'
 import {
   createLoginSchema,
   translateAuthServerError,
@@ -30,6 +32,7 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
   const [showPassword, setShowPassword] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
   const { login } = useAuth()
+  const queryClient = useQueryClient()
   const navigate = useNavigate()
   const loginCooldown = useRateLimitCooldown('auth:login')
 
@@ -53,6 +56,7 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
     setServerError(null)
     const result = await login(data)
     if (result.success) {
+      queryClient.removeQueries({ queryKey: ROUTE_SESSION_QUERY_KEY })
       const ctx = result.tenantContext
       if (ctx?.userType === 'system_admin' && !ctx.supportSession) {
         await navigate({ to: '/platform/tenants' as never })

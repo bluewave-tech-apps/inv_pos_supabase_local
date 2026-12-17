@@ -86,7 +86,7 @@ export function CommandSearchDialog({
   const navigate = useNavigate();
   const { setTheme } = useTheme();
   const { changeLanguage, language } = useLanguage();
-  const { logout } = useAuth();
+  const { logout, isAuthenticated } = useAuth();
   const { profile, hasPermission, hasAnyPermission, isLoading: isAuthLoading } =
     useAuthorization();
   const isSuperAdmin =
@@ -94,8 +94,15 @@ export function CommandSearchDialog({
     profile?.effectivePermissions?.includes("system.super_admin") ||
     (profile?.roles || []).some((r) => r.roleKey === "super_admin");
 
-  // Global keyboard shortcut: Ctrl+K / Cmd+K
+  // Global keyboard shortcut: Ctrl+K / Cmd+K (authenticated users only)
   useEffect(() => {
+    if (!isAuthenticated) {
+      if (open) {
+        onOpenChange(false);
+      }
+      return;
+    }
+
     const down = (e: KeyboardEvent) => {
       if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
@@ -105,7 +112,7 @@ export function CommandSearchDialog({
 
     document.addEventListener("keydown", down);
     return () => document.removeEventListener("keydown", down);
-  }, [open, onOpenChange]);
+  }, [isAuthenticated, open, onOpenChange]);
 
   const handleSelectRoute = (to: string) => {
     onOpenChange(false);
@@ -136,6 +143,10 @@ export function CommandSearchDialog({
     await logout();
     navigate({ to: "/auth/login" });
   };
+
+  if (!isAuthenticated) {
+    return null;
+  }
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>

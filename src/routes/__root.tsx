@@ -13,6 +13,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { NotFoundPage } from '@/components/common/NotFoundPage'
 import { RouteErrorPage } from '@/components/common/RouteErrorPage'
 import { PwaRuntimeProvider } from '@/components/pwa/PwaRuntimeProvider'
+import { enforceRootRouteGuard } from '@/modules/rbac/utils/route-guards'
 import { TenantContextProvider } from '@/modules/tenant-context/components/TenantContextProvider'
 import {
   createIdbQueryPersister,
@@ -40,6 +41,12 @@ const THEME_INIT_SCRIPT = `(function(){try{var raw=localStorage.getItem('app_ui_
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
 }>()({
+  beforeLoad: async ({ location, context }) =>
+    enforceRootRouteGuard({
+      pathname: location.pathname,
+      searchStr: location.searchStr,
+      queryClient: context.queryClient,
+    }),
   loader: async () => await getPublicRuntimeConfig(),
   staleTime: Infinity,
   shouldReload: false,
@@ -103,7 +110,7 @@ function RootErrorComponent(props: ErrorComponentProps) {
 }
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext()
+  const { queryClient, authSession } = Route.useRouteContext()
   const loaderConfig = Route.useLoaderData()
   const runtimeConfig = loaderConfig ??
     readBrowserRuntimeConfig() ?? {
@@ -142,7 +149,7 @@ function RootComponent() {
       <body className="min-h-screen bg-background text-foreground font-sans antialiased transition-colors duration-200">
         <PwaRuntimeProvider>
           <TenantContextProvider>
-            <AppLayout />
+            <AppLayout initialAuthenticated={Boolean(authSession?.isAuthenticated)} />
           </TenantContextProvider>
         </PwaRuntimeProvider>
         <Toaster

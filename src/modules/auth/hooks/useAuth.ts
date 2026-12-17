@@ -13,7 +13,12 @@ import { isBrowserOffline } from '@/lib/pwa/connectivity'
 import { purgeAllClientSessionState } from '@/lib/pwa/session-purge'
 import { extractRetryAfterSeconds, isRateLimitError } from '@/lib/rate-limit/types'
 import { useRateLimitStore } from '@/stores/rate-limit.store'
+import { useUIStore } from '@/stores/ui.store'
 import { supabase } from '@/lib/supabase/client'
+import {
+  clearRouteSessionCache,
+  primeRouteSessionCache,
+} from '../utils/route-session-cache'
 import {
   loginServerFn,
   logoutServerFn,
@@ -72,6 +77,8 @@ export const useAuthStore = create<AuthStoreState>()(
           error: null,
         }),
       clearSession: () => {
+        clearRouteSessionCache()
+        useUIStore.getState().setCommandSearchOpen(false)
         if (typeof window !== 'undefined' && window.localStorage) {
           window.localStorage.removeItem('app_auth_session_v1')
         }
@@ -144,6 +151,7 @@ async function syncSessionWithServer(session: Session): Promise<void> {
     const current = await fetchServerSession(session.access_token)
 
     if (current.isAuthenticated && current.user) {
+      primeRouteSessionCache(current)
       store.setSession(current.user, current.employee, current.tenantContext ?? null)
       return
     }
@@ -308,6 +316,16 @@ export function useAuth() {
         }
 
         useRateLimitStore.getState().clearScopedCooldown('auth:login')
+        primeRouteSessionCache({
+          user: {
+            id: response.session.user.id,
+            email: response.session.user.email,
+            emailConfirmedAt: response.session.user.emailConfirmedAt ?? null,
+          },
+          employee: response.employeeProfile,
+          tenantContext: response.tenantContext ?? null,
+          isAuthenticated: true,
+        })
         setSession(
           response.session.user,
           response.employeeProfile,
@@ -367,6 +385,7 @@ export function useAuth() {
     } catch (err) {
       console.warn('[useAuth] PWA read cache purge warning:', err)
     }
+    clearRouteSessionCache()
     clearSession()
     return { success: true }
   }, [setLoading, clearSession])

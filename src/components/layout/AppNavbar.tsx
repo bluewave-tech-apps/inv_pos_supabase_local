@@ -46,6 +46,7 @@ import { PwaInstallButton } from "@/components/pwa/PwaInstallButton";
 import { LogoutPendingSyncDialog } from "@/components/pwa/LogoutPendingSyncDialog";
 import { getPendingOfflineCounts } from "@/lib/pwa/sync-orchestrator";
 import { purgeAllClientSessionState } from "@/lib/pwa/session-purge";
+import { clearRouteSessionCache } from "@/modules/auth/utils/route-session-cache";
 
 interface AppNavbarProps {
   isSidebarCollapsed?: boolean;
@@ -97,6 +98,7 @@ export function AppNavbar({
 
   const performLogout = async () => {
     await logout();
+    clearRouteSessionCache(queryClient);
     await purgeAllClientSessionState(queryClient);
     if (typeof window !== "undefined") {
       window.location.replace("/auth/login");
@@ -340,26 +342,30 @@ export function AppNavbar({
           </div>
         </div>
 
-        {/* Center / Search Trigger Button (Apple Pill Search Bar) */}
-        <div className="flex-1 max-w-xs sm:max-w-md mx-2 sm:mx-6">
-          <button
-            type="button"
-            onClick={onOpenCommandSearch}
-            className="group flex w-full items-center justify-between rounded-full border border-border bg-card/85 dark:bg-surface-elevated/80 px-3.5 py-1.5 text-xs text-muted-foreground transition-all hover:border-border-strong hover:text-foreground active:scale-[0.99] cursor-pointer"
-          >
-            <div className="flex items-center gap-2">
-              <Search className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary-text transition-colors" />
-              <span className="truncate">{t("navbar.searchPlaceholder")}</span>
-            </div>
-            <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded-full border border-border bg-secondary px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground group-hover:text-primary-text">
-              <span className="text-[9px]">⌘</span>K
-            </kbd>
-          </button>
-        </div>
+        {/* Center / Search Trigger Button (Apple Pill Search Bar - authenticated only) */}
+        {isAuthenticated ? (
+          <div className="flex-1 max-w-xs sm:max-w-md mx-2 sm:mx-6">
+            <button
+              type="button"
+              onClick={onOpenCommandSearch}
+              className="group flex w-full items-center justify-between rounded-full border border-border bg-card/85 dark:bg-surface-elevated/80 px-3.5 py-1.5 text-xs text-muted-foreground transition-all hover:border-border-strong hover:text-foreground active:scale-[0.99] cursor-pointer"
+            >
+              <div className="flex items-center gap-2">
+                <Search className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary-text transition-colors" />
+                <span className="truncate">{t("navbar.searchPlaceholder")}</span>
+              </div>
+              <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded-full border border-border bg-secondary px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground group-hover:text-primary-text">
+                <span className="text-[9px]">⌘</span>K
+              </kbd>
+            </button>
+          </div>
+        ) : (
+          <div className="flex-1" />
+        )}
 
         {/* Right Side Actions: Notifications, Fullscreen, Language, Theme, Avatar */}
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <NotificationBell enabled={isAuthenticated} />
+          {isAuthenticated && <NotificationBell enabled={isAuthenticated} />}
           {/* Fullscreen Button */}
           <Tooltip>
             <TooltipTrigger asChild>

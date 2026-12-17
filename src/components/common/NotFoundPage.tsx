@@ -2,21 +2,23 @@ import React from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
-import { FileQuestion, Home, ArrowLeft, Search } from 'lucide-react'
+import { FileQuestion, Home, ArrowLeft, Search, LogIn } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/modules/auth/hooks/useAuth'
 import { useUIStore } from '@/stores/ui.store'
 import StatusBadge from '@/components/design-system/StatusBadge'
 
 export function NotFoundPage() {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['translation', 'auth'])
   const navigate = useNavigate()
+  const { isAuthenticated } = useAuth()
   const setCommandSearchOpen = useUIStore((state) => state.setCommandSearchOpen)
 
   const handleGoBack = () => {
     if (typeof window !== 'undefined' && window.history.length > 1) {
       window.history.back()
     } else {
-      navigate({ to: '/admin' })
+      navigate({ to: isAuthenticated ? '/admin' : '/auth/login' })
     }
   }
 
@@ -55,17 +57,31 @@ export function NotFoundPage() {
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-2">
-          <Button
-            asChild
-            variant="default"
-            size="sm"
-            className="w-full sm:w-auto h-8 text-xs"
-          >
-            <Link to="/admin">
-              <Home className="me-1.5 h-3.5 w-3.5" />
-              {t('error.returnHome', 'Dashboard')}
-            </Link>
-          </Button>
+          {isAuthenticated ? (
+            <Button
+              asChild
+              variant="default"
+              size="sm"
+              className="w-full sm:w-auto h-8 text-xs"
+            >
+              <Link to="/admin">
+                <Home className="me-1.5 h-3.5 w-3.5" />
+                {t('error.returnHome', 'Dashboard')}
+              </Link>
+            </Button>
+          ) : (
+            <Button
+              asChild
+              variant="default"
+              size="sm"
+              className="w-full sm:w-auto h-8 text-xs"
+            >
+              <Link to="/auth/login">
+                <LogIn className="me-1.5 h-3.5 w-3.5 rtl:rotate-180" />
+                {t('auth:guard.goToSignIn', 'Go to Sign In')}
+              </Link>
+            </Button>
+          )}
 
           <Button
             variant="outline"
@@ -77,15 +93,17 @@ export function NotFoundPage() {
             {t('error.goBack', 'Go Back')}
           </Button>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setCommandSearchOpen(true)}
-            className="w-full sm:w-auto h-8 text-xs"
-          >
-            <Search className="me-1.5 h-3.5 w-3.5" />
-            {t('error.openSearch', 'Search')}
-          </Button>
+          {isAuthenticated && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setCommandSearchOpen(true)}
+              className="w-full sm:w-auto h-8 text-xs"
+            >
+              <Search className="me-1.5 h-3.5 w-3.5" />
+              {t('error.openSearch', 'Search')}
+            </Button>
+          )}
         </div>
       </motion.div>
     </div>
