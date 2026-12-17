@@ -105,6 +105,9 @@ export class DashboardReceivingRepository {
   async getPending(ctx: DashboardRequestContext) {
     const companyId = BigInt(ctx.auth.companyId)
     const whScopePo = buildWarehouseScopeSql('po.warehouse_id', 'po.branch_id', ctx)
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (po.po_number ILIKE ${`%${ctx.requestedFilters.search}%`} OR s.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR w.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR p.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -147,6 +150,7 @@ export class DashboardReceivingRepository {
         AND pol.remaining_base_quantity > 0
         AND ${excludeVirtualTransitSql('w')}
         AND ${whScopePo}
+        ${searchCond}
       ORDER BY po.expected_delivery_date ASC NULLS LAST, po.id DESC
       LIMIT ${limit} OFFSET ${offset}
     `)
@@ -182,6 +186,9 @@ export class DashboardReceivingRepository {
       ctx.requestedFilters.dateFrom,
       ctx.requestedFilters.dateTo,
     )
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (pr.receipt_number ILIKE ${`%${ctx.requestedFilters.search}%`} OR po.po_number ILIKE ${`%${ctx.requestedFilters.search}%`} OR s.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR w.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const discrepancyClause = onlyDiscrepancies
       ? Prisma.sql`AND (
           prl.rejected_base_quantity > 0
@@ -253,6 +260,7 @@ export class DashboardReceivingRepository {
         AND ${whScopePr}
         AND ${dateFilter}
         ${discrepancyClause}
+        ${searchCond}
       ORDER BY pr.received_date DESC, pr.id DESC, prl.line_number ASC
       LIMIT ${limit} OFFSET ${offset}
     `)
@@ -284,6 +292,14 @@ export class DashboardReceivingRepository {
   async getInspections(ctx: DashboardRequestContext) {
     const companyId = BigInt(ctx.auth.companyId)
     const whScopePr = buildWarehouseScopeSql('pr.warehouse_id', 'pr.branch_id', ctx)
+    const dateFilter = buildDateRangeSql(
+      'pri.inspection_date',
+      ctx.requestedFilters.dateFrom,
+      ctx.requestedFilters.dateTo,
+    )
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (pr.receipt_number ILIKE ${`%${ctx.requestedFilters.search}%`} OR p.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR w.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -330,6 +346,8 @@ export class DashboardReceivingRepository {
       JOIN employees e ON e.id = pri.inspector_employee_id
       WHERE pr.company_id = ${companyId}
         AND ${whScopePr}
+        AND ${dateFilter}
+        ${searchCond}
       ORDER BY pri.inspection_date DESC, pri.id DESC
       LIMIT ${limit} OFFSET ${offset}
     `)
@@ -358,6 +376,14 @@ export class DashboardReceivingRepository {
   async getSupplierVariance(ctx: DashboardRequestContext) {
     const companyId = BigInt(ctx.auth.companyId)
     const whScopePr = buildWarehouseScopeSql('pr.warehouse_id', 'pr.branch_id', ctx)
+    const dateFilter = buildDateRangeSql(
+      'pr.received_date',
+      ctx.requestedFilters.dateFrom,
+      ctx.requestedFilters.dateTo,
+    )
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND s.name ILIKE ${`%${ctx.requestedFilters.search}%`}`
+      : Prisma.sql``
 
     const rows = await prisma.$queryRaw<
       Array<{
@@ -388,6 +414,8 @@ export class DashboardReceivingRepository {
       WHERE pr.company_id = ${companyId}
         AND pr.status = 'POSTED'
         AND ${whScopePr}
+        AND ${dateFilter}
+        ${searchCond}
       GROUP BY s.id, s.name
       ORDER BY SUM(prl.rejected_base_quantity + prl.damaged_stock_base_quantity + prl.damaged_rejected_base_quantity) DESC
     `)

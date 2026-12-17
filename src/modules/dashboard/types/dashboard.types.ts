@@ -509,3 +509,943 @@ export interface AnalyticsResponseDTO<TPoint> {
   assumptions: string[]
   series: TPoint[]
 }
+
+// ============================================================================
+// Typed Frontend & Endpoint Response DTOs (All 11 Tabs + 16 Analytics Views)
+// ============================================================================
+
+export interface OverviewActivityItemDTO {
+  id: string
+  domain: string
+  event_type: string
+  reference: string
+  description: string
+  branch_id: string | null
+  warehouse_id: string | null
+  occurred_at: string
+}
+
+export interface OverviewTrendPointDTO {
+  bucket_date: string
+  sales_count: number
+  sales_total: string | null
+  currency_code: string | null
+  purchase_orders_count: number
+  purchase_orders_total: string | null
+  inventory_movements_count: number
+  transfers_count: number
+}
+
+export interface OverviewTrendsResponseDTO {
+  period: { date_from: string; date_to: string }
+  currency_code: string | null
+  series: OverviewTrendPointDTO[]
+}
+
+export interface ProductsSummaryDTO {
+  total: number
+  active: number
+  inactive: number
+  draft: number
+  pending_approval: number
+  rejected: number
+  archived: number
+  with_variants: number
+}
+
+export interface ProductStatusDistributionItemDTO {
+  status: string
+  count: number
+}
+
+export interface ProductStatusRowDTO {
+  id: string
+  product_code: string
+  name: string
+  primary_sku: string
+  product_type: string
+  status: string
+  category_name: string
+  brand_name: string | null
+  variant_count: number
+  updated_at: string
+}
+
+export interface ProductsStatusesResponseDTO {
+  distribution: ProductStatusDistributionItemDTO[]
+  items: ProductStatusRowDTO[]
+}
+
+export interface ProductPendingApprovalRowDTO {
+  id: string
+  product_code: string
+  name: string
+  primary_sku: string
+  category_name: string
+  submitted_at: string
+  submitted_by: string | null
+  comments: string | null
+}
+
+export interface CatalogHealthSummaryDTO {
+  total_products: number
+  healthy_products: number
+  incomplete_products: number
+  completeness_percent: number
+  mandatory_rules: string[]
+}
+
+export interface ProductMissingDataRowDTO {
+  product_id: string
+  product_code: string
+  name: string
+  primary_sku: string
+  status: string
+  missing_fields: string[]
+}
+
+export interface ProductMovementRowDTO {
+  product_id: string
+  product_code: string
+  name: string
+  primary_sku: string
+  on_hand_quantity: string
+  outbound_quantity: string
+  sales_revenue: string | null
+}
+
+export interface ProductDetailDTO {
+  product: {
+    id: string
+    product_code: string
+    name: string
+    name_ar: string | null
+    primary_sku: string
+    product_type: string
+    status: string
+    has_variants: boolean
+    category_name: string
+    brand_name: string | null
+    base_uom: string
+    variants: Array<{
+      id: string
+      variant_code: string
+      variant_name: string
+      sku: string
+      is_active: boolean
+    }>
+    approval_history: Array<{
+      id: string
+      action: string
+      from_status: string | null
+      to_status: string
+      comments: string | null
+      created_at: string
+    }>
+  }
+  stock_by_warehouse: Array<{
+    warehouse_id: string
+    warehouse_name: string
+    on_hand_quantity: string
+    available_quantity: string
+    reserved_quantity: string
+    unit_cost: string | null
+  }>
+}
+
+export interface InventorySummaryDTO {
+  sku_warehouse_count: number
+  total_on_hand: string
+  available_quantity: string
+  reserved_quantity: string
+  damaged_quantity: string
+  quarantined_quantity: string
+  expired_quantity: string
+  blocked_quantity: string
+  low_stock_count: number
+  out_of_stock_count: number
+  total_valuation: string | null
+  unvalued_quantity: string | null
+  currency_code: string | null
+  valuation_method: string
+  incoming_quantity: string
+  incoming_po_count: number
+  active_reservations: number
+  negative_balance_rows: number
+}
+
+export interface InventoryValuationResponseDTO {
+  currency_code: string | null
+  unvalued_quantity: string | null
+  valuation_method: string
+  items: InventoryBalanceRowDTO[]
+}
+
+export interface InventoryIncomingRowDTO {
+  po_id: string
+  po_number: string
+  po_status: string
+  expected_delivery_date: string | null
+  supplier_id: string
+  supplier_name: string
+  warehouse_id: string
+  warehouse_name: string
+  branch_id: string
+  product_id: string
+  product_name: string
+  inventory_item_id: string | null
+  ordered_quantity: string
+  received_quantity: string
+  remaining_quantity: string
+  unit_price: string | null
+  currency_code: string
+}
+
+export interface InventoryReservedRowDTO {
+  reservation_id: string
+  reservation_number: string
+  reference_type: string
+  reference_id: string | null
+  status: string
+  expires_at: string
+  warehouse_id: string
+  warehouse_name: string
+  inventory_item_id: string
+  inventory_code: string
+  product_name: string
+  quantity_reserved: string
+  quantity_fulfilled: string
+  quantity_released: string
+  net_reserved_quantity: string
+}
+
+export interface InventoryDamagedRowDTO {
+  stock_balance_id: string
+  inventory_item_id: string
+  inventory_code: string
+  product_name: string
+  warehouse_id: string
+  warehouse_name: string
+  location_code: string | null
+  batch_number: string | null
+  stock_status: string
+  quantity_on_hand: string
+  unit_cost: string | null
+  valuation_amount: string | null
+  updated_at: string
+}
+
+export interface InventoryMovementRowDTO {
+  ledger_entry_id: string
+  transaction_number: string
+  transaction_type: string
+  transaction_date: string
+  inventory_item_id: string
+  inventory_code: string
+  product_name: string
+  warehouse_id: string
+  warehouse_name: string
+  stock_status: string
+  quantity_in: string
+  quantity_out: string
+  quantity_after: string
+  unit_cost: string | null
+  valuation_amount: string | null
+}
+
+export interface InventoryByWarehouseRowDTO {
+  warehouse_id: string
+  warehouse_code: string
+  warehouse_name: string
+  branch_id: string
+  branch_name: string
+  sku_count: number
+  on_hand_quantity: string
+  available_quantity: string
+  reserved_quantity: string
+  restricted_quantity: string
+  unit_cost: string | null
+  valuation_amount: string | null
+}
+
+export interface InventoryByLocationRowDTO {
+  warehouse_id: string
+  warehouse_name: string
+  zone_name: string | null
+  location_id: string | null
+  location_code: string | null
+  sku_count: number
+  on_hand_quantity: string
+  available_quantity: string
+  reserved_quantity: string
+}
+
+export interface InventorySlowMovingRowDTO {
+  inventory_item_id: string
+  inventory_code: string
+  product_name: string
+  warehouse_id: string
+  warehouse_name: string
+  available_quantity: string
+  outbound_quantity: string
+  unit_cost: string | null
+  valuation_amount: string | null
+}
+
+export interface InventoryIntegrityResponseDTO {
+  read_only: boolean
+  total_issues: number
+  critical_count: number
+  issues: InventoryIntegrityIssueDTO[]
+}
+
+export interface PurchasingSummaryDTO {
+  read_only: boolean
+  total_orders: number
+  draft: number
+  pending_approval: number
+  approved: number
+  partially_received: number
+  fully_received: number
+  closed: number
+  cancelled: number
+  overdue: number
+  total_committed_amount: string | null
+  currency_code: string | null
+  currency_conversion_status: string
+  by_currency?: CurrencyBreakdownItem[]
+}
+
+export interface SupplierPerformanceRowDTO {
+  supplier_id: string
+  supplier_code: string
+  supplier_name: string
+  total_orders: number
+  total_receipts: number
+  on_time_delivery_rate_percent: number | null
+  damage_rejection_rate_percent: number
+  evaluation_score: string | null
+  net_price_variance: string | null
+}
+
+export interface PurchasePriceVarianceRowDTO {
+  id: string
+  po_number: string
+  receipt_number: string
+  supplier_id: string
+  supplier_name: string
+  product_id: string
+  product_name: string
+  po_price_base: string
+  actual_price_base: string
+  variance_unit_amount: string
+  variance_total_amount: string
+  variance_percent: string
+  recorded_at: string
+}
+
+export interface PurchasingLeadTimeRowDTO {
+  supplier_id: string
+  supplier_name: string
+  warehouse_id: string
+  warehouse_name: string
+  receipt_count: number
+  avg_lead_time_days: string
+  min_lead_time_days: string
+  max_lead_time_days: string
+}
+
+export interface ReceivingSummaryDTO {
+  read_only: boolean
+  total_receipts: number
+  pending_receipts: number
+  posted_receipts: number
+  reversed_receipts: number
+  awaiting_po_lines: number
+  awaiting_remaining_units: string
+  total_received_quantity: string
+  total_accepted_quantity: string
+  total_rejected_quantity: string
+  total_damaged_quantity: string
+  total_quarantine_quantity: string
+  net_price_variance_amount: string | null
+}
+
+export interface ReceivingPendingRowDTO {
+  po_id: string
+  po_number: string
+  po_status: string
+  expected_delivery_date: string | null
+  supplier_name: string
+  warehouse_id: string
+  warehouse_name: string
+  product_name: string
+  ordered_quantity: string
+  received_quantity: string
+  remaining_quantity: string
+}
+
+export interface ReceivingInspectionRowDTO {
+  inspection_id: string
+  receipt_number: string
+  warehouse_id: string
+  warehouse_name: string
+  product_name: string
+  inspector_name: string
+  inspection_date: string
+  status: string
+  inspected_quantity: string
+  accepted_quantity: string
+  rejected_quantity: string
+  damaged_quantity: string
+  quarantine_quantity: string
+  reason_code: string | null
+}
+
+export interface ReceivingSupplierVarianceRowDTO {
+  supplier_id: string
+  supplier_name: string
+  receipt_count: number
+  received_quantity: string
+  accepted_quantity: string
+  rejected_quantity: string
+  damaged_quantity: string
+  quarantine_quantity: string
+  acceptance_rate_percent: number
+  net_price_variance_amount: string | null
+}
+
+export interface PosSummaryDTO {
+  terminals: {
+    total_terminals: number
+    active_terminals: number
+    maintenance_terminals: number
+    inactive_terminals: number
+  }
+  register_sessions: {
+    open_register_sessions: number
+    awaiting_close_sessions: number
+    closed_register_sessions: number
+    discrepant_sessions: number | null
+    net_cash_variance: string | null
+  }
+  sales: {
+    invoice_count: number
+    total_sales: string | null
+    currency_code: string | null
+    currency_conversion_status: string
+  }
+  refunds: {
+    refund_count: number
+    total_refund_amount: string | null
+  }
+}
+
+export interface PosSalesSummaryDTO {
+  currency_code: string | null
+  currency_conversion_status: string
+  total_net_sales: string | null
+  by_currency: Array<{
+    currencyCode: string
+    rawTotal: string
+    convertedTotal: string | null
+    converted: boolean
+  }>
+  by_branch: Array<{
+    branch_id: string
+    branch_name: string
+    invoice_count: number
+    gross_sales: string
+    discount_total: string
+    tax_total: string
+    net_sales: string
+  }>
+}
+
+export interface PosPaymentSummaryDTO {
+  currency_code: string | null
+  methods: Array<{
+    payment_method: string
+    transaction_count: number
+    total_amount: string
+  }>
+}
+
+export interface PosRefundRowDTO {
+  id: string
+  refund_number: string
+  branch_id: string
+  branch_name: string
+  pos_terminal_id: string | null
+  refund_type: string
+  status: string
+  payment_status: string
+  total_amount: string
+  currency_code: string
+  created_at: string
+}
+
+export interface ShiftsSummaryDTO {
+  total_shifts: number
+  active_shifts: number
+  handed_over_shifts: number
+  ended_shifts: number
+  force_ended_shifts: number
+  upcoming_scheduled: number
+  total_sales_count: number
+  total_sales_amount: string | null
+}
+
+export interface UpcomingShiftEventDTO {
+  event_id: string
+  store_id: string
+  store_name: string
+  branch_id: string
+  branch_name: string
+  title: string
+  description: string | null
+  start: string
+  end: string
+  status: string
+}
+
+export interface ShiftAttendanceRowDTO {
+  employee_id: string
+  employee_name: string
+  branch_id: string
+  total_shifts: number
+  active_shifts: number
+  handed_over_shifts: number
+  ended_shifts: number
+  force_ended_shifts: number
+  total_duration_minutes: string
+}
+
+export interface ShiftAttendanceResponseDTO {
+  data_source_note: string
+  items: ShiftAttendanceRowDTO[]
+}
+
+export interface ShiftReconciliationRowDTO {
+  shift_id: string
+  employee_id: string
+  employee_name: string
+  branch_id: string
+  shift_status: string
+  register_session_id: string | null
+  register_session_status: string | null
+  expected_closing_cash: string | null
+  actual_closing_cash: string | null
+  cash_variance: string | null
+  variance_approved: boolean | null
+  started_at: string
+  ended_at: string | null
+}
+
+export interface StockCountSummaryDTO {
+  total_sessions: number
+  planned: number
+  active: number
+  awaiting_review: number
+  awaiting_approval: number
+  approved_or_posted: number
+  recount_required_sessions: number
+  open_variance_items: number
+  approved_variance_value: string | null
+  unapproved_variance_value: string | null
+  active_operational_locks: number
+  hard_freeze_warehouses: number
+  soft_lock_warehouses: number
+  unapproved_balances_excluded_from_official_stock: boolean
+}
+
+export interface StockCountSessionRowDTO {
+  count_id: string
+  count_reference: string
+  name: string
+  count_type: string
+  lock_mode: string
+  status: string
+  warehouse_id: string
+  warehouse_name: string
+  branch_id: string
+  branch_name: string
+  started_at: string | null
+  completed_at: string | null
+  total_eligible_items: number
+  completed_eligible_items: number
+  pending_items: number
+  progress_percent: number
+  variance_count: number
+  has_active_lock: boolean
+}
+
+export interface StockCountVarianceRowDTO {
+  variance_id: string
+  count_id: string
+  count_reference: string
+  session_status: string
+  warehouse_id: string
+  warehouse_name: string
+  inventory_item_id: string
+  inventory_code: string
+  product_name: string
+  expected_quantity: string
+  final_counted_quantity: string
+  variance_quantity: string
+  shortage_quantity: string
+  surplus_quantity: string
+  unit_cost: string | null
+  variance_value: string | null
+  requires_recount: boolean
+  recount_status: string
+  investigation_status: string
+  is_approved: boolean
+}
+
+export interface StockCountRecountRowDTO {
+  recount_id: string
+  count_id: string
+  count_reference: string
+  warehouse_id: string
+  warehouse_name: string
+  round_number: number
+  assignee_name: string
+  recount_reason: string
+  status: string
+  inventory_code: string
+  product_name: string
+  created_at: string
+}
+
+export interface TransfersSummaryDTO {
+  total_transfers: number
+  pending_requests: number
+  awaiting_approval: number
+  preparing: number
+  in_transit: number
+  partial_receiving: number
+  completed: number
+  cancelled_or_rejected: number
+  open_exceptions: number
+  total_in_transit_quantity: string
+  total_in_transit_valuation: string | null
+  in_transit_excluded_from_destination_stock: boolean
+}
+
+export interface TransferExceptionRowDTO {
+  exception_id: string
+  exception_number: string
+  transfer_id: string
+  transfer_number: string
+  source_warehouse_name: string
+  destination_warehouse_name: string
+  status: string
+  quantity_expected: string
+  quantity_actual: string
+  quantity_discrepancy: string
+  loss_valuation: string | null
+  created_at: string
+}
+
+export interface NotificationsSummaryDTO {
+  total_accessible: number
+  unread_count: number
+  critical_count: number
+  unacknowledged_count: number
+}
+
+export interface AnalyticsCurrencyBucketDTO {
+  currencyCode: string
+  rawTotal: string
+  convertedTotal: string | null
+  converted: boolean
+}
+
+export interface InventoryValuationAnalyticsDTO {
+  isHistorical: true
+  period: { dateFrom: string; dateTo: string }
+  granularity: 'day' | 'week' | 'month'
+  currencyCode: string
+  currencyConversionStatus: CurrencyConversionStatus
+  summary: {
+    startValuation: string
+    endValuation: string
+    changeAmount: string
+    changePercent: string | null
+  }
+  series: Array<{
+    bucketDate: string
+    totalQuantity: string
+    totalValuation: string
+    itemCount: number
+  }>
+}
+
+export interface InventoryTurnoverAnalyticsDTO {
+  isHistorical: true
+  period: { dateFrom: string; dateTo: string; periodDays: number }
+  currencyCode: string
+  currencyConversionStatus: CurrencyConversionStatus
+  byCurrency: AnalyticsCurrencyBucketDTO[]
+  cogsAmount: string | null
+  startValuation: string
+  endValuation: string
+  averageInventoryValuation: string
+  turnoverRatio: string | null
+  annualizedTurnoverRatio: string | null
+  turnoverStatus: 'OK' | 'ZERO_AVERAGE_INVENTORY' | 'PARTIAL_UNCONVERTED'
+}
+
+export interface DaysOfInventoryAnalyticsDTO {
+  isHistorical: true
+  period: { dateFrom: string; dateTo: string; periodDays: number }
+  currencyCode: string
+  availableStock: string
+  totalOutboundUsage: string
+  averageDailyOutboundUsage: string
+  daysOfInventory: string | null
+  coverageStatus: 'OK' | 'NO_CONSUMPTION'
+}
+
+export interface DeadStockAnalyticsDTO {
+  isHistorical: true
+  period: { dateFrom: string; dateTo: string }
+  lookbackDays: number
+  currencyCode: string
+  financialRedacted: boolean
+  summary: {
+    deadStockItemCount: number
+    totalDeadStockQuantity: string
+    totalDeadStockValue: string | null
+  }
+  items: Array<{
+    inventoryItemId: string
+    sku: string
+    productName: string
+    warehouseId: string
+    warehouseName: string
+    availableQuantity: string
+    lastOutboundAt: string | null
+    unitCost: string | null
+    deadStockValue: string | null
+  }>
+}
+
+export interface StockAccuracyAnalyticsDTO {
+  isHistorical: true
+  period: { dateFrom: string; dateTo: string }
+  currencyCode: string
+  financialRedacted: boolean
+  sessionCount: number
+  totalVarianceLines: number
+  exactMatchLines: number
+  accuracyPercent: string | null
+  accuracyStatus: 'OK' | 'NO_DATA'
+  totalVarianceValue: string | null
+  absVarianceValue: string | null
+}
+
+export interface SupplierReliabilityAnalyticsDTO {
+  isHistorical: true
+  period: { dateFrom: string; dateTo: string }
+  currencyCode: string
+  summary: {
+    supplierCount: number
+    onTimeReceiptPercent: string | null
+    fullFillPercent: string | null
+    acceptancePercent: string | null
+  }
+  suppliers: Array<{
+    supplierId: string
+    supplierCode: string
+    supplierName: string
+    receiptCount: number
+    poCount: number
+    onTimeReceiptPercent: string | null
+    fullFillPercent: string | null
+    acceptancePercent: string | null
+  }>
+}
+
+export interface ReceivingLeadTimeAnalyticsDTO {
+  isHistorical: true
+  period: { dateFrom: string; dateTo: string }
+  currencyCode: string
+  receiptCount: number
+  avgLeadTimeDays: string | null
+  p50LeadTimeDays: string | null
+  p90LeadTimeDays: string | null
+  bySupplier: Array<{
+    supplierId: string
+    supplierName: string
+    receiptCount: number
+    avgLeadTimeDays: string
+  }>
+}
+
+export interface PurchasePriceVarianceAnalyticsDTO {
+  isHistorical: true
+  period: { dateFrom: string; dateTo: string }
+  granularity: 'day' | 'week' | 'month'
+  currencyCode: string
+  totalVarianceAmount: string
+  series: Array<{
+    bucketDate: string
+    entryCount: number
+    totalVarianceAmount: string
+    avgVariancePercent: string
+  }>
+  topSuppliers: Array<{
+    supplierId: string
+    supplierName: string
+    entryCount: number
+    totalVarianceAmount: string
+    avgVariancePercent: string
+  }>
+}
+
+export interface SalesByBranchAnalyticsDTO {
+  isHistorical: true
+  period: { dateFrom: string; dateTo: string }
+  currencyCode: string
+  currencyConversionStatus: CurrencyConversionStatus
+  byCurrency: AnalyticsCurrencyBucketDTO[]
+  totalNetSales: string | null
+  branches: Array<{
+    branchId: string
+    branchCode: string
+    branchName: string
+    invoiceCount: number
+    netSalesAmount: string | null
+    currencyConversionStatus: CurrencyConversionStatus
+    byCurrency: AnalyticsCurrencyBucketDTO[]
+  }>
+}
+
+export interface SalesByTerminalAnalyticsDTO {
+  isHistorical: true
+  period: { dateFrom: string; dateTo: string }
+  currencyCode: string
+  currencyConversionStatus: CurrencyConversionStatus
+  totalNetSales: string | null
+  terminals: Array<{
+    terminalId: string
+    terminalCode: string
+    terminalName: string
+    branchId: string
+    invoiceCount: number
+    netSalesAmount: string | null
+    currencyConversionStatus: CurrencyConversionStatus
+    byCurrency: AnalyticsCurrencyBucketDTO[]
+  }>
+}
+
+export interface SalesByEmployeeAnalyticsDTO {
+  isHistorical: true
+  period: { dateFrom: string; dateTo: string }
+  currencyCode: string
+  currencyConversionStatus: CurrencyConversionStatus
+  totalNetSales: string | null
+  employees: Array<{
+    employeeId: string
+    employeeCode: string
+    employeeName: string
+    invoiceCount: number
+    netSalesAmount: string | null
+    currencyConversionStatus: CurrencyConversionStatus
+    byCurrency: AnalyticsCurrencyBucketDTO[]
+  }>
+}
+
+export interface RefundRateAnalyticsDTO {
+  isHistorical: true
+  period: { dateFrom: string; dateTo: string }
+  currencyCode: string
+  currencyConversionStatus: CurrencyConversionStatus
+  invoiceCount: number
+  refundCount: number
+  grossSalesAmount: string | null
+  completedRefundAmount: string | null
+  refundAmountRatePercent: string | null
+  refundCountRatePercent: string | null
+  rateStatus: 'OK' | 'NO_SALES'
+}
+
+export interface PaymentMixAnalyticsDTO {
+  isHistorical: true
+  period: { dateFrom: string; dateTo: string }
+  currencyCode: string
+  currencyConversionStatus: CurrencyConversionStatus
+  totalCollectedAmount: string | null
+  methods: Array<{
+    paymentMethod: string
+    transactionCount: number
+    totalAmount: string | null
+    sharePercent: string | null
+    currencyConversionStatus: CurrencyConversionStatus
+    byCurrency: AnalyticsCurrencyBucketDTO[]
+  }>
+}
+
+export interface CashVarianceTrendsAnalyticsDTO {
+  isHistorical: true
+  period: { dateFrom: string; dateTo: string }
+  granularity: 'day' | 'week' | 'month'
+  currencyCode: string
+  currencyConversionStatus: CurrencyConversionStatus
+  totalAbsCashVariance: string | null
+  series: Array<{
+    bucketDate: string
+    sessionCount: number
+    discrepantSessions: number
+    netCashVariance: string | null
+    absCashVariance: string | null
+    currencyConversionStatus: CurrencyConversionStatus
+    byCurrency: AnalyticsCurrencyBucketDTO[]
+  }>
+}
+
+export interface StockCountTrendsAnalyticsDTO {
+  isHistorical: true
+  period: { dateFrom: string; dateTo: string }
+  granularity: 'day' | 'week' | 'month'
+  currencyCode: string
+  financialRedacted: boolean
+  series: Array<{
+    bucketDate: string
+    sessionCount: number
+    totalVarianceLines: number
+    accuracyPercent: string | null
+    shortageQuantity: string
+    surplusQuantity: string
+    shortageValue: string | null
+    surplusValue: string | null
+    netVarianceValue: string | null
+  }>
+}
+
+export interface TransferLeadTimeAnalyticsDTO {
+  isHistorical: true
+  period: { dateFrom: string; dateTo: string }
+  currencyCode: string
+  summary: {
+    transferCount: number
+    avgApprovalToDispatchHours: string | null
+    avgDispatchToReceiptHours: string | null
+    avgTotalCycleHours: string | null
+    slaBreachCount: number
+    slaBreachRatePercent: string | null
+  }
+  items: Array<{
+    transferId: string
+    transferNumber: string
+    sourceWarehouseName: string
+    destinationWarehouseName: string
+    approvalToDispatchHours: string | null
+    dispatchToReceiptHours: string | null
+    totalCycleHours: string | null
+    slaHours: number
+    slaBreached: boolean
+  }>
+}

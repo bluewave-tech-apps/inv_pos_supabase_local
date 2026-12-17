@@ -233,7 +233,7 @@ export class DashboardAnalyticsRepository {
     >(Prisma.sql`
       SELECT
         COALESCE((
-          SELECT SUM(sb.quantity_on_hand)
+          SELECT SUM(GREATEST(0, sb.quantity_on_hand - sb.quantity_reserved))
           FROM stock_balances sb
           JOIN warehouses w ON w.id = sb.warehouse_id
           WHERE sb.company_id = ${companyId}

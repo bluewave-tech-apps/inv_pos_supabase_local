@@ -8,6 +8,7 @@ import { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/db/prisma'
 import type { DashboardRequestContext } from '../types/dashboard.types'
 import {
+  buildDateRangeSql,
   buildWarehouseScopeSql,
   excludeVirtualTransitSql,
 } from './dashboard-sql-helpers'
@@ -132,6 +133,9 @@ export class DashboardProductsRepository {
 
   async getPendingApproval(ctx: DashboardRequestContext) {
     const companyId = BigInt(ctx.auth.companyId)
+    const searchFilter = ctx.requestedFilters.search
+      ? Prisma.sql`AND (p.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR p.product_code ILIKE ${`%${ctx.requestedFilters.search}%`} OR p.primary_sku ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -175,6 +179,7 @@ export class DashboardProductsRepository {
       WHERE p.company_id = ${companyId}
         AND p.deleted_at IS NULL
         AND p.status = 'PENDING_APPROVAL'
+        ${searchFilter}
       ORDER BY submitted_at DESC
       LIMIT ${limit} OFFSET ${offset}
     `)
@@ -207,6 +212,9 @@ export class DashboardProductsRepository {
    */
   async getCatalogHealth(ctx: DashboardRequestContext) {
     const companyId = BigInt(ctx.auth.companyId)
+    const searchFilter = ctx.requestedFilters.search
+      ? Prisma.sql`AND (name ILIKE ${`%${ctx.requestedFilters.search}%`} OR product_code ILIKE ${`%${ctx.requestedFilters.search}%`} OR primary_sku ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -292,6 +300,7 @@ export class DashboardProductsRepository {
           COUNT(*) OVER()::bigint AS total_count
         FROM flagged
         WHERE missing_code OR missing_name OR missing_primary_sku OR missing_active_variant
+        ${searchFilter}
         ORDER BY id DESC
         LIMIT ${limit} OFFSET ${offset}
       `),
@@ -345,6 +354,16 @@ export class DashboardProductsRepository {
     const companyId = BigInt(ctx.auth.companyId)
     const whScopeIle = buildWarehouseScopeSql('ile.warehouse_id', 'w.branch_id', ctx)
     const whScopeSb = buildWarehouseScopeSql('sb.warehouse_id', 'w.branch_id', ctx)
+    const hasCustomDate = Boolean(ctx.requestedFilters.dateFrom || ctx.requestedFilters.dateTo)
+    const ileDateFilter = hasCustomDate
+      ? buildDateRangeSql('ile.transaction_date', ctx.requestedFilters.dateFrom, ctx.requestedFilters.dateTo)
+      : Prisma.sql`ile.transaction_date >= NOW() - (${lookbackDays}::int * INTERVAL '1 day')`
+    const salesDateFilter = hasCustomDate
+      ? buildDateRangeSql('si.invoice_date', ctx.requestedFilters.dateFrom, ctx.requestedFilters.dateTo)
+      : Prisma.sql`si.invoice_date >= (CURRENT_DATE - ${lookbackDays}::int)`
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (p.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR p.product_code ILIKE ${`%${ctx.requestedFilters.search}%`} OR p.primary_sku ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -393,7 +412,7 @@ export class DashboardProductsRepository {
         JOIN product_variants pv ON pv.id = ii.product_variant_id
         WHERE ile.company_id = ${companyId}
           AND tx.transaction_type = 'SALES_ISSUE'
-          AND ile.transaction_date >= NOW() - (${lookbackDays}::int * INTERVAL '1 day')
+          AND ${ileDateFilter}
           AND ${excludeVirtualTransitSql('w')}
           AND ${whScopeIle}
         GROUP BY pv.product_id
@@ -409,7 +428,7 @@ export class DashboardProductsRepository {
         JOIN product_variants pv ON pv.id = ii.product_variant_id
         WHERE si.company_id = ${companyId}
           AND si.status = 'POSTED'
-          AND si.invoice_date >= (CURRENT_DATE - ${lookbackDays}::int)
+          AND ${salesDateFilter}
           AND ${excludeVirtualTransitSql('w')}
           AND ${buildWarehouseScopeSql('sil.warehouse_id', 'w.branch_id', ctx)}
         GROUP BY pv.product_id
@@ -430,6 +449,7 @@ export class DashboardProductsRepository {
         WHERE p.company_id = ${companyId}
           AND p.deleted_at IS NULL
           AND p.status = 'ACTIVE'
+          ${searchCond}
       ),
       filtered AS (
         SELECT

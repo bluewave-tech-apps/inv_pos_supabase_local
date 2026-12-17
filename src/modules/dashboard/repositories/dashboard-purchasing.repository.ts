@@ -238,6 +238,12 @@ export class DashboardPurchasingRepository {
   async getSupplierPerformance(ctx: DashboardRequestContext) {
     const companyId = BigInt(ctx.auth.companyId)
     const whScopePo = buildWarehouseScopeSql('po.warehouse_id', 'po.branch_id', ctx)
+    const poDateFilter = buildDateRangeSql('po.order_date', ctx.requestedFilters.dateFrom, ctx.requestedFilters.dateTo)
+    const prDateFilter = buildDateRangeSql('pr.received_date', ctx.requestedFilters.dateFrom, ctx.requestedFilters.dateTo)
+    const ppvDateFilter = buildDateRangeSql('ppv.recorded_at', ctx.requestedFilters.dateFrom, ctx.requestedFilters.dateTo)
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (s.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR s.code ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -264,6 +270,7 @@ export class DashboardPurchasingRepository {
         WHERE po.company_id = ${companyId}
           AND po.status <> 'CANCELLED'
           AND ${whScopePo}
+          AND ${poDateFilter}
         GROUP BY po.supplier_id
       ),
       recv_agg AS (
@@ -281,6 +288,7 @@ export class DashboardPurchasingRepository {
         WHERE pr.company_id = ${companyId}
           AND pr.status = 'POSTED'
           AND ${whScopePo}
+          AND ${prDateFilter}
         GROUP BY pr.supplier_id
       ),
       ppv_agg AS (
@@ -289,6 +297,7 @@ export class DashboardPurchasingRepository {
           COALESCE(SUM(ppv.variance_total_amount), 0) AS net_ppv
         FROM purchase_price_variances ppv
         WHERE ppv.company_id = ${companyId}
+          AND ${ppvDateFilter}
         GROUP BY ppv.supplier_id
       ),
       eval_latest AS (
@@ -317,6 +326,7 @@ export class DashboardPurchasingRepository {
       LEFT JOIN eval_latest el ON el.supplier_id = s.id
       WHERE s.company_id = ${companyId}
         AND (COALESCE(pa.total_orders, 0) > 0 OR COALESCE(ra.total_receipts, 0) > 0)
+        ${searchCond}
       ORDER BY total_orders DESC, s.name ASC
       LIMIT ${limit} OFFSET ${offset}
     `)
@@ -351,6 +361,9 @@ export class DashboardPurchasingRepository {
       ctx.requestedFilters.dateFrom,
       ctx.requestedFilters.dateTo,
     )
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (po.po_number ILIKE ${`%${ctx.requestedFilters.search}%`} OR pr.receipt_number ILIKE ${`%${ctx.requestedFilters.search}%`} OR s.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR p.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -396,6 +409,7 @@ export class DashboardPurchasingRepository {
       WHERE ppv.company_id = ${companyId}
         AND ${whScopePr}
         AND ${dateFilter}
+        ${searchCond}
       ORDER BY ppv.recorded_at DESC, ppv.id DESC
       LIMIT ${limit} OFFSET ${offset}
     `)
@@ -423,6 +437,14 @@ export class DashboardPurchasingRepository {
   async getLeadTimes(ctx: DashboardRequestContext) {
     const companyId = BigInt(ctx.auth.companyId)
     const whScopePr = buildWarehouseScopeSql('pr.warehouse_id', 'pr.branch_id', ctx)
+    const dateFilter = buildDateRangeSql(
+      'pr.received_date',
+      ctx.requestedFilters.dateFrom,
+      ctx.requestedFilters.dateTo,
+    )
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (s.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR w.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
 
     const rows = await prisma.$queryRaw<
       Array<{
@@ -452,6 +474,8 @@ export class DashboardPurchasingRepository {
       WHERE pr.company_id = ${companyId}
         AND pr.status = 'POSTED'
         AND ${whScopePr}
+        AND ${dateFilter}
+        ${searchCond}
       GROUP BY pr.supplier_id, s.name, pr.warehouse_id, w.name
       ORDER BY AVG(EXTRACT(EPOCH FROM (pr.received_date::timestamptz - COALESCE(po.approved_at, po.order_date::timestamptz))) / 86400.0) DESC
     `)

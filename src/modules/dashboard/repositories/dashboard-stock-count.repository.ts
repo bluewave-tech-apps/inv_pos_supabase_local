@@ -123,6 +123,10 @@ export class DashboardStockCountRepository {
             ? Prisma.sql`AND ics.status IN ('COUNT_COMPLETED', 'UNDER_REVIEW')`
             : Prisma.sql`AND ics.status = 'PENDING_APPROVAL'`
 
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (ics.session_number ILIKE ${`%${ctx.requestedFilters.search}%`} OR ics.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR w.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
+
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -198,6 +202,7 @@ export class DashboardStockCountRepository {
         AND ${excludeVirtualTransitSql('w')}
         AND ${whScope}
         ${statusClause}
+        ${searchCond}
       ORDER BY ics.updated_at DESC
       LIMIT ${limit} OFFSET ${offset}
     `)
@@ -234,6 +239,9 @@ export class DashboardStockCountRepository {
   async getVariances(ctx: DashboardRequestContext) {
     const companyId = BigInt(ctx.auth.companyId)
     const whScope = buildWarehouseScopeSql('ics.warehouse_id', 'w.branch_id', ctx)
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (ics.session_number ILIKE ${`%${ctx.requestedFilters.search}%`} OR ii.inventory_code ILIKE ${`%${ctx.requestedFilters.search}%`} OR p.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR w.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -291,6 +299,7 @@ export class DashboardStockCountRepository {
         AND ics.status NOT IN ('CANCELLED', 'REJECTED')
         AND ${excludeVirtualTransitSql('w')}
         AND ${whScope}
+        ${searchCond}
       ORDER BY ABS(v.variance_value) DESC, v.updated_at DESC
       LIMIT ${limit} OFFSET ${offset}
     `)
@@ -325,6 +334,9 @@ export class DashboardStockCountRepository {
   async getRecounts(ctx: DashboardRequestContext) {
     const companyId = BigInt(ctx.auth.companyId)
     const whScope = buildWarehouseScopeSql('ics.warehouse_id', 'w.branch_id', ctx)
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (ics.session_number ILIKE ${`%${ctx.requestedFilters.search}%`} OR ii.inventory_code ILIKE ${`%${ctx.requestedFilters.search}%`} OR p.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR w.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -370,6 +382,7 @@ export class DashboardStockCountRepository {
       WHERE ics.company_id = ${companyId}
         AND ${excludeVirtualTransitSql('w')}
         AND ${whScope}
+        ${searchCond}
       ORDER BY r.created_at DESC
       LIMIT ${limit} OFFSET ${offset}
     `)

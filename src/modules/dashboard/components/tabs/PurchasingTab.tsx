@@ -1,27 +1,47 @@
-import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { ShoppingCart, Clock, AlertCircle } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { MetricCard } from '@/components/design-system/MetricCard'
+import { AlertCircle, Clock, ShoppingCart, Wallet } from 'lucide-react'
+import { useMemo } from 'react'
 import AirtableBadge from '@/components/design-system/AirtableBadge'
+import { MetricCard } from '@/components/design-system/MetricCard'
+import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/lib/i18n/useLanguage'
-import { useDashboardQuery } from '../../hooks/useDashboardApi'
+import { extractDashboardRows, useDashboardQuery } from '../../hooks/useDashboardApi'
 import { useDashboardFilterStore } from '../../stores/dashboard-filter.store'
-import type { DashboardAuthorizationMetadata } from '../../types/dashboard.types'
+import type {
+  DashboardAuthorizationMetadata,
+  PurchaseOrderSummaryRowDTO,
+  PurchasePriceVarianceRowDTO,
+  PurchasingLeadTimeRowDTO,
+  PurchasingSummaryDTO,
+  SupplierPerformanceRowDTO,
+} from '../../types/dashboard.types'
 import { DashboardDataTable } from '../DashboardDataTable'
 import { DashboardDeniedCard } from '../DashboardEmptyOrDenied'
 
-type PoSubView = 'orders' | 'pending-approval' | 'overdue' | 'supplier-performance' | 'price-variance'
+type PoSubView =
+  | 'orders'
+  | 'pending-approval'
+  | 'awaiting-delivery'
+  | 'partially-received'
+  | 'overdue'
+  | 'supplier-performance'
+  | 'price-variance'
+  | 'lead-time'
 
-export function PurchasingTab({
-  authMeta,
-}: {
-  authMeta: DashboardAuthorizationMetadata
-}) {
+export function PurchasingTab({ authMeta }: { authMeta: DashboardAuthorizationMetadata }) {
   const { isRtl } = useLanguage()
-  const { branchId, warehouseId, dateFrom, dateTo, search, page, pageSize, setPage } =
-    useDashboardFilterStore()
-  const [subView, setSubView] = useState<PoSubView>('orders')
+  const {
+    branchId,
+    warehouseId,
+    dateFrom,
+    dateTo,
+    search,
+    page,
+    pageSize,
+    activeSubView,
+    setActiveSubView,
+    setPage,
+  } = useDashboardFilterStore()
 
   const canView = authMeta.permissions['dashboard.purchasing.view']
   const canOrders = authMeta.permissions['dashboard.purchasing.orders.view']
@@ -29,6 +49,80 @@ export function PurchasingTab({
   const canOverdue = authMeta.permissions['dashboard.purchasing.overdue.view']
   const canSuppliers = authMeta.permissions['dashboard.purchasing.supplier_performance.view']
   const canPpv = authMeta.permissions['dashboard.purchasing.price_variance.view']
+
+  const subViewConfigs: Array<{
+    key: PoSubView
+    path: string
+    perm: boolean
+    en: string
+    ar: string
+  }> = useMemo(
+    () => [
+      {
+        key: 'orders',
+        path: '/api/dashboard/purchasing/orders',
+        perm: canOrders,
+        en: 'All Orders',
+        ar: 'كل الأوامر',
+      },
+      {
+        key: 'pending-approval',
+        path: '/api/dashboard/purchasing/pending-approval',
+        perm: canApprovals,
+        en: 'Pending Approval',
+        ar: 'بانتظار الاعتماد',
+      },
+      {
+        key: 'awaiting-delivery',
+        path: '/api/dashboard/purchasing/awaiting-delivery',
+        perm: canOrders,
+        en: 'Awaiting Delivery',
+        ar: 'بانتظار التوريد',
+      },
+      {
+        key: 'partially-received',
+        path: '/api/dashboard/purchasing/partially-received',
+        perm: canOrders,
+        en: 'Partially Received',
+        ar: 'مستلم جزئياً',
+      },
+      {
+        key: 'overdue',
+        path: '/api/dashboard/purchasing/overdue',
+        perm: canOverdue,
+        en: 'Overdue',
+        ar: 'متأخرة',
+      },
+      {
+        key: 'supplier-performance',
+        path: '/api/dashboard/purchasing/supplier-performance',
+        perm: canSuppliers,
+        en: 'Supplier Performance',
+        ar: 'أداء الموردين',
+      },
+      {
+        key: 'price-variance',
+        path: '/api/dashboard/purchasing/price-variance',
+        perm: canPpv,
+        en: 'Price Variance',
+        ar: 'فروقات الأسعار',
+      },
+      {
+        key: 'lead-time',
+        path: '/api/dashboard/purchasing/lead-time',
+        perm: canSuppliers,
+        en: 'Delivery Lead Times',
+        ar: 'أزمنة التوريد',
+      },
+    ],
+    [canOrders, canApprovals, canOverdue, canSuppliers, canPpv],
+  )
+
+  const resolvedSubView = useMemo(() => {
+    const requested = subViewConfigs.find((c) => c.key === activeSubView)
+    if (requested?.perm) return requested
+    return subViewConfigs.find((c) => c.perm) ?? subViewConfigs[0]
+  }, [subViewConfigs, activeSubView])
 
   const filters = {
     branch_id: branchId || undefined,
@@ -40,67 +134,128 @@ export function PurchasingTab({
     page_size: pageSize,
   }
 
-  const summaryQ = useDashboardQuery<Record<string, any>>(
+  const summaryQ = useDashboardQuery<PurchasingSummaryDTO>(
     ['dashboard', 'purchasing', 'summary'],
     '/api/dashboard/purchasing/summary',
-    filters,
+    {
+      branch_id: branchId || undefined,
+      warehouse_id: warehouseId || undefined,
+      date_from: dateFrom || undefined,
+      date_to: dateTo || undefined,
+    },
     canView,
   )
 
-  const endpointMap: Record<PoSubView, { path: string; perm: boolean }> = {
-    orders: { path: '/api/dashboard/purchasing/orders', perm: canOrders },
-    'pending-approval': { path: '/api/dashboard/purchasing/pending-approval', perm: canApprovals },
-    overdue: { path: '/api/dashboard/purchasing/overdue', perm: canOverdue },
-    'supplier-performance': { path: '/api/dashboard/purchasing/supplier-performance', perm: canSuppliers },
-    'price-variance': { path: '/api/dashboard/purchasing/price-variance', perm: canPpv },
-  }
-  const activeCfg = endpointMap[subView]
-
-  const listQ = useDashboardQuery<{ items?: Array<Record<string, any>> } | Array<Record<string, any>>>(
-    ['dashboard', 'purchasing', subView],
-    activeCfg.path,
+  const listQ = useDashboardQuery<
+    | PurchaseOrderSummaryRowDTO[]
+    | SupplierPerformanceRowDTO[]
+    | PurchasePriceVarianceRowDTO[]
+    | PurchasingLeadTimeRowDTO[]
+  >(
+    ['dashboard', 'purchasing', resolvedSubView.key],
+    resolvedSubView.path,
     filters,
-    canView && activeCfg.perm,
+    canView && resolvedSubView.perm,
   )
 
-  const columns = useMemo<ColumnDef<Record<string, any>, unknown>[]>(() => {
-    if (subView === 'supplier-performance') {
-      const cols: ColumnDef<Record<string, any>, unknown>[] = [
+  const columns = useMemo<ColumnDef<Record<string, unknown>, unknown>[]>(() => {
+    if (resolvedSubView.key === 'supplier-performance') {
+      const cols: ColumnDef<Record<string, unknown>, unknown>[] = [
+        { accessorKey: 'supplier_code', header: isRtl ? 'الكود' : 'Code' },
         { accessorKey: 'supplier_name', header: isRtl ? 'المورد' : 'Supplier' },
-        { accessorKey: 'po_count', header: isRtl ? 'عدد الأوامر' : 'PO Count' },
-        { accessorKey: 'on_time_rate', header: isRtl ? 'التزام الموعد %' : 'On-Time %' },
+        { accessorKey: 'total_orders', header: isRtl ? 'الأوامر' : 'Orders' },
+        { accessorKey: 'total_receipts', header: isRtl ? 'الاستلامات' : 'Receipts' },
+        {
+          accessorKey: 'on_time_delivery_rate_percent',
+          header: isRtl ? 'الالتزام بالموعد %' : 'On-Time %',
+          cell: ({ row }) =>
+            row.original.on_time_delivery_rate_percent !== null &&
+            row.original.on_time_delivery_rate_percent !== undefined
+              ? `${row.original.on_time_delivery_rate_percent}%`
+              : '—',
+        },
+        {
+          accessorKey: 'damage_rejection_rate_percent',
+          header: isRtl ? 'نسبة التلف/الرفض %' : 'Defect %',
+          cell: ({ row }) => `${row.original.damage_rejection_rate_percent ?? 0}%`,
+        },
+        {
+          accessorKey: 'evaluation_score',
+          header: isRtl ? 'التقييم' : 'Score',
+          cell: ({ row }) => String(row.original.evaluation_score ?? '—'),
+        },
       ]
       if (canPpv) {
         cols.push({
           accessorKey: 'net_price_variance',
           header: isRtl ? 'صافي فرق السعر' : 'Net Price Variance',
+          cell: ({ row }) => String(row.original.net_price_variance ?? '0'),
         })
       }
       return cols
     }
-    if (subView === 'price-variance') {
+
+    if (resolvedSubView.key === 'price-variance') {
       return [
+        { accessorKey: 'po_number', header: isRtl ? 'رقم الأمر' : 'PO #' },
+        { accessorKey: 'receipt_number', header: isRtl ? 'رقم الاستلام' : 'Receipt #' },
         { accessorKey: 'supplier_name', header: isRtl ? 'المورد' : 'Supplier' },
         { accessorKey: 'product_name', header: isRtl ? 'الصنف' : 'Product' },
         { accessorKey: 'po_price_base', header: isRtl ? 'سعر الأمر' : 'PO Price' },
         { accessorKey: 'actual_price_base', header: isRtl ? 'السعر الفعلي' : 'Actual Price' },
         { accessorKey: 'variance_total_amount', header: isRtl ? 'إجمالي الفرق' : 'Variance' },
+        {
+          accessorKey: 'variance_percent',
+          header: isRtl ? 'النسبة %' : 'Var %',
+          cell: ({ row }) => `${row.original.variance_percent ?? 0}%`,
+        },
       ]
     }
-    const cols: ColumnDef<Record<string, any>, unknown>[] = [
+
+    if (resolvedSubView.key === 'lead-time') {
+      return [
+        { accessorKey: 'supplier_name', header: isRtl ? 'المورد' : 'Supplier' },
+        { accessorKey: 'warehouse_name', header: isRtl ? 'المخزن' : 'Warehouse' },
+        { accessorKey: 'receipt_count', header: isRtl ? 'عدد الاستلامات' : 'Receipts' },
+        { accessorKey: 'avg_lead_time_days', header: isRtl ? 'المتوسط (يوم)' : 'Avg (days)' },
+        { accessorKey: 'min_lead_time_days', header: isRtl ? 'الأدنى (يوم)' : 'Min (days)' },
+        { accessorKey: 'max_lead_time_days', header: isRtl ? 'الأقصى (يوم)' : 'Max (days)' },
+      ]
+    }
+
+    const cols: ColumnDef<Record<string, unknown>, unknown>[] = [
       { accessorKey: 'po_number', header: isRtl ? 'رقم الأمر' : 'PO Number' },
       { accessorKey: 'supplier_name', header: isRtl ? 'المورد' : 'Supplier' },
       {
-        accessorKey: 'status',
-        header: isRtl ? 'الحالة' : 'Status',
+        accessorKey: 'destination_warehouse_name',
+        header: isRtl ? 'المخزن الوجهة' : 'Destination',
+      },
+      {
+        accessorKey: 'approval_status',
+        header: isRtl ? 'حالة الاعتماد' : 'Approval',
         cell: ({ row }) => (
-          <AirtableBadge variant="purple">
-            {String(row.original.status ?? '')}
+          <AirtableBadge variant="slate">
+            {String(row.original.approval_status ?? '')}
           </AirtableBadge>
         ),
       },
-      { accessorKey: 'order_date', header: isRtl ? 'تاريخ الأمر' : 'Order Date' },
-      { accessorKey: 'expected_delivery_date', header: isRtl ? 'التسليم المتوقع' : 'Expected Delivery' },
+      {
+        accessorKey: 'receiving_status',
+        header: isRtl ? 'حالة التوريد' : 'Receiving',
+        cell: ({ row }) => (
+          <AirtableBadge variant="purple">
+            {String(row.original.receiving_status ?? '')}
+          </AirtableBadge>
+        ),
+      },
+      { accessorKey: 'ordered_quantity', header: isRtl ? 'المطلوب' : 'Ordered' },
+      { accessorKey: 'received_quantity', header: isRtl ? 'المستلم' : 'Received' },
+      { accessorKey: 'remaining_quantity', header: isRtl ? 'المتبقي' : 'Remaining' },
+      {
+        accessorKey: 'expected_delivery_date',
+        header: isRtl ? 'التسليم المتوقع' : 'Expected Date',
+        cell: ({ row }) => String(row.original.expected_delivery_date ?? '—'),
+      },
     ]
     if (canOrders) {
       cols.push({
@@ -113,70 +268,77 @@ export function PurchasingTab({
       })
     }
     return cols
-  }, [subView, canOrders, canPpv, isRtl])
+  }, [resolvedSubView.key, canOrders, canPpv, isRtl])
 
   if (!canView) {
     return <DashboardDeniedCard permission="dashboard.purchasing.view" />
   }
 
-  const s = summaryQ.data?.data ?? {}
-  const rows = Array.isArray(listQ.data?.data)
-    ? listQ.data!.data
-    : (listQ.data?.data?.items ?? [])
+  const s = summaryQ.data?.data
+  const rows = extractDashboardRows<Record<string, unknown>>(listQ.data?.data)
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <MetricCard
-          label={isRtl ? 'بانتظار الاعتماد' : 'Pending Approval POs'}
-          value={Number(s.pending_approval_count ?? 0)}
+          label={isRtl ? 'إجمالي الأوامر' : 'Total Orders'}
+          value={s ? s.total_orders.toLocaleString() : '—'}
+          icon={<ShoppingCart className="h-4 w-4" />}
+        />
+        <MetricCard
+          label={isRtl ? 'بانتظار الاعتماد' : 'Pending Approval'}
+          value={s ? s.pending_approval.toLocaleString() : '—'}
           icon={<Clock className="h-4 w-4" />}
         />
         <MetricCard
-          label={isRtl ? 'بانتظار التوريد' : 'Awaiting Delivery'}
-          value={Number(s.awaiting_delivery_count ?? 0)}
+          label={isRtl ? 'بانتظار التوريد / جزئي' : 'Approved / Partial'}
+          value={s ? `${s.approved} / ${s.partially_received}` : '—'}
           icon={<ShoppingCart className="h-4 w-4" />}
         />
         <MetricCard
           label={isRtl ? 'أوامر متأخرة' : 'Overdue POs'}
-          value={Number(s.overdue_count ?? 0)}
+          value={s ? s.overdue.toLocaleString() : '—'}
           icon={<AlertCircle className="h-4 w-4" />}
         />
+        {canOrders && (
+          <MetricCard
+            label={isRtl ? 'إجمالي الالتزامات المفتوحة' : 'Open Committed Value'}
+            value={
+              s?.total_committed_amount !== null && s?.total_committed_amount !== undefined
+                ? Number(s.total_committed_amount).toLocaleString(undefined, {
+                    maximumFractionDigits: 2,
+                  })
+                : '—'
+            }
+            unit={s?.currency_code ?? ''}
+            icon={<Wallet className="h-4 w-4" />}
+          />
+        )}
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {canOrders && (
-          <Button size="sm" variant={subView === 'orders' ? 'default' : 'outline'} onClick={() => setSubView('orders')}>
-            {isRtl ? 'كل الأوامر' : 'All Orders'}
-          </Button>
-        )}
-        {canApprovals && (
-          <Button size="sm" variant={subView === 'pending-approval' ? 'default' : 'outline'} onClick={() => setSubView('pending-approval')}>
-            {isRtl ? 'بانتظار الاعتماد' : 'Pending Approval'}
-          </Button>
-        )}
-        {canOverdue && (
-          <Button size="sm" variant={subView === 'overdue' ? 'default' : 'outline'} onClick={() => setSubView('overdue')}>
-            {isRtl ? 'متأخرة' : 'Overdue'}
-          </Button>
-        )}
-        {canSuppliers && (
-          <Button size="sm" variant={subView === 'supplier-performance' ? 'default' : 'outline'} onClick={() => setSubView('supplier-performance')}>
-            {isRtl ? 'أداء الموردين' : 'Suppliers'}
-          </Button>
-        )}
-        {canPpv && (
-          <Button size="sm" variant={subView === 'price-variance' ? 'default' : 'outline'} onClick={() => setSubView('price-variance')}>
-            {isRtl ? 'فروقات الأسعار' : 'Price Variance'}
-          </Button>
-        )}
+        {subViewConfigs
+          .filter((c) => c.perm)
+          .map((c) => (
+            <Button
+              key={c.key}
+              size="sm"
+              variant={resolvedSubView.key === c.key ? 'default' : 'outline'}
+              onClick={() => setActiveSubView(c.key)}
+            >
+              {isRtl ? c.ar : c.en}
+            </Button>
+          ))}
       </div>
 
-      {activeCfg.perm ? (
+      {resolvedSubView.perm ? (
         <DashboardDataTable
           columns={columns}
           data={rows}
           isLoading={listQ.isLoading}
+          isFetching={listQ.isFetching}
+          error={listQ.error}
+          onRetry={() => void listQ.refetch()}
           pagination={listQ.data?.pagination}
           onPageChange={setPage}
         />

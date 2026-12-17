@@ -463,6 +463,9 @@ export class DashboardInventoryRepository {
   async getReservedStock(ctx: DashboardRequestContext) {
     const companyId = BigInt(ctx.auth.companyId)
     const whScopeSr = buildWarehouseScopeSql('srl.warehouse_id', 'w.branch_id', ctx)
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (sr.reservation_number ILIKE ${`%${ctx.requestedFilters.search}%`} OR ii.inventory_code ILIKE ${`%${ctx.requestedFilters.search}%`} OR p.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR w.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -513,6 +516,7 @@ export class DashboardInventoryRepository {
         AND sr.status IN ('ACTIVE', 'PARTIALLY_FULFILLED')
         AND ${excludeVirtualTransitSql('w')}
         AND ${whScopeSr}
+        ${searchCond}
       ORDER BY sr.expires_at ASC, sr.id DESC
       LIMIT ${limit} OFFSET ${offset}
     `)
@@ -533,6 +537,9 @@ export class DashboardInventoryRepository {
   async getDamagedAndRestricted(ctx: DashboardRequestContext) {
     const companyId = BigInt(ctx.auth.companyId)
     const whScopeSb = buildWarehouseScopeSql('sb.warehouse_id', 'w.branch_id', ctx)
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (ii.inventory_code ILIKE ${`%${ctx.requestedFilters.search}%`} OR p.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR w.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR COALESCE(ib.batch_number, '') ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
     const statusFilter = ctx.requestedFilters.status
@@ -594,6 +601,7 @@ export class DashboardInventoryRepository {
         ${statusFilter}
         AND ${excludeVirtualTransitSql('w')}
         AND ${whScopeSb}
+        ${searchCond}
       ORDER BY sb.updated_at DESC
       LIMIT ${limit} OFFSET ${offset}
     `)
@@ -626,6 +634,9 @@ export class DashboardInventoryRepository {
       ctx.requestedFilters.dateFrom,
       ctx.requestedFilters.dateTo,
     )
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (tx.transaction_number ILIKE ${`%${ctx.requestedFilters.search}%`} OR ii.inventory_code ILIKE ${`%${ctx.requestedFilters.search}%`} OR p.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR w.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -676,6 +687,7 @@ export class DashboardInventoryRepository {
         AND ${excludeVirtualTransitSql('w')}
         AND ${whScopeIle}
         AND ${dateFilter}
+        ${searchCond}
       ORDER BY ile.transaction_date DESC, ile.id DESC
       LIMIT ${limit} OFFSET ${offset}
     `)
@@ -705,6 +717,9 @@ export class DashboardInventoryRepository {
   async getByWarehouse(ctx: DashboardRequestContext) {
     const companyId = BigInt(ctx.auth.companyId)
     const whScopeW = buildWarehouseScopeSql('w.id', 'w.branch_id', ctx)
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (w.warehouse_code ILIKE ${`%${ctx.requestedFilters.search}%`} OR w.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR b.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
 
     const rows = await prisma.$queryRaw<
       Array<{
@@ -749,6 +764,7 @@ export class DashboardInventoryRepository {
       WHERE b.company_id = ${companyId}
         AND ${excludeVirtualTransitSql('w')}
         AND ${whScopeW}
+        ${searchCond}
       GROUP BY w.id, w.warehouse_code, w.name, w.branch_id, b.name
       ORDER BY w.name ASC
     `)
@@ -772,6 +788,9 @@ export class DashboardInventoryRepository {
   async getByLocation(ctx: DashboardRequestContext) {
     const companyId = BigInt(ctx.auth.companyId)
     const whScopeSb = buildWarehouseScopeSql('sb.warehouse_id', 'w.branch_id', ctx)
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (w.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR COALESCE(wz.name, '') ILIKE ${`%${ctx.requestedFilters.search}%`} OR COALESCE(wl.location_code, 'UNASSIGNED') ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -807,6 +826,7 @@ export class DashboardInventoryRepository {
       WHERE sb.company_id = ${companyId}
         AND ${excludeVirtualTransitSql('w')}
         AND ${whScopeSb}
+        ${searchCond}
       GROUP BY sb.warehouse_id, w.name, wz.name, sb.location_id, wl.location_code
       ORDER BY w.name ASC, location_code ASC
       LIMIT ${limit} OFFSET ${offset}
@@ -831,6 +851,13 @@ export class DashboardInventoryRepository {
   async getSlowMoving(ctx: DashboardRequestContext, lookbackDays = 60) {
     const companyId = BigInt(ctx.auth.companyId)
     const whScopeSb = buildWarehouseScopeSql('sb.warehouse_id', 'w.branch_id', ctx)
+    const hasCustomDate = Boolean(ctx.requestedFilters.dateFrom || ctx.requestedFilters.dateTo)
+    const ileDateFilter = hasCustomDate
+      ? buildDateRangeSql('ile.transaction_date', ctx.requestedFilters.dateFrom, ctx.requestedFilters.dateTo)
+      : Prisma.sql`ile.transaction_date >= NOW() - (${lookbackDays}::int * INTERVAL '1 day')`
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (ii.inventory_code ILIKE ${`%${ctx.requestedFilters.search}%`} OR p.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR w.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -865,6 +892,7 @@ export class DashboardInventoryRepository {
         WHERE sb.company_id = ${companyId}
           AND ${excludeVirtualTransitSql('w')}
           AND ${whScopeSb}
+          ${searchCond}
         GROUP BY sb.inventory_item_id, sb.warehouse_id, w.name, ii.inventory_code, p.name
         HAVING SUM(CASE WHEN sb.stock_status = 'AVAILABLE' THEN GREATEST(0, sb.quantity_on_hand - sb.quantity_reserved) ELSE 0 END) > 0
       ),
@@ -877,7 +905,7 @@ export class DashboardInventoryRepository {
         JOIN inventory_transactions tx ON tx.id = ile.transaction_id
         WHERE ile.company_id = ${companyId}
           AND tx.transaction_type IN ('SALES_ISSUE', 'TRANSFER_DISPATCH')
-          AND ile.transaction_date >= NOW() - (${lookbackDays}::int * INTERVAL '1 day')
+          AND ${ileDateFilter}
         GROUP BY ile.inventory_item_id, ile.warehouse_id
       ),
       latest_cost AS (

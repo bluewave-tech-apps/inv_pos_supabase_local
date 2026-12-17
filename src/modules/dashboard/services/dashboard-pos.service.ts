@@ -45,6 +45,25 @@ export class DashboardPosService {
       conversionStatus = agg.status
     }
 
+    let refundTotal: string | null = null
+    if (canViewRefunds) {
+      if (raw.refundEntries.length === 0) {
+        refundTotal = '0'
+      } else {
+        const refAgg = await dashboardCurrencyService.aggregateToBaseCurrency(
+          BigInt(ctx.auth.companyId),
+          raw.refundEntries.map((e) => ({
+            currencyId: e.currency_id,
+            currencyCode: e.currency_code,
+            amount: e.total_amount,
+            exchangeRateHint: e.exchange_rate,
+            effectiveDate: e.created_at,
+          })),
+        )
+        refundTotal = refAgg.totalConvertedAmount
+      }
+    }
+
     return {
       terminals: raw.terminals,
       register_sessions: {
@@ -66,7 +85,7 @@ export class DashboardPosService {
       },
       refunds: {
         refund_count: raw.refund_count,
-        total_refund_amount: canViewRefunds ? raw.total_refund_amount : null,
+        total_refund_amount: refundTotal,
       },
     }
   }

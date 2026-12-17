@@ -124,6 +124,10 @@ export class DashboardNotificationsRepository {
           ? Prisma.sql`AND UPPER(severity) = 'CRITICAL'`
           : Prisma.sql``
 
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (title_en ILIKE ${`%${ctx.requestedFilters.search}%`} OR title_ar ILIKE ${`%${ctx.requestedFilters.search}%`} OR body_en ILIKE ${`%${ctx.requestedFilters.search}%`} OR body_ar ILIKE ${`%${ctx.requestedFilters.search}%`} OR event_type ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
+
     const rows = await prisma.$queryRaw<
       Array<RawNotificationRecord & { eff_read: boolean; eff_read_at: Date | null; total_count: bigint }>
     >(Prisma.sql`
@@ -158,6 +162,7 @@ export class DashboardNotificationsRepository {
         FROM scoped
         WHERE 1 = 1
         ${modeFilter}
+        ${searchCond}
       )
       SELECT *
       FROM filtered

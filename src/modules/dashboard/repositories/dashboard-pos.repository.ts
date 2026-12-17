@@ -25,6 +25,17 @@ export class DashboardPosRepository {
     const brScopeSi = buildBranchScopeSql('si.branch_id', ctx)
     const brScopeRef = buildBranchScopeSql('rr.branch_id', ctx)
 
+    const regDateFilter = buildDateRangeSql(
+      'rs.opened_at',
+      ctx.requestedFilters.dateFrom,
+      ctx.requestedFilters.dateTo,
+    )
+    const refDateFilter = buildDateRangeSql(
+      'rr.created_at',
+      ctx.requestedFilters.dateFrom,
+      ctx.requestedFilters.dateTo,
+    )
+
     const [termRows, regRows, salesRows, refundRows] = await Promise.all([
       prisma.$queryRaw<
         Array<{
@@ -57,9 +68,9 @@ export class DashboardPosRepository {
         SELECT
           COUNT(*) FILTER (WHERE rs.status = 'OPEN')::bigint AS open_register_sessions,
           COUNT(*) FILTER (WHERE rs.status IN ('CLOSING', 'PENDING_VARIANCE_APPROVAL'))::bigint AS awaiting_close_sessions,
-          COUNT(*) FILTER (WHERE rs.status IN ('CLOSED', 'RECONCILED', 'FORCE_CLOSED'))::bigint AS closed_register_sessions,
-          COUNT(*) FILTER (WHERE rs.cash_variance IS NOT NULL AND rs.cash_variance <> 0)::bigint AS discrepant_sessions,
-          COALESCE(SUM(rs.cash_variance), 0)::text AS net_cash_variance
+          COUNT(*) FILTER (WHERE rs.status IN ('CLOSED', 'RECONCILED', 'FORCE_CLOSED') AND ${regDateFilter})::bigint AS closed_register_sessions,
+          COUNT(*) FILTER (WHERE rs.cash_variance IS NOT NULL AND rs.cash_variance <> 0 AND ${regDateFilter})::bigint AS discrepant_sessions,
+          COALESCE(SUM(rs.cash_variance) FILTER (WHERE ${regDateFilter}), 0)::text AS net_cash_variance
         FROM pos_register_sessions rs
         WHERE rs.company_id = ${companyId}
           AND ${brScopeReg}
@@ -94,17 +105,27 @@ export class DashboardPosRepository {
       prisma.$queryRaw<
         Array<{
           refund_count: bigint
-          total_refund_amount: string
+          currency_id: number
+          currency_code: string
+          total_amount: string
+          exchange_rate: string
+          created_at: Date
         }>
       >(Prisma.sql`
         SELECT
-          COUNT(*)::bigint AS refund_count,
-          COALESCE(SUM(rr.total_amount * COALESCE(rr.exchange_rate, 1)), 0)::text AS total_refund_amount
+          COUNT(*) OVER()::bigint AS refund_count,
+          rr.currency_id,
+          c.code AS currency_code,
+          rr.total_amount::text AS total_amount,
+          COALESCE(rr.exchange_rate, 1)::text AS exchange_rate,
+          rr.created_at
         FROM refund_requests rr
+        JOIN currencies c ON c.id = rr.currency_id
         WHERE rr.company_id = ${companyId}
           AND rr.pos_terminal_id IS NOT NULL
           AND rr.status NOT IN ('CANCELLED', 'REJECTED')
           AND ${brScopeRef}
+          AND ${refDateFilter}
       `),
     ])
 
@@ -127,13 +148,16 @@ export class DashboardPosRepository {
       sales_count: Number(salesRows[0]?.invoice_count ?? 0),
       salesEntries: salesRows,
       refund_count: Number(refundRows[0]?.refund_count ?? 0),
-      total_refund_amount: refundRows[0]?.total_refund_amount ?? '0',
+      refundEntries: refundRows,
     }
   }
 
   async getTerminals(ctx: DashboardRequestContext): Promise<{ total: number; items: PosTerminalStatusDTO[] }> {
     const companyId = BigInt(ctx.auth.companyId)
     const whScopeTerm = buildWarehouseScopeSql('t.assigned_warehouse_id', 't.branch_id', ctx)
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (t.terminal_code ILIKE ${`%${ctx.requestedFilters.search}%`} OR t.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR b.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR w.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -228,6 +252,7 @@ export class DashboardPosRepository {
       WHERE t.company_id = ${companyId}
         AND t.deleted_at IS NULL
         AND ${whScopeTerm}
+        ${searchCond}
       ORDER BY t.terminal_code ASC
       LIMIT ${limit} OFFSET ${offset}
     `)
@@ -288,6 +313,10 @@ export class DashboardPosRepository {
       modeClause = Prisma.sql`AND rs.status::text = ${ctx.requestedFilters.status}`
     }
 
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (cr.register_code ILIKE ${`%${ctx.requestedFilters.search}%`} OR rs.status::text ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
+
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -339,6 +368,7 @@ export class DashboardPosRepository {
         AND ${brScopeReg}
         AND ${dateFilter}
         ${modeClause}
+        ${searchCond}
       ORDER BY rs.opened_at DESC, rs.id DESC
       LIMIT ${limit} OFFSET ${offset}
     `)
@@ -472,6 +502,9 @@ export class DashboardPosRepository {
       ctx.requestedFilters.dateFrom,
       ctx.requestedFilters.dateTo,
     )
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (rr.refund_number ILIKE ${`%${ctx.requestedFilters.search}%`} OR b.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -511,6 +544,7 @@ export class DashboardPosRepository {
         AND rr.pos_terminal_id IS NOT NULL
         AND ${brScopeRr}
         AND ${dateFilter}
+        ${searchCond}
       ORDER BY rr.created_at DESC, rr.id DESC
       LIMIT ${limit} OFFSET ${offset}
     `)

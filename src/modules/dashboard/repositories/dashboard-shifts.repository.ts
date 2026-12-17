@@ -81,6 +81,9 @@ export class DashboardShiftsRepository {
       ctx.requestedFilters.dateFrom,
       ctx.requestedFilters.dateTo,
     )
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND ((e.first_name || ' ' || e.last_name) ILIKE ${`%${ctx.requestedFilters.search}%`} OR sh.pos_terminal_id ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
 
     let modeClause = Prisma.sql``
     if (mode === 'ACTIVE') {
@@ -136,6 +139,7 @@ export class DashboardShiftsRepository {
         AND ${brScopeSh}
         AND ${dateFilter}
         ${modeClause}
+        ${searchCond}
       ORDER BY sh.started_at DESC, sh.id DESC
       LIMIT ${limit} OFFSET ${offset}
     `)
@@ -166,6 +170,9 @@ export class DashboardShiftsRepository {
   async getUpcoming(ctx: DashboardRequestContext) {
     const companyId = BigInt(ctx.auth.companyId)
     const brScopeCal = buildBranchScopeSql('st.branch_id', ctx)
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (ce.title ILIKE ${`%${ctx.requestedFilters.search}%`} OR st.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR b.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -204,6 +211,7 @@ export class DashboardShiftsRepository {
         AND ce.start >= NOW()
         AND ce.status <> 'CANCELLED'
         AND ${brScopeCal}
+        ${searchCond}
       ORDER BY ce.start ASC
       LIMIT ${limit} OFFSET ${offset}
     `)
@@ -233,6 +241,9 @@ export class DashboardShiftsRepository {
       ctx.requestedFilters.dateFrom,
       ctx.requestedFilters.dateTo,
     )
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (e.first_name || ' ' || e.last_name) ILIKE ${`%${ctx.requestedFilters.search}%`}`
+      : Prisma.sql``
 
     const rows = await prisma.$queryRaw<
       Array<{
@@ -262,6 +273,7 @@ export class DashboardShiftsRepository {
       WHERE sh.company_id = ${companyId}
         AND ${brScopeSh}
         AND ${dateFilter}
+        ${searchCond}
       GROUP BY sh.employee_id, e.first_name, e.last_name, sh.branch_id
       ORDER BY total_shifts DESC, employee_name ASC
     `)
@@ -282,6 +294,14 @@ export class DashboardShiftsRepository {
   async getReconciliation(ctx: DashboardRequestContext) {
     const companyId = BigInt(ctx.auth.companyId)
     const brScopeSh = buildBranchScopeSql('sh.branch_id', ctx)
+    const dateFilter = buildDateRangeSql(
+      'sh.started_at',
+      ctx.requestedFilters.dateFrom,
+      ctx.requestedFilters.dateTo,
+    )
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (e.first_name || ' ' || e.last_name) ILIKE ${`%${ctx.requestedFilters.search}%`}`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -323,6 +343,8 @@ export class DashboardShiftsRepository {
       LEFT JOIN pos_register_sessions rs ON rs.id = sh.register_session_id
       WHERE sh.company_id = ${companyId}
         AND ${brScopeSh}
+        AND ${dateFilter}
+        ${searchCond}
       ORDER BY sh.started_at DESC, sh.id DESC
       LIMIT ${limit} OFFSET ${offset}
     `)

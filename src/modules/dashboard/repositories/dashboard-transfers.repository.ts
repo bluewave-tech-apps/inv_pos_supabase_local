@@ -133,6 +133,10 @@ export class DashboardTransfersRepository {
       statusClause = Prisma.sql`AND it.status::text = ${ctx.requestedFilters.status}`
     }
 
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (it.transfer_number ILIKE ${`%${ctx.requestedFilters.search}%`} OR sw.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR dw.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
+
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -203,6 +207,7 @@ export class DashboardTransfersRepository {
         AND ${scopeSql}
         AND ${dateFilter}
         ${statusClause}
+        ${searchCond}
       ORDER BY it.updated_at DESC, it.id DESC
       LIMIT ${limit} OFFSET ${offset}
     `)
@@ -216,6 +221,9 @@ export class DashboardTransfersRepository {
   async getExceptions(ctx: DashboardRequestContext) {
     const companyId = BigInt(ctx.auth.companyId)
     const scopeSql = this.buildTransferScopeSql(ctx)
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (ite.exception_number ILIKE ${`%${ctx.requestedFilters.search}%`} OR it.transfer_number ILIKE ${`%${ctx.requestedFilters.search}%`} OR sw.name ILIKE ${`%${ctx.requestedFilters.search}%`} OR dw.name ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
     const limit = ctx.requestedFilters.pageSize
     const offset = (ctx.requestedFilters.page - 1) * limit
 
@@ -257,6 +265,7 @@ export class DashboardTransfersRepository {
       JOIN warehouses dw ON dw.id = it.destination_warehouse_id
       WHERE it.company_id = ${companyId}
         AND ${scopeSql}
+        ${searchCond}
       ORDER BY ite.created_at DESC, ite.id DESC
       LIMIT ${limit} OFFSET ${offset}
     `)

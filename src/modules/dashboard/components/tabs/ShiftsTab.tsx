@@ -1,27 +1,45 @@
-import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Users, CalendarClock, AlertOctagon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { MetricCard } from '@/components/design-system/MetricCard'
+import { AlertOctagon, CalendarClock, CheckCircle2, Users } from 'lucide-react'
+import { useMemo } from 'react'
 import AirtableBadge from '@/components/design-system/AirtableBadge'
+import { MetricCard } from '@/components/design-system/MetricCard'
+import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/lib/i18n/useLanguage'
-import { useDashboardQuery } from '../../hooks/useDashboardApi'
+import { extractDashboardRows, useDashboardQuery } from '../../hooks/useDashboardApi'
 import { useDashboardFilterStore } from '../../stores/dashboard-filter.store'
-import type { DashboardAuthorizationMetadata } from '../../types/dashboard.types'
+import type {
+  DashboardAuthorizationMetadata,
+  EmployeeShiftDTO,
+  ShiftAttendanceResponseDTO,
+  ShiftReconciliationRowDTO,
+  ShiftsSummaryDTO,
+  UpcomingShiftEventDTO,
+} from '../../types/dashboard.types'
 import { DashboardDataTable } from '../DashboardDataTable'
 import { DashboardDeniedCard } from '../DashboardEmptyOrDenied'
 
-type ShiftsSubView = 'active' | 'upcoming' | 'exceptions' | 'attendance' | 'reconciliation'
+type ShiftsSubView =
+  | 'active'
+  | 'upcoming'
+  | 'completed'
+  | 'exceptions'
+  | 'attendance'
+  | 'reconciliation'
 
-export function ShiftsTab({
-  authMeta,
-}: {
-  authMeta: DashboardAuthorizationMetadata
-}) {
+export function ShiftsTab({ authMeta }: { authMeta: DashboardAuthorizationMetadata }) {
   const { isRtl } = useLanguage()
-  const { branchId, warehouseId, dateFrom, dateTo, search, page, pageSize, setPage } =
-    useDashboardFilterStore()
-  const [subView, setSubView] = useState<ShiftsSubView>('active')
+  const {
+    branchId,
+    warehouseId,
+    dateFrom,
+    dateTo,
+    search,
+    page,
+    pageSize,
+    activeSubView,
+    setActiveSubView,
+    setPage,
+  } = useDashboardFilterStore()
 
   const canView = authMeta.permissions['dashboard.shifts.view']
   const canActive = authMeta.permissions['dashboard.shifts.active.view']
@@ -29,7 +47,68 @@ export function ShiftsTab({
   const canAttendance = authMeta.permissions['dashboard.shifts.attendance.view']
   const canExceptions = authMeta.permissions['dashboard.shifts.exceptions.view']
   const canReconciliation = authMeta.permissions['dashboard.shifts.reconciliation.view']
+  const canSales = authMeta.permissions['dashboard.pos.sales.view']
   const canCashVar = authMeta.permissions['dashboard.pos.cash_variance.view']
+
+  const subViewConfigs: Array<{
+    key: ShiftsSubView
+    path: string
+    perm: boolean
+    en: string
+    ar: string
+  }> = useMemo(
+    () => [
+      {
+        key: 'active',
+        path: '/api/dashboard/shifts/active',
+        perm: canActive,
+        en: 'Active',
+        ar: 'النشطة',
+      },
+      {
+        key: 'upcoming',
+        path: '/api/dashboard/shifts/upcoming',
+        perm: canSchedule,
+        en: 'Upcoming',
+        ar: 'المجدولة',
+      },
+      {
+        key: 'completed',
+        path: '/api/dashboard/shifts/completed',
+        perm: canActive,
+        en: 'Completed',
+        ar: 'المكتملة',
+      },
+      {
+        key: 'exceptions',
+        path: '/api/dashboard/shifts/exceptions',
+        perm: canExceptions,
+        en: 'Exceptions',
+        ar: 'الاستثناءات',
+      },
+      {
+        key: 'attendance',
+        path: '/api/dashboard/shifts/attendance',
+        perm: canAttendance,
+        en: 'Attendance',
+        ar: 'الحضور',
+      },
+      {
+        key: 'reconciliation',
+        path: '/api/dashboard/shifts/reconciliation',
+        perm: canReconciliation,
+        en: 'Reconciliation',
+        ar: 'التسوية',
+      },
+    ],
+    [canActive, canSchedule, canExceptions, canAttendance, canReconciliation],
+  )
+
+  const resolvedSubView = useMemo(() => {
+    const requested = subViewConfigs.find((c) => c.key === activeSubView)
+    if (requested?.perm) return requested
+    return subViewConfigs.find((c) => c.perm) ?? subViewConfigs[0]
+  }, [subViewConfigs, activeSubView])
 
   const filters = {
     branch_id: branchId || undefined,
@@ -41,130 +120,212 @@ export function ShiftsTab({
     page_size: pageSize,
   }
 
-  const summaryQ = useDashboardQuery<Record<string, any>>(
+  const summaryQ = useDashboardQuery<ShiftsSummaryDTO>(
     ['dashboard', 'shifts', 'summary'],
     '/api/dashboard/shifts/summary',
-    filters,
+    { branch_id: branchId || undefined, warehouse_id: warehouseId || undefined },
     canView,
   )
 
-  const cfg: Record<ShiftsSubView, { path: string; perm: boolean }> = {
-    active: { path: '/api/dashboard/shifts/active', perm: canActive },
-    upcoming: { path: '/api/dashboard/shifts/upcoming', perm: canSchedule },
-    exceptions: { path: '/api/dashboard/shifts/exceptions', perm: canExceptions },
-    attendance: { path: '/api/dashboard/shifts/attendance', perm: canAttendance },
-    reconciliation: { path: '/api/dashboard/shifts/reconciliation', perm: canReconciliation },
-  }
-  const activeCfg = cfg[subView]
-
-  const listQ = useDashboardQuery<{ items?: Array<Record<string, any>> } | Array<Record<string, any>>>(
-    ['dashboard', 'shifts', subView],
-    activeCfg.path,
+  const listQ = useDashboardQuery<
+    | EmployeeShiftDTO[]
+    | UpcomingShiftEventDTO[]
+    | ShiftAttendanceResponseDTO
+    | ShiftReconciliationRowDTO[]
+  >(
+    ['dashboard', 'shifts', resolvedSubView.key],
+    resolvedSubView.path,
     filters,
-    canView && activeCfg.perm,
+    canView && resolvedSubView.perm,
   )
 
-  const columns = useMemo<ColumnDef<Record<string, any>, unknown>[]>(() => {
-    if (subView === 'upcoming') {
+  const columns = useMemo<ColumnDef<Record<string, unknown>, unknown>[]>(() => {
+    if (resolvedSubView.key === 'upcoming') {
       return [
-        { accessorKey: 'title', header: isRtl ? 'الحدث / الوردية' : 'Scheduled Shift' },
-        { accessorKey: 'event_date', header: isRtl ? 'التاريخ' : 'Date' },
-        { accessorKey: 'event_type', header: isRtl ? 'النوع' : 'Type' },
+        { accessorKey: 'title', header: isRtl ? 'الوردية المجدولة' : 'Scheduled Shift' },
+        { accessorKey: 'store_name', header: isRtl ? 'المتجر' : 'Store' },
+        { accessorKey: 'branch_name', header: isRtl ? 'الفرع' : 'Branch' },
+        {
+          accessorKey: 'start',
+          header: isRtl ? 'البداية' : 'Start',
+          cell: ({ row }) =>
+            row.original.start ? new Date(String(row.original.start)).toLocaleString() : '—',
+        },
+        {
+          accessorKey: 'end',
+          header: isRtl ? 'النهاية' : 'End',
+          cell: ({ row }) =>
+            row.original.end ? new Date(String(row.original.end)).toLocaleString() : '—',
+        },
+        { accessorKey: 'status', header: isRtl ? 'الحالة' : 'Status' },
       ]
     }
-    if (subView === 'attendance') {
+    if (resolvedSubView.key === 'attendance') {
       return [
         { accessorKey: 'employee_name', header: isRtl ? 'الموظف' : 'Employee' },
-        { accessorKey: 'shifts_count', header: isRtl ? 'عدد الورديات' : 'Shifts Logged' },
-        { accessorKey: 'total_minutes_worked', header: isRtl ? 'الدقائق الفعلية' : 'Minutes Worked' },
+        { accessorKey: 'total_shifts', header: isRtl ? 'إجمالي الورديات' : 'Total Shifts' },
+        { accessorKey: 'active_shifts', header: isRtl ? 'النشطة' : 'Active' },
+        { accessorKey: 'handed_over_shifts', header: isRtl ? 'مسلمة' : 'Handed Over' },
+        { accessorKey: 'ended_shifts', header: isRtl ? 'منتهية' : 'Ended' },
+        { accessorKey: 'force_ended_shifts', header: isRtl ? 'إنهاء إجباري' : 'Force Ended' },
+        {
+          accessorKey: 'total_duration_minutes',
+          header: isRtl ? 'الدقائق الفعلية' : 'Minutes Worked',
+        },
       ]
     }
-    const cols: ColumnDef<Record<string, any>, unknown>[] = [
+    if (resolvedSubView.key === 'reconciliation') {
+      const cols: ColumnDef<Record<string, unknown>, unknown>[] = [
+        { accessorKey: 'employee_name', header: isRtl ? 'الموظف' : 'Employee' },
+        {
+          accessorKey: 'shift_status',
+          header: isRtl ? 'حالة الوردية' : 'Shift Status',
+          cell: ({ row }) => (
+            <AirtableBadge variant="teal">{String(row.original.shift_status ?? '')}</AirtableBadge>
+          ),
+        },
+        {
+          accessorKey: 'register_session_status',
+          header: isRtl ? 'حالة الدرج' : 'Register Status',
+          cell: ({ row }) => String(row.original.register_session_status ?? '—'),
+        },
+        {
+          accessorKey: 'started_at',
+          header: isRtl ? 'البداية' : 'Started At',
+          cell: ({ row }) =>
+            row.original.started_at
+              ? new Date(String(row.original.started_at)).toLocaleString()
+              : '—',
+        },
+      ]
+      if (canCashVar) {
+        cols.push(
+          {
+            accessorKey: 'expected_closing_cash',
+            header: isRtl ? 'النقد المتوقع' : 'Expected',
+            cell: ({ row }) => String(row.original.expected_closing_cash ?? '—'),
+          },
+          {
+            accessorKey: 'actual_closing_cash',
+            header: isRtl ? 'النقد الفعلي' : 'Actual',
+            cell: ({ row }) => String(row.original.actual_closing_cash ?? '—'),
+          },
+          {
+            accessorKey: 'cash_variance',
+            header: isRtl ? 'فرق النقدية' : 'Cash Variance',
+            cell: ({ row }) => String(row.original.cash_variance ?? '—'),
+          },
+        )
+      }
+      return cols
+    }
+
+    const cols: ColumnDef<Record<string, unknown>, unknown>[] = [
       { accessorKey: 'employee_name', header: isRtl ? 'الموظف' : 'Employee' },
+      { accessorKey: 'terminal_id', header: isRtl ? 'نقطة البيع' : 'Terminal' },
       {
-        accessorKey: 'status',
-        header: isRtl ? 'الحالة' : 'Status',
+        accessorKey: 'shift_status',
+        header: isRtl ? 'الحالة' : 'Shift Status',
         cell: ({ row }) => (
-          <AirtableBadge variant="teal">
-            {String(row.original.status ?? '')}
-          </AirtableBadge>
+          <AirtableBadge variant="teal">{String(row.original.shift_status ?? '')}</AirtableBadge>
         ),
       },
-      { accessorKey: 'started_at', header: isRtl ? 'البداية' : 'Started At' },
-      { accessorKey: 'ended_at', header: isRtl ? 'النهاية' : 'Ended At' },
+      {
+        accessorKey: 'started_at',
+        header: isRtl ? 'البداية' : 'Started At',
+        cell: ({ row }) =>
+          row.original.started_at
+            ? new Date(String(row.original.started_at)).toLocaleString()
+            : '—',
+      },
+      {
+        accessorKey: 'ended_at',
+        header: isRtl ? 'النهاية' : 'Ended At',
+        cell: ({ row }) =>
+          row.original.ended_at ? new Date(String(row.original.ended_at)).toLocaleString() : '—',
+      },
+      { accessorKey: 'sales_count', header: isRtl ? 'الفواتير' : 'Sales Cnt' },
     ]
-    if (subView === 'reconciliation' && canReconciliation && canCashVar) {
+    if (canSales) {
       cols.push({
-        accessorKey: 'cash_variance',
-        header: isRtl ? 'فرق النقدية' : 'Cash Variance',
-        cell: ({ row }) => row.original.cash_variance ?? '—',
+        accessorKey: 'sales_total',
+        header: isRtl ? 'إجمالي المبيعات' : 'Sales Total',
+        cell: ({ row }) => String(row.original.sales_total ?? '—'),
       })
     }
     return cols
-  }, [subView, canReconciliation, canCashVar, isRtl])
+  }, [resolvedSubView.key, canCashVar, canSales, isRtl])
 
   if (!canView) {
     return <DashboardDeniedCard permission="dashboard.shifts.view" />
   }
 
-  const s = summaryQ.data?.data ?? {}
-  const rows = Array.isArray(listQ.data?.data)
-    ? listQ.data!.data
-    : (listQ.data?.data?.items ?? [])
+  const s = summaryQ.data?.data
+  const rawData = listQ.data?.data
+  const attendanceNote =
+    resolvedSubView.key === 'attendance' &&
+    rawData &&
+    !Array.isArray(rawData) &&
+    'data_source_note' in rawData
+      ? (rawData as ShiftAttendanceResponseDTO).data_source_note
+      : null
+
+  const rows = extractDashboardRows<Record<string, unknown>>(rawData)
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
           label={isRtl ? 'ورديات نشطة الآن' : 'Active Shifts'}
-          value={Number(s.active_shifts_count ?? 0)}
+          value={s ? s.active_shifts.toLocaleString() : '—'}
           icon={<Users className="h-4 w-4" />}
         />
         <MetricCard
           label={isRtl ? 'ورديات مجدولة قادمة' : 'Upcoming Scheduled'}
-          value={Number(s.upcoming_shifts_count ?? 0)}
+          value={s ? s.upcoming_scheduled.toLocaleString() : '—'}
           icon={<CalendarClock className="h-4 w-4" />}
         />
         <MetricCard
-          label={isRtl ? 'استثناءات الورديات' : 'Shift Exceptions'}
-          value={Number(s.exception_shifts_count ?? 0)}
+          label={isRtl ? 'مكتملة / مسلمة' : 'Ended / Handed Over'}
+          value={s ? `${s.ended_shifts} / ${s.handed_over_shifts}` : '—'}
+          icon={<CheckCircle2 className="h-4 w-4" />}
+        />
+        <MetricCard
+          label={isRtl ? 'إنهاء إجباري' : 'Force-Ended Exceptions'}
+          value={s ? s.force_ended_shifts.toLocaleString() : '—'}
           icon={<AlertOctagon className="h-4 w-4" />}
         />
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {canActive && (
-          <Button size="sm" variant={subView === 'active' ? 'default' : 'outline'} onClick={() => setSubView('active')}>
-            {isRtl ? 'النشطة' : 'Active'}
-          </Button>
-        )}
-        {canSchedule && (
-          <Button size="sm" variant={subView === 'upcoming' ? 'default' : 'outline'} onClick={() => setSubView('upcoming')}>
-            {isRtl ? 'المجدولة' : 'Upcoming'}
-          </Button>
-        )}
-        {canAttendance && (
-          <Button size="sm" variant={subView === 'attendance' ? 'default' : 'outline'} onClick={() => setSubView('attendance')}>
-            {isRtl ? 'الحضور' : 'Attendance'}
-          </Button>
-        )}
-        {canExceptions && (
-          <Button size="sm" variant={subView === 'exceptions' ? 'default' : 'outline'} onClick={() => setSubView('exceptions')}>
-            {isRtl ? 'الاستثناءات' : 'Exceptions'}
-          </Button>
-        )}
-        {canReconciliation && (
-          <Button size="sm" variant={subView === 'reconciliation' ? 'default' : 'outline'} onClick={() => setSubView('reconciliation')}>
-            {isRtl ? 'التسوية' : 'Reconciliation'}
-          </Button>
-        )}
+        {subViewConfigs
+          .filter((c) => c.perm)
+          .map((c) => (
+            <Button
+              key={c.key}
+              size="sm"
+              variant={resolvedSubView.key === c.key ? 'default' : 'outline'}
+              onClick={() => setActiveSubView(c.key)}
+            >
+              {isRtl ? c.ar : c.en}
+            </Button>
+          ))}
       </div>
 
-      {activeCfg.perm ? (
+      {attendanceNote && (
+        <div className="rounded-lg border border-border bg-card/60 px-3.5 py-2 text-[11px] text-muted-foreground">
+          {attendanceNote}
+        </div>
+      )}
+
+      {resolvedSubView.perm ? (
         <DashboardDataTable
           columns={columns}
           data={rows}
           isLoading={listQ.isLoading}
+          isFetching={listQ.isFetching}
+          error={listQ.error}
+          onRetry={() => void listQ.refetch()}
           pagination={listQ.data?.pagination}
           onPageChange={setPage}
         />

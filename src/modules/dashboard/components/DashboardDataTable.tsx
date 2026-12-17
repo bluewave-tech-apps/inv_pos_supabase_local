@@ -1,13 +1,20 @@
 import {
+  type ColumnDef,
   flexRender,
   getCoreRowModel,
   getSortedRowModel,
-  useReactTable,
-  type ColumnDef,
   type SortingState,
+  useReactTable,
 } from '@tanstack/react-table'
+import {
+  AlertCircle,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  RefreshCw,
+} from 'lucide-react'
 import { useState } from 'react'
-import { ArrowUpDown, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Table,
@@ -25,6 +32,10 @@ interface DashboardDataTableProps<TData extends object> {
   columns: ColumnDef<TData, unknown>[]
   data: TData[]
   isLoading?: boolean
+  isFetching?: boolean
+  error?: Error | null
+  onRetry?: () => void
+  onRowClick?: (row: TData) => void
   pagination?: DashboardPaginationMeta | null
   onPageChange?: (page: number) => void
   emptyEn?: string
@@ -35,6 +46,10 @@ export function DashboardDataTable<TData extends object>({
   columns,
   data,
   isLoading = false,
+  isFetching = false,
+  error = null,
+  onRetry,
+  onRowClick,
   pagination,
   onPageChange,
   emptyEn,
@@ -52,11 +67,35 @@ export function DashboardDataTable<TData extends object>({
     getSortedRowModel: getSortedRowModel(),
   })
 
-  if (isLoading) {
+  if (isLoading && data.length === 0) {
     return (
       <div className="flex items-center justify-center gap-2 rounded-md border border-border bg-card py-10 text-xs text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
         <span>{isRtl ? 'جارٍ التحميل...' : 'Loading operational data...'}</span>
+      </div>
+    )
+  }
+
+  if (error && data.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/5 py-8 text-center">
+        <AlertCircle className="h-6 w-6 text-rose-400" />
+        <p className="max-w-md text-xs text-foreground">
+          {error.message ||
+            (isRtl ? 'تعذر تحميل البيانات التشغيلية.' : 'Failed to load operational data.')}
+        </p>
+        {onRetry && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={onRetry}
+            className="h-7 gap-1.5 text-xs"
+          >
+            <RefreshCw className="h-3 w-3" />
+            {isRtl ? 'إعادة المحاولة' : 'Retry'}
+          </Button>
+        )}
       </div>
     )
   }
@@ -67,6 +106,13 @@ export function DashboardDataTable<TData extends object>({
 
   return (
     <div className="space-y-3">
+      {isFetching && (
+        <div className="flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground">
+          <Loader2 className="h-3 w-3 animate-spin text-primary-text" />
+          <span>{isRtl ? 'جارٍ التحديث...' : 'Refreshing...'}</span>
+        </div>
+      )}
+
       <Table>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
@@ -79,19 +125,13 @@ export function DashboardDataTable<TData extends object>({
                       <button
                         type="button"
                         onClick={header.column.getToggleSortingHandler()}
-                        className="inline-flex items-center gap-1 hover:text-foreground cursor-pointer"
+                        className="inline-flex cursor-pointer items-center gap-1 hover:text-foreground"
                       >
-                        {flexRender(
-                          header.column.columnDef.header,
-                          header.getContext(),
-                        )}
+                        {flexRender(header.column.columnDef.header, header.getContext())}
                         <ArrowUpDown className="h-3 w-3 opacity-50" />
                       </button>
                     ) : (
-                      flexRender(
-                        header.column.columnDef.header,
-                        header.getContext(),
-                      )
+                      flexRender(header.column.columnDef.header, header.getContext())
                     )}
                   </TableHead>
                 )
@@ -101,7 +141,13 @@ export function DashboardDataTable<TData extends object>({
         </TableHeader>
         <TableBody>
           {table.getRowModel().rows.map((row) => (
-            <TableRow key={row.id}>
+            <TableRow
+              key={row.id}
+              onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+              className={
+                onRowClick ? 'cursor-pointer transition-colors hover:bg-muted/50' : undefined
+              }
+            >
               {row.getVisibleCells().map((cell) => (
                 <TableCell key={cell.id} className="px-3 py-2">
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}

@@ -89,6 +89,7 @@ export class DashboardOverviewRepository {
     const brScopeShift = buildBranchScopeSql('sh.branch_id', ctx)
     const whScopeCount = buildWarehouseScopeSql('ics.warehouse_id', 'w.branch_id', ctx)
     const poDateFilter = buildDateRangeSql('po.order_date', ctx.requestedFilters.dateFrom, ctx.requestedFilters.dateTo)
+    const regDateFilter = buildDateRangeSql('rs.opened_at', ctx.requestedFilters.dateFrom, ctx.requestedFilters.dateTo)
 
     const [prodRows, invRows, incomingRows, poRows, posRows, scRows] = await Promise.all([
       prisma.$queryRaw<
@@ -263,6 +264,7 @@ export class DashboardOverviewRepository {
               AND rs.cash_variance <> 0
               AND rs.status IN ('CLOSED', 'PENDING_VARIANCE_APPROVAL', 'FORCE_CLOSED')
               AND ${brScopeReg}
+              AND ${regDateFilter}
           ) AS cash_discrepancies
       `),
 
@@ -365,6 +367,14 @@ export class DashboardOverviewRepository {
     const brScopeReg = buildBranchScopeSql('rs.branch_id', ctx)
     const whScopeCount = buildWarehouseScopeSql('ics.warehouse_id', 'w.branch_id', ctx)
     const whScopeTransfer = buildWarehouseScopeSql('it.source_warehouse_id', 'sw.branch_id', ctx)
+    const dateFilter = buildDateRangeSql(
+      'occurred_at',
+      ctx.requestedFilters.dateFrom,
+      ctx.requestedFilters.dateTo,
+    )
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (reference ILIKE ${`%${ctx.requestedFilters.search}%`} OR description ILIKE ${`%${ctx.requestedFilters.search}%`} OR domain ILIKE ${`%${ctx.requestedFilters.search}%`} OR event_type ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
 
     const rows = await prisma.$queryRaw<
       Array<{
@@ -673,6 +683,14 @@ export class DashboardOverviewRepository {
     const brScopeReg = buildBranchScopeSql('rs.branch_id', ctx)
     const whScopeCount = buildWarehouseScopeSql('ics.warehouse_id', 'w.branch_id', ctx)
     const whScopeTransfer = buildWarehouseScopeSql('it.source_warehouse_id', 'sw.branch_id', ctx)
+    const dateFilter = buildDateRangeSql(
+      'occurred_at',
+      ctx.requestedFilters.dateFrom,
+      ctx.requestedFilters.dateTo,
+    )
+    const searchCond = ctx.requestedFilters.search
+      ? Prisma.sql`AND (reference ILIKE ${`%${ctx.requestedFilters.search}%`} OR description ILIKE ${`%${ctx.requestedFilters.search}%`} OR domain ILIKE ${`%${ctx.requestedFilters.search}%`} OR event_type ILIKE ${`%${ctx.requestedFilters.search}%`})`
+      : Prisma.sql``
 
     const rows = await prisma.$queryRaw<
       Array<{
@@ -764,6 +782,8 @@ export class DashboardOverviewRepository {
       counted AS (
         SELECT *, COUNT(*) OVER()::bigint AS total_count
         FROM activity_union
+        WHERE ${dateFilter}
+        ${searchCond}
       )
       SELECT *
       FROM counted

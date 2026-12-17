@@ -1,12 +1,10 @@
-import { Download, RotateCcw, Search, SlidersHorizontal, Lock } from 'lucide-react'
+import { Download, Lock, RotateCcw, Search, SlidersHorizontal } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import AirtableBadge from '@/components/design-system/AirtableBadge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
+import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -14,8 +12,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import AirtableBadge from '@/components/design-system/AirtableBadge'
 import { useLanguage } from '@/lib/i18n/useLanguage'
+import { useDebouncedValue } from '../hooks/useDashboardApi'
 import { useDashboardFilterStore } from '../stores/dashboard-filter.store'
 import type { DashboardAuthorizationMetadata } from '../types/dashboard.types'
 
@@ -23,13 +21,10 @@ const WIDGET_CUSTOMIZATION_ITEMS = [
   { key: 'overview.kpis', en: 'Overview KPI Strip', ar: 'شريط مؤشرات النظرة العامة' },
   { key: 'overview.attention', en: 'Attention Alerts', ar: 'تنبيهات المتابعة' },
   { key: 'overview.activity', en: 'Recent Activity Feed', ar: 'سجل النشاط الأخير' },
+  { key: 'overview.trends', en: 'Operational Trends', ar: 'اتجاهات العمليات' },
 ]
 
-export function DashboardFilterBar({
-  authMeta,
-}: {
-  authMeta: DashboardAuthorizationMetadata
-}) {
+export function DashboardFilterBar({ authMeta }: { authMeta: DashboardAuthorizationMetadata }) {
   const { isRtl } = useLanguage()
   const {
     branchId,
@@ -51,6 +46,21 @@ export function DashboardFilterBar({
   const canFilter = authMeta.permissions['dashboard.filters.use']
   const canCustomize = authMeta.permissions['dashboard.customize']
   const canExport = authMeta.permissions['dashboard.export']
+
+  const [searchInput, setSearchInput] = useState(search)
+  const debouncedSearch = useDebouncedValue(searchInput, 350)
+
+  useEffect(() => {
+    if (debouncedSearch !== search) {
+      setSearch(debouncedSearch)
+    }
+  }, [debouncedSearch, search, setSearch])
+
+  useEffect(() => {
+    if (search === '') {
+      setSearchInput('')
+    }
+  }, [search])
 
   const visibleWarehouses = branchId
     ? authMeta.scope.allowed_warehouses.filter((w) => w.branch_id === branchId)
@@ -117,8 +127,8 @@ export function DashboardFilterBar({
           <div className="relative">
             <Search className="pointer-events-none absolute top-2.5 start-3 h-3.5 w-3.5 text-muted-foreground" />
             <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
               placeholder={isRtl ? 'بحث سريع...' : 'Quick search...'}
               className="h-9 rounded-full ps-8 text-xs"
             />
@@ -148,7 +158,10 @@ export function DashboardFilterBar({
             type="button"
             variant="outline"
             size="sm"
-            onClick={resetFilters}
+            onClick={() => {
+              setSearchInput('')
+              resetFilters()
+            }}
             className="h-9 gap-1.5 text-xs"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -159,12 +172,7 @@ export function DashboardFilterBar({
         {canCustomize && (
           <Popover>
             <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-9 gap-1.5 text-xs"
-              >
+              <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5 text-xs">
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 {isRtl ? 'تخصيص العرض' : 'Customize'}
               </Button>
@@ -175,12 +183,15 @@ export function DashboardFilterBar({
               </div>
               {WIDGET_CUSTOMIZATION_ITEMS.map((item) => {
                 const visible = !hiddenWidgets[item.key]
+                const checkboxId = `widget-toggle-${item.key}`
                 return (
                   <label
                     key={item.key}
+                    htmlFor={checkboxId}
                     className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
                   >
                     <Checkbox
+                      id={checkboxId}
                       checked={visible}
                       onCheckedChange={() => toggleWidget(item.key)}
                     />

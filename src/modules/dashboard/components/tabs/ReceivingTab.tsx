@@ -1,27 +1,39 @@
-import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Truck, AlertTriangle, ClipboardCheck } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { MetricCard } from '@/components/design-system/MetricCard'
+import { AlertTriangle, CheckCircle2, ClipboardCheck, Truck } from 'lucide-react'
+import { useMemo } from 'react'
 import AirtableBadge from '@/components/design-system/AirtableBadge'
+import { MetricCard } from '@/components/design-system/MetricCard'
+import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/lib/i18n/useLanguage'
-import { useDashboardQuery } from '../../hooks/useDashboardApi'
+import { extractDashboardRows, useDashboardQuery } from '../../hooks/useDashboardApi'
 import { useDashboardFilterStore } from '../../stores/dashboard-filter.store'
-import type { DashboardAuthorizationMetadata } from '../../types/dashboard.types'
+import type {
+  DashboardAuthorizationMetadata,
+  ReceivingInspectionRowDTO,
+  ReceivingLineBreakdownDTO,
+  ReceivingPendingRowDTO,
+  ReceivingSummaryDTO,
+  ReceivingSupplierVarianceRowDTO,
+} from '../../types/dashboard.types'
 import { DashboardDataTable } from '../DashboardDataTable'
 import { DashboardDeniedCard } from '../DashboardEmptyOrDenied'
 
-type RecSubView = 'pending' | 'history' | 'discrepancies' | 'inspection'
+type RecSubView = 'pending' | 'history' | 'discrepancies' | 'inspection' | 'supplier-variance'
 
-export function ReceivingTab({
-  authMeta,
-}: {
-  authMeta: DashboardAuthorizationMetadata
-}) {
+export function ReceivingTab({ authMeta }: { authMeta: DashboardAuthorizationMetadata }) {
   const { isRtl } = useLanguage()
-  const { branchId, warehouseId, dateFrom, dateTo, search, page, pageSize, setPage } =
-    useDashboardFilterStore()
-  const [subView, setSubView] = useState<RecSubView>('pending')
+  const {
+    branchId,
+    warehouseId,
+    dateFrom,
+    dateTo,
+    search,
+    page,
+    pageSize,
+    activeSubView,
+    setActiveSubView,
+    setPage,
+  } = useDashboardFilterStore()
 
   const canView = authMeta.permissions['dashboard.receiving.view']
   const canPending = authMeta.permissions['dashboard.receiving.pending.view']
@@ -29,6 +41,59 @@ export function ReceivingTab({
   const canDiscrepancies = authMeta.permissions['dashboard.receiving.discrepancies.view']
   const canInspection = authMeta.permissions['dashboard.receiving.inspection.view']
   const canPpv = authMeta.permissions['dashboard.purchasing.price_variance.view']
+
+  const subViewConfigs: Array<{
+    key: RecSubView
+    path: string
+    perm: boolean
+    en: string
+    ar: string
+  }> = useMemo(
+    () => [
+      {
+        key: 'pending',
+        path: '/api/dashboard/receiving/pending',
+        perm: canPending,
+        en: 'Pending',
+        ar: 'بانتظار الاستلام',
+      },
+      {
+        key: 'history',
+        path: '/api/dashboard/receiving/history',
+        perm: canHistory,
+        en: 'History',
+        ar: 'سجل الاستلام',
+      },
+      {
+        key: 'discrepancies',
+        path: '/api/dashboard/receiving/discrepancies',
+        perm: canDiscrepancies,
+        en: 'Discrepancies',
+        ar: 'الفروقات',
+      },
+      {
+        key: 'inspection',
+        path: '/api/dashboard/receiving/inspection',
+        perm: canInspection,
+        en: 'Inspection',
+        ar: 'الفحص النوعي',
+      },
+      {
+        key: 'supplier-variance',
+        path: '/api/dashboard/receiving/supplier-variance',
+        perm: canDiscrepancies,
+        en: 'Supplier Variance',
+        ar: 'فروقات الموردين',
+      },
+    ],
+    [canPending, canHistory, canDiscrepancies, canInspection],
+  )
+
+  const resolvedSubView = useMemo(() => {
+    const requested = subViewConfigs.find((c) => c.key === activeSubView)
+    if (requested?.perm) return requested
+    return subViewConfigs.find((c) => c.perm) ?? subViewConfigs[0]
+  }, [subViewConfigs, activeSubView])
 
   const filters = {
     branch_id: branchId || undefined,
@@ -40,129 +105,177 @@ export function ReceivingTab({
     page_size: pageSize,
   }
 
-  const summaryQ = useDashboardQuery<Record<string, any>>(
+  const summaryQ = useDashboardQuery<ReceivingSummaryDTO>(
     ['dashboard', 'receiving', 'summary'],
     '/api/dashboard/receiving/summary',
-    filters,
+    {
+      branch_id: branchId || undefined,
+      warehouse_id: warehouseId || undefined,
+      date_from: dateFrom || undefined,
+      date_to: dateTo || undefined,
+    },
     canView,
   )
 
-  const cfg: Record<RecSubView, { path: string; perm: boolean }> = {
-    pending: { path: '/api/dashboard/receiving/pending', perm: canPending },
-    history: { path: '/api/dashboard/receiving/history', perm: canHistory },
-    discrepancies: { path: '/api/dashboard/receiving/discrepancies', perm: canDiscrepancies },
-    inspection: { path: '/api/dashboard/receiving/inspection', perm: canInspection },
-  }
-  const activeCfg = cfg[subView]
-
-  const listQ = useDashboardQuery<{ items?: Array<Record<string, any>> } | Array<Record<string, any>>>(
-    ['dashboard', 'receiving', subView],
-    activeCfg.path,
+  const listQ = useDashboardQuery<
+    | ReceivingPendingRowDTO[]
+    | ReceivingLineBreakdownDTO[]
+    | ReceivingInspectionRowDTO[]
+    | ReceivingSupplierVarianceRowDTO[]
+  >(
+    ['dashboard', 'receiving', resolvedSubView.key],
+    resolvedSubView.path,
     filters,
-    canView && activeCfg.perm,
+    canView && resolvedSubView.perm,
   )
 
-  const columns = useMemo<ColumnDef<Record<string, any>, unknown>[]>(() => {
-    if (subView === 'pending') {
+  const columns = useMemo<ColumnDef<Record<string, unknown>, unknown>[]>(() => {
+    if (resolvedSubView.key === 'pending') {
       return [
         { accessorKey: 'po_number', header: isRtl ? 'أمر الشراء' : 'PO Number' },
         { accessorKey: 'supplier_name', header: isRtl ? 'المورد' : 'Supplier' },
         { accessorKey: 'warehouse_name', header: isRtl ? 'المخزن' : 'Warehouse' },
-        { accessorKey: 'expected_delivery_date', header: isRtl ? 'الموعد المتوقع' : 'Expected Date' },
-        { accessorKey: 'remaining_quantity', header: isRtl ? 'المتبقي للاستلام' : 'Remaining Qty' },
+        { accessorKey: 'product_name', header: isRtl ? 'الصنف' : 'Product' },
+        { accessorKey: 'ordered_quantity', header: isRtl ? 'مطلوب' : 'Ordered' },
+        { accessorKey: 'received_quantity', header: isRtl ? 'مستلم' : 'Received' },
+        { accessorKey: 'remaining_quantity', header: isRtl ? 'المتبقي' : 'Remaining' },
+        {
+          accessorKey: 'expected_delivery_date',
+          header: isRtl ? 'الموعد المتوقع' : 'Expected Date',
+          cell: ({ row }) => String(row.original.expected_delivery_date ?? '—'),
+        },
       ]
     }
-    if (subView === 'inspection') {
+    if (resolvedSubView.key === 'inspection') {
       return [
         { accessorKey: 'receipt_number', header: isRtl ? 'رقم الاستلام' : 'Receipt #' },
+        { accessorKey: 'warehouse_name', header: isRtl ? 'المخزن' : 'Warehouse' },
         { accessorKey: 'product_name', header: isRtl ? 'الصنف' : 'Product' },
+        { accessorKey: 'inspector_name', header: isRtl ? 'المفتش' : 'Inspector' },
+        { accessorKey: 'inspection_date', header: isRtl ? 'التاريخ' : 'Date' },
         {
-          accessorKey: 'inspection_status',
+          accessorKey: 'status',
           header: isRtl ? 'حالة الفحص' : 'Inspection',
           cell: ({ row }) => (
-            <AirtableBadge variant="amber">
-              {String(row.original.inspection_status ?? 'PENDING')}
-            </AirtableBadge>
+            <AirtableBadge variant="amber">{String(row.original.status ?? '')}</AirtableBadge>
           ),
         },
-        { accessorKey: 'received_base_quantity', header: isRtl ? 'المستلم' : 'Received Qty' },
+        { accessorKey: 'inspected_quantity', header: isRtl ? 'مفحوص' : 'Inspected' },
+        { accessorKey: 'accepted_quantity', header: isRtl ? 'مقبول' : 'Accepted' },
+        { accessorKey: 'rejected_quantity', header: isRtl ? 'مرفوض' : 'Rejected' },
+        { accessorKey: 'damaged_quantity', header: isRtl ? 'تالف' : 'Damaged' },
       ]
     }
-    const cols: ColumnDef<Record<string, any>, unknown>[] = [
+    if (resolvedSubView.key === 'supplier-variance') {
+      const cols: ColumnDef<Record<string, unknown>, unknown>[] = [
+        { accessorKey: 'supplier_name', header: isRtl ? 'المورد' : 'Supplier' },
+        { accessorKey: 'receipt_count', header: isRtl ? 'الاستلامات' : 'Receipts' },
+        { accessorKey: 'received_quantity', header: isRtl ? 'المستلم' : 'Received' },
+        { accessorKey: 'accepted_quantity', header: isRtl ? 'المقبول' : 'Accepted' },
+        { accessorKey: 'rejected_quantity', header: isRtl ? 'مرفوض' : 'Rejected' },
+        { accessorKey: 'damaged_quantity', header: isRtl ? 'تالف' : 'Damaged' },
+        {
+          accessorKey: 'acceptance_rate_percent',
+          header: isRtl ? 'نسبة القبول %' : 'Acceptance %',
+          cell: ({ row }) => `${row.original.acceptance_rate_percent ?? 100}%`,
+        },
+      ]
+      if (canPpv) {
+        cols.push({
+          accessorKey: 'net_price_variance_amount',
+          header: isRtl ? 'صافي فرق السعر' : 'Net Price Variance',
+          cell: ({ row }) => String(row.original.net_price_variance_amount ?? '0'),
+        })
+      }
+      return cols
+    }
+
+    const cols: ColumnDef<Record<string, unknown>, unknown>[] = [
       { accessorKey: 'receipt_number', header: isRtl ? 'رقم الإذن' : 'Receipt #' },
-      { accessorKey: 'po_number', header: isRtl ? 'أمر الشراء' : 'PO Number' },
+      { accessorKey: 'po_number', header: isRtl ? 'أمر الشراء' : 'PO #' },
       { accessorKey: 'supplier_name', header: isRtl ? 'المورد' : 'Supplier' },
-      { accessorKey: 'received_date', header: isRtl ? 'تاريخ الاستلام' : 'Received Date' },
-      { accessorKey: 'accepted_base_quantity', header: isRtl ? 'المقبول' : 'Accepted' },
-      { accessorKey: 'damaged_base_quantity', header: isRtl ? 'تالف' : 'Damaged' },
+      { accessorKey: 'warehouse_name', header: isRtl ? 'المخزن' : 'Warehouse' },
+      { accessorKey: 'received_date', header: isRtl ? 'تاريخ الاستلام' : 'Date' },
+      { accessorKey: 'ordered_quantity', header: isRtl ? 'مطلوب' : 'Ordered' },
+      { accessorKey: 'received_quantity', header: isRtl ? 'مستلم' : 'Received' },
+      { accessorKey: 'accepted_quantity', header: isRtl ? 'مقبول' : 'Accepted' },
+      { accessorKey: 'rejected_quantity', header: isRtl ? 'مرفوض' : 'Rejected' },
+      { accessorKey: 'damaged_quantity', header: isRtl ? 'تالف' : 'Damaged' },
+      { accessorKey: 'remaining_quantity', header: isRtl ? 'متبقي' : 'Remaining' },
     ]
     if (canPpv) {
       cols.push({
         accessorKey: 'price_variance_amount',
         header: isRtl ? 'فرق السعر' : 'Price Variance',
-        cell: ({ row }) => row.original.price_variance_amount ?? '0',
+        cell: ({ row }) => String(row.original.price_variance_amount ?? '0'),
       })
     }
     return cols
-  }, [subView, canPpv, isRtl])
+  }, [resolvedSubView.key, canPpv, isRtl])
 
   if (!canView) {
     return <DashboardDeniedCard permission="dashboard.receiving.view" />
   }
 
-  const s = summaryQ.data?.data ?? {}
-  const rows = Array.isArray(listQ.data?.data)
-    ? listQ.data!.data
-    : (listQ.data?.data?.items ?? [])
+  const s = summaryQ.data?.data
+  const rows = extractDashboardRows<Record<string, unknown>>(listQ.data?.data)
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
-          label={isRtl ? 'بانتظار الاستلام' : 'Pending Receipts'}
-          value={Number(s.pending_receipts_count ?? 0)}
+          label={isRtl ? 'بنود بانتظار الاستلام' : 'Awaiting PO Lines'}
+          value={
+            s
+              ? `${s.awaiting_po_lines} (${Number(s.awaiting_remaining_units).toLocaleString()} u)`
+              : '—'
+          }
           icon={<Truck className="h-4 w-4" />}
         />
         <MetricCard
-          label={isRtl ? 'فروقات وتلفيات الاستلام' : 'Discrepancy Lines'}
-          value={Number(s.discrepancy_lines_count ?? 0)}
-          icon={<AlertTriangle className="h-4 w-4" />}
+          label={isRtl ? 'إجمالي الإذونات / المرحلة' : 'Receipts (Posted / Total)'}
+          value={s ? `${s.posted_receipts} / ${s.total_receipts}` : '—'}
+          icon={<ClipboardCheck className="h-4 w-4" />}
         />
         <MetricCard
-          label={isRtl ? 'قيد الفحص النوعي' : 'Pending Inspection'}
-          value={Number(s.inspection_required_count ?? 0)}
-          icon={<ClipboardCheck className="h-4 w-4" />}
+          label={isRtl ? 'كميات مقبولة' : 'Accepted Qty'}
+          value={s ? Number(s.total_accepted_quantity).toLocaleString() : '—'}
+          icon={<CheckCircle2 className="h-4 w-4" />}
+        />
+        <MetricCard
+          label={isRtl ? 'مرفوض / تالف / حجر' : 'Rejected / Damaged / Quarantine'}
+          value={
+            s
+              ? `${Number(s.total_rejected_quantity)} / ${Number(s.total_damaged_quantity)} / ${Number(s.total_quarantine_quantity)}`
+              : '—'
+          }
+          icon={<AlertTriangle className="h-4 w-4" />}
         />
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {canPending && (
-          <Button size="sm" variant={subView === 'pending' ? 'default' : 'outline'} onClick={() => setSubView('pending')}>
-            {isRtl ? 'بانتظار الاستلام' : 'Pending'}
-          </Button>
-        )}
-        {canHistory && (
-          <Button size="sm" variant={subView === 'history' ? 'default' : 'outline'} onClick={() => setSubView('history')}>
-            {isRtl ? 'سجل الاستلام' : 'History'}
-          </Button>
-        )}
-        {canDiscrepancies && (
-          <Button size="sm" variant={subView === 'discrepancies' ? 'default' : 'outline'} onClick={() => setSubView('discrepancies')}>
-            {isRtl ? 'الفروقات' : 'Discrepancies'}
-          </Button>
-        )}
-        {canInspection && (
-          <Button size="sm" variant={subView === 'inspection' ? 'default' : 'outline'} onClick={() => setSubView('inspection')}>
-            {isRtl ? 'الفحص النوعي' : 'Inspection'}
-          </Button>
-        )}
+        {subViewConfigs
+          .filter((c) => c.perm)
+          .map((c) => (
+            <Button
+              key={c.key}
+              size="sm"
+              variant={resolvedSubView.key === c.key ? 'default' : 'outline'}
+              onClick={() => setActiveSubView(c.key)}
+            >
+              {isRtl ? c.ar : c.en}
+            </Button>
+          ))}
       </div>
 
-      {activeCfg.perm ? (
+      {resolvedSubView.perm ? (
         <DashboardDataTable
           columns={columns}
           data={rows}
           isLoading={listQ.isLoading}
+          isFetching={listQ.isFetching}
+          error={listQ.error}
+          onRetry={() => void listQ.refetch()}
           pagination={listQ.data?.pagination}
           onPageChange={setPage}
         />

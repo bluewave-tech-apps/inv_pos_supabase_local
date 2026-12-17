@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
 import { Download, Loader2 } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import AirtableBadge from '@/components/design-system/AirtableBadge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -17,21 +18,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import AirtableBadge from '@/components/design-system/AirtableBadge'
 import { useLanguage } from '@/lib/i18n/useLanguage'
-import {
-  EXPORT_DATASET_REGISTRY,
-  type DashboardExportDataset,
-} from '../schemas/dashboard-export.schema'
 import { useDashboardExport } from '../hooks/useDashboardApi'
+import {
+  type DashboardExportDataset,
+  EXPORT_DATASET_REGISTRY,
+} from '../schemas/dashboard-export.schema'
 import { useDashboardFilterStore } from '../stores/dashboard-filter.store'
 import type { DashboardAuthorizationMetadata } from '../types/dashboard.types'
 
-export function DashboardExportDialog({
-  authMeta,
-}: {
-  authMeta: DashboardAuthorizationMetadata
-}) {
+export function DashboardExportDialog({ authMeta }: { authMeta: DashboardAuthorizationMetadata }) {
   const { isRtl } = useLanguage()
   const {
     exportDialogOpen,
@@ -50,9 +46,7 @@ export function DashboardExportDialog({
       Object.entries(EXPORT_DATASET_REGISTRY) as Array<
         [DashboardExportDataset, (typeof EXPORT_DATASET_REGISTRY)[DashboardExportDataset]]
       >
-    ).filter(([, spec]) =>
-      spec.requiredPermissions.every((p) => authMeta.permissions[p]),
-    )
+    ).filter(([, spec]) => spec.requiredPermissions.every((p) => authMeta.permissions[p]))
   }, [authMeta])
 
   const [dataset, setDataset] = useState<DashboardExportDataset | ''>('')
@@ -89,15 +83,11 @@ export function DashboardExportDialog({
         columns: allowedColumns.map((c) => c.key),
       })
       toast.success(
-        isRtl
-          ? 'تم تصدير البيانات بنجاح'
-          : `Exported ${dataset} (${format.toUpperCase()})`,
+        isRtl ? 'تم تصدير البيانات بنجاح' : `Exported ${dataset} (${format.toUpperCase()})`,
       )
       setExportDialogOpen(false)
     } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : 'Export failed',
-      )
+      toast.error(err instanceof Error ? err.message : 'Export failed')
     }
   }
 
@@ -148,10 +138,7 @@ export function DashboardExportDialog({
               <label className="text-xs font-medium text-muted-foreground">
                 {isRtl ? 'الصيغة' : 'Format'}
               </label>
-              <Select
-                value={format}
-                onValueChange={(v) => setFormat(v as 'csv' | 'xlsx')}
-              >
+              <Select value={format} onValueChange={(v) => setFormat(v as 'csv' | 'xlsx')}>
                 <SelectTrigger className="h-9 text-xs">
                   <SelectValue />
                 </SelectTrigger>
