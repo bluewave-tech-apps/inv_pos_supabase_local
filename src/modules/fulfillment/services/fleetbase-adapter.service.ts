@@ -11,7 +11,6 @@
  */
 
 import { prisma } from '@/lib/db/prisma';
-import { Decimal } from 'decimal.js';
 import {
   FleetbaseDispatchRequestSchema,
   FleetbaseAssignDriverSchema,
@@ -23,9 +22,6 @@ import {
   FleetbasePlaceDTO,
   FleetbaseOrderSummaryDTO,
   FleetbaseLiveTrackingSnapshotDTO,
-  FleetbaseCustomerDTO,
-  FleetbaseServiceRateDTO,
-  FleetbaseServiceQuoteDTO,
 } from '../schemas/fleetbase-integration.schema';
 import { fleetbaseClientService } from './fleetbase-client.service';
 import { fleetbaseSyncService } from './fleetbase-sync.service';
@@ -335,7 +331,7 @@ export class FleetbaseAdapterService {
     }
 
     // 4. Construct entities list
-    const entities = shipment.items.map((it) => ({
+    const entities = shipment.items.map((it, idx) => ({
       name: `Item #${it.inventoryItemId}`,
       type: 'package',
       sku: `SKU-${it.inventoryItemId}`,
@@ -343,38 +339,12 @@ export class FleetbaseAdapterService {
       description: `Fulfillment line for shipment #${shipment.shipmentNumber}`,
     }));
 
-    const resolvedServiceType = validated.serviceType?.trim() || 'transport';
-    let resolvedQuoteId = validated.serviceQuoteId || null;
-    let effectiveFeeMajor =
-      validated.quotedAmountMajor !== undefined && validated.quotedAmountMajor !== null
-        ? Number(validated.quotedAmountMajor)
-        : null;
-    let effectiveCurrency = validated.quotedCurrency || null;
-
-    if (!resolvedQuoteId && validated.serviceRateId && pickupPlaceId && dropoffPlaceId) {
-      try {
-        const quotes = await fleetbaseClientService.getServiceQuotes({
-          pickup: pickupPlaceId,
-          dropoff: dropoffPlaceId,
-          serviceType: resolvedServiceType,
-        });
-        const matchedQuote = quotes.find((q) => q.service_rate === validated.serviceRateId);
-        if (matchedQuote) {
-          resolvedQuoteId = matchedQuote.id;
-          effectiveFeeMajor = matchedQuote.amount_major;
-          effectiveCurrency = matchedQuote.currency;
-        }
-      } catch (quoteErr) {
-        console.warn('[FleetbaseAdapter] On-the-fly quote lookup warning:', quoteErr);
-      }
-    }
-
     // 5. Create Order in Fleetbase via SDK
     let createdOrder: any = null;
     let trackingNumber: string | null = null;
     let trackingUrl: string | null = null;
     try {
-      const orderConfig = validated.orderConfigId || resolvedServiceType;
+      const orderConfig = validated.orderConfigId || 'transport';
 
       const orderPayload: Record<string, any> = {
         payload: {
@@ -384,33 +354,15 @@ export class FleetbaseAdapterService {
           entities,
         },
         order_config: orderConfig,
-        type: resolvedServiceType,
+        type: 'transport',
         notes: validated.notes || `Fulfillment Shipment #${shipment.shipmentNumber}`,
         meta: {
           shipmentId: shipment.id.toString(),
           shipmentNumber: shipment.shipmentNumber,
           fulfillmentId: shipment.fulfillmentId.toString(),
           companyId: companyIdBig.toString(),
-          ...(validated.fleetbaseCustomerId
-            ? { fleetbaseCustomerId: validated.fleetbaseCustomerId }
-            : {}),
-          ...(validated.fleetbaseCustomerName
-            ? { fleetbaseCustomerName: validated.fleetbaseCustomerName }
-            : {}),
-          ...(validated.serviceRateId ? { serviceRateId: validated.serviceRateId } : {}),
-          ...(validated.serviceRateName ? { serviceRateName: validated.serviceRateName } : {}),
-          ...(resolvedQuoteId ? { serviceQuoteId: resolvedQuoteId } : {}),
-          ...(effectiveFeeMajor !== null ? { quotedAmountMajor: effectiveFeeMajor } : {}),
-          ...(effectiveCurrency ? { quotedCurrency: effectiveCurrency } : {}),
         },
       };
-
-      if (validated.fleetbaseCustomerId) {
-        orderPayload.customer = validated.fleetbaseCustomerId;
-      }
-      if (resolvedQuoteId) {
-        orderPayload.service_quote = resolvedQuoteId;
-      }
 
       createdOrder = await fleetbaseClientService.createOrder(orderPayload);
       fleetbaseOrderId = createdOrder?.id || createdOrder?.getAttribute?.('id');
@@ -466,9 +418,6 @@ export class FleetbaseAdapterService {
           trackingNumber: trackingNumber || undefined,
           status: nextStatus,
           dispatchedAt: validated.autoDispatch ? new Date() : undefined,
-          ...(effectiveFeeMajor !== null && Number.isFinite(effectiveFeeMajor)
-            ? { deliveryFee: new Decimal(effectiveFeeMajor).toFixed(4) as any }
-            : {}),
         },
       });
 
@@ -487,14 +436,6 @@ export class FleetbaseAdapterService {
             pickupPlaceId,
             itemCount: shipment.items.length,
             orderConfig: validated.orderConfigId,
-            serviceType: resolvedServiceType,
-            fleetbaseCustomerId: validated.fleetbaseCustomerId ?? null,
-            fleetbaseCustomerName: validated.fleetbaseCustomerName ?? null,
-            serviceRateId: validated.serviceRateId ?? null,
-            serviceRateName: validated.serviceRateName ?? null,
-            serviceQuoteId: resolvedQuoteId,
-            quotedAmountMajor: effectiveFeeMajor,
-            quotedCurrency: effectiveCurrency,
           },
         },
       });
@@ -518,10 +459,6 @@ export class FleetbaseAdapterService {
       trackingUrl,
       destinationPlaceId: dropoffPlaceId,
       pickupPlaceId,
-      fleetbaseCustomerId: validated.fleetbaseCustomerId ?? null,
-      serviceRateId: validated.serviceRateId ?? null,
-      serviceQuoteId: resolvedQuoteId,
-      deliveryFee: effectiveFeeMajor,
       status: nextStatus,
       isExisting: false,
     };
@@ -799,40 +736,6 @@ export class FleetbaseAdapterService {
    */
   async getPlaces(query?: Record<string, any>): Promise<FleetbasePlaceDTO[]> {
     return await fleetbaseClientService.getPlaces(query);
-  }
-
-  /**
-   * Fetches active Fleetbase customers (contacts + active vendors)
-   */
-  async getActiveCustomers(query?: {
-    query?: string;
-    limit?: number;
-  }): Promise<FleetbaseCustomerDTO[]> {
-    return await fleetbaseClientService.getActiveCustomers(query);
-  }
-
-  /**
-   * Fetches Fleetbase service rates filtered by service type / order config
-   */
-  async getServiceRates(params?: {
-    serviceType?: string;
-    orderConfigId?: string;
-    serviceArea?: string;
-    zone?: string;
-  }): Promise<FleetbaseServiceRateDTO[]> {
-    return await fleetbaseClientService.getServiceRates(params);
-  }
-
-  /**
-   * Fetches preliminary Fleetbase service quotes for a pickup/dropoff pair
-   */
-  async getServiceQuotes(params: {
-    pickup: string;
-    dropoff: string;
-    serviceType?: string;
-    currency?: string;
-  }): Promise<FleetbaseServiceQuoteDTO[]> {
-    return await fleetbaseClientService.getServiceQuotes(params);
   }
 
   /**

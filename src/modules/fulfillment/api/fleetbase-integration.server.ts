@@ -68,81 +68,6 @@ export const getFleetbasePlacesFn = createServerFn({ method: 'GET' })
   });
 
 /**
- * Returns active Fleetbase customers (active customer contacts + active vendors)
- */
-export const getFleetbaseCustomersFn = createServerFn({ method: 'GET' })
-  .validator(
-    z
-      .object({
-        query: z.string().optional(),
-      })
-      .optional()
-  )
-  .handler(async ({ data }) => {
-    await requireAuthenticatedContext({
-      requiredPermission: 'sales.fulfillment.view',
-    });
-    const { fleetbaseAdapterService } = await import(
-      '../services/fleetbase-adapter.service'
-    );
-    return await fleetbaseAdapterService.getActiveCustomers(
-      data?.query ? { query: data.query } : {}
-    );
-  });
-
-/**
- * Returns Fleetbase service rates filtered by service type and/or order config
- */
-export const getFleetbaseServiceRatesFn = createServerFn({ method: 'GET' })
-  .validator(
-    z
-      .object({
-        serviceType: z.string().optional(),
-        orderConfigId: z.string().optional(),
-      })
-      .optional()
-  )
-  .handler(async ({ data }) => {
-    await requireAuthenticatedContext({
-      requiredPermission: 'sales.fulfillment.view',
-    });
-    const { fleetbaseAdapterService } = await import(
-      '../services/fleetbase-adapter.service'
-    );
-    return await fleetbaseAdapterService.getServiceRates({
-      serviceType: data?.serviceType,
-      orderConfigId: data?.orderConfigId,
-    });
-  });
-
-/**
- * Returns preliminary Fleetbase service quotes for a pickup/dropoff pair
- */
-export const getFleetbaseServiceQuotesFn = createServerFn({ method: 'GET' })
-  .validator(
-    z.object({
-      pickup: z.string().min(1),
-      dropoff: z.string().min(1),
-      serviceType: z.string().optional(),
-      currency: z.string().optional(),
-    })
-  )
-  .handler(async ({ data }) => {
-    await requireAuthenticatedContext({
-      requiredPermission: 'sales.fulfillment.view',
-    });
-    const { fleetbaseAdapterService } = await import(
-      '../services/fleetbase-adapter.service'
-    );
-    return await fleetbaseAdapterService.getServiceQuotes({
-      pickup: data.pickup,
-      dropoff: data.dropoff,
-      serviceType: data.serviceType,
-      currency: data.currency,
-    });
-  });
-
-/**
  * Returns live Fleetbase orders
  */
 export const getFleetbaseOrdersFn = createServerFn({ method: 'GET' })
@@ -216,23 +141,16 @@ export const approveAndDispatchToFleetbaseFn = createServerFn({ method: 'POST' }
       );
     }
 
-    // 2. Synchronize to Fleetbase with chosen customer, orderConfigId, service rate/quote, origin place, and optional dropoff place
+    // 2. Synchronize to Fleetbase with chosen orderConfigId, origin place, and optional dropoff place
     return await fleetbaseAdapterService.syncShipmentToFleetbase({
       companyId: companyIdStr,
       shipmentId: input.shipmentId,
       orderConfigId: input.orderConfigId,
-      fleetbaseCustomerId: input.fleetbaseCustomerId,
-      fleetbaseCustomerName: input.fleetbaseCustomerName,
       pickupPlaceId: input.pickupPlaceId,
       dropoffPlaceId: input.dropoffPlaceId,
       notes: input.notes,
       autoDispatch: input.autoDispatch,
-      serviceType: input.serviceType || 'transport',
-      serviceRateId: input.serviceRateId,
-      serviceRateName: input.serviceRateName,
-      serviceQuoteId: input.serviceQuoteId,
-      quotedAmountMajor: input.quotedAmountMajor,
-      quotedCurrency: input.quotedCurrency,
+      serviceType: 'transport',
     });
   });
 

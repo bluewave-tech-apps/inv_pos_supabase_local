@@ -27,19 +27,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { MapPin, Search, Truck, UserCheck, Workflow, Tag, X } from 'lucide-react';
+import { MapPin, Search, Truck, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { createShipmentFn } from '../../api/shipment-management.server';
-import {
-  getFleetbasePlacesFn,
-  getFleetbaseCustomersFn,
-  getFleetbaseOrderConfigsFn,
-  getFleetbaseServiceRatesFn,
-} from '../../api/fleetbase-integration.server';
-import {
-  extractGeoPoint,
-  partitionCustomerPlaces,
-} from '../../utils/fleetbase-status';
+import { getFleetbasePlacesFn } from '../../api/fleetbase-integration.server';
+import { extractGeoPoint } from '../../utils/fleetbase-status';
 import type { ShipmentType } from '../../types/fulfillment.types';
 
 export interface DefaultShippingAddressInput {
@@ -74,8 +66,6 @@ interface CreateShipmentModalProps {
   onCreated?: (shipment: CreatedShipmentSummary) => void;
 }
 
-const NO_SELECTION_VALUE = '__none__';
-
 export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
   isOpen,
   fulfillmentId,
@@ -106,70 +96,12 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
   const [longitude, setLongitude] = useState<number | null>(null);
   const [fleetbaseDropoffPlaceId, setFleetbaseDropoffPlaceId] = useState<string>('');
   const [placeSearch, setPlaceSearch] = useState('');
-  const [fleetbaseCustomerId, setFleetbaseCustomerId] = useState<string>('');
-  const [customerSearch, setCustomerSearch] = useState('');
-  const [fleetbaseOrderConfigId, setFleetbaseOrderConfigId] = useState<string>('');
-  const [fleetbaseServiceRateId, setFleetbaseServiceRateId] = useState<string>('');
 
   const { data: fleetbasePlaces = [], isLoading: isLoadingPlaces } = useQuery({
     queryKey: ['fleetbase-places'],
     queryFn: () => getFleetbasePlacesFn(),
     enabled: isOpen,
   });
-
-  const { data: fleetbaseCustomers = [], isLoading: isLoadingCustomers } = useQuery({
-    queryKey: ['fleetbase-customers'],
-    queryFn: () => getFleetbaseCustomersFn(),
-    enabled: isOpen && shipmentType !== 'CUSTOMER_PICKUP',
-  });
-
-  const { data: orderConfigs = [], isLoading: isLoadingConfigs } = useQuery({
-    queryKey: ['fleetbase-order-configs'],
-    queryFn: () => getFleetbaseOrderConfigsFn(),
-    enabled: isOpen && shipmentType !== 'CUSTOMER_PICKUP',
-  });
-
-  const selectedOrderConfigObj = useMemo(
-    () => orderConfigs.find((c) => c.id === fleetbaseOrderConfigId) || null,
-    [orderConfigs, fleetbaseOrderConfigId]
-  );
-
-  const selectedServiceType = selectedOrderConfigObj?.key || undefined;
-
-  const { data: serviceRates = [], isLoading: isLoadingRates } = useQuery({
-    queryKey: ['fleetbase-service-rates', selectedServiceType || '', fleetbaseOrderConfigId || ''],
-    queryFn: () =>
-      getFleetbaseServiceRatesFn({
-        data: {
-          serviceType: selectedServiceType,
-          orderConfigId: fleetbaseOrderConfigId || undefined,
-        },
-      }),
-    enabled: isOpen && shipmentType !== 'CUSTOMER_PICKUP' && Boolean(fleetbaseOrderConfigId),
-  });
-
-  const filteredCustomers = useMemo(() => {
-    const q = customerSearch.trim().toLowerCase();
-    if (!q) return fleetbaseCustomers;
-    return fleetbaseCustomers.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        (c.business_name || '').toLowerCase().includes(q) ||
-        (c.title || '').toLowerCase().includes(q) ||
-        (c.phone || '').toLowerCase().includes(q) ||
-        (c.email || '').toLowerCase().includes(q)
-    );
-  }, [fleetbaseCustomers, customerSearch]);
-
-  const selectedCustomerObj = useMemo(
-    () => fleetbaseCustomers.find((c) => c.id === fleetbaseCustomerId) || null,
-    [fleetbaseCustomers, fleetbaseCustomerId]
-  );
-
-  const selectedServiceRateObj = useMemo(
-    () => serviceRates.find((r) => r.id === fleetbaseServiceRateId) || null,
-    [serviceRates, fleetbaseServiceRateId]
-  );
 
   const filteredPlaces = useMemo(() => {
     const q = placeSearch.trim().toLowerCase();
@@ -182,24 +114,6 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
         (p.street1 || '').toLowerCase().includes(q)
     );
   }, [fleetbasePlaces, placeSearch]);
-
-  const { customerPlaces, otherPlaces } = useMemo(() => {
-    const q = placeSearch.trim().toLowerCase();
-    const { customerPlaces: rawCustPlaces, otherPlaces: rawOther } = partitionCustomerPlaces(
-      selectedCustomerObj,
-      filteredPlaces
-    );
-    const matchedCustPlaces = !q
-      ? rawCustPlaces
-      : rawCustPlaces.filter(
-          (p) =>
-            (p.name || '').toLowerCase().includes(q) ||
-            (p.address || '').toLowerCase().includes(q) ||
-            (p.city || '').toLowerCase().includes(q) ||
-            (p.street1 || '').toLowerCase().includes(q)
-        );
-    return { customerPlaces: matchedCustPlaces, otherPlaces: rawOther };
-  }, [selectedCustomerObj, filteredPlaces, placeSearch]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -220,39 +134,11 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
     setLongitude(null);
     setFleetbaseDropoffPlaceId('');
     setPlaceSearch('');
-    setFleetbaseCustomerId('');
-    setCustomerSearch('');
-    setFleetbaseOrderConfigId('');
-    setFleetbaseServiceRateId('');
   }, [isOpen, fulfillmentId, defaultAddress]);
-
-  const handleSelectOrderConfig = (configId: string) => {
-    if (!configId || configId === NO_SELECTION_VALUE) {
-      setFleetbaseOrderConfigId('');
-      setFleetbaseServiceRateId('');
-      return;
-    }
-    setFleetbaseOrderConfigId(configId);
-    setFleetbaseServiceRateId('');
-  };
-
-  const handleSelectServiceRate = (rateId: string) => {
-    if (!rateId || rateId === NO_SELECTION_VALUE) {
-      setFleetbaseServiceRateId('');
-      return;
-    }
-    setFleetbaseServiceRateId(rateId);
-    const rate = serviceRates.find((r) => r.id === rateId);
-    if (rate && Number.isFinite(rate.base_fee_major)) {
-      setDeliveryFee(rate.base_fee_major.toFixed(2));
-    }
-  };
 
   const handleSelectFleetbasePlace = (placeId: string) => {
     if (!placeId) return;
-    const place =
-      customerPlaces.find((p) => p.id === placeId) ||
-      fleetbasePlaces.find((p) => p.id === placeId);
+    const place = fleetbasePlaces.find((p) => p.id === placeId);
     if (!place) return;
 
     const geo = extractGeoPoint(place.location);
@@ -287,16 +173,6 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
             carrierCode: carrierCode.trim() || undefined,
             deliveryFee: Math.max(0, Number(deliveryFee) || 0),
             fleetbaseDropoffPlaceId: fleetbaseDropoffPlaceId || undefined,
-            fleetbaseCustomerId: fleetbaseCustomerId || undefined,
-            fleetbaseCustomerName: selectedCustomerObj?.name || undefined,
-            fleetbaseOrderConfigId: fleetbaseOrderConfigId || undefined,
-            fleetbaseServiceType: selectedServiceType || undefined,
-            fleetbaseServiceRateId: fleetbaseServiceRateId || undefined,
-            fleetbaseServiceRateName: selectedServiceRateObj?.service_name || undefined,
-            fleetbaseServiceRateFeeMajor: selectedServiceRateObj
-              ? selectedServiceRateObj.base_fee_major
-              : undefined,
-            fleetbaseServiceRateCurrency: selectedServiceRateObj?.currency || undefined,
             notes: notes.trim() || undefined,
             addressSnapshot: {
               recipientName: recipientName.trim(),
@@ -441,181 +317,6 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
           </div>
 
           {shipmentType !== 'CUSTOMER_PICKUP' && (
-            <div className="rounded-lg border bg-blue-50/30 border-blue-200/70 p-3 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <Label className="text-xs font-semibold flex items-center gap-1.5">
-                  <UserCheck className="h-3.5 w-3.5 text-blue-600" />
-                  {t('components.createShipmentModal.fleetbaseCustomerSectionTitle')}
-                </Label>
-                {selectedCustomerObj && (
-                  <div className="flex items-center gap-1.5">
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200"
-                    >
-                      {t('components.createShipmentModal.activeBadge')} • {selectedCustomerObj.name}
-                    </Badge>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground"
-                      onClick={() => setFleetbaseCustomerId('')}
-                      title={t('components.createShipmentModal.clearCustomerTooltip')}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div className="relative">
-                  <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-                  <Input
-                    placeholder={t('components.createShipmentModal.customerSearchPlaceholder')}
-                    value={customerSearch}
-                    onChange={(e) => setCustomerSearch(e.target.value)}
-                    className="h-9 ps-8 text-xs"
-                  />
-                </div>
-                <Select
-                  value={fleetbaseCustomerId || NO_SELECTION_VALUE}
-                  onValueChange={(val) =>
-                    setFleetbaseCustomerId(val === NO_SELECTION_VALUE ? '' : val)
-                  }
-                  disabled={isLoadingCustomers}
-                >
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue
-                      placeholder={
-                        isLoadingCustomers
-                          ? t('components.createShipmentModal.loadingCustomers')
-                          : t('components.createShipmentModal.chooseCustomer', {
-                              count: filteredCustomers.length,
-                            })
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NO_SELECTION_VALUE} className="text-xs text-muted-foreground">
-                      {t('components.createShipmentModal.noCustomerSelected')}
-                    </SelectItem>
-                    {filteredCustomers.map((cust) => (
-                      <SelectItem key={cust.id} value={cust.id} className="text-xs">
-                        <span className="font-medium">{cust.name}</span>
-                        {(cust.business_name || cust.phone || cust.email) && (
-                          <span className="text-muted-foreground ms-1.5 text-[10px]" dir="ltr">
-                            • {[cust.business_name, cust.phone || cust.email].filter(Boolean).join(' • ')}
-                          </span>
-                        )}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-medium flex items-center gap-1 text-muted-foreground">
-                    <Workflow className="h-3 w-3 text-blue-600" />
-                    {t('components.createShipmentModal.serviceTypeLabel')}
-                  </Label>
-                  <Select
-                    value={fleetbaseOrderConfigId || NO_SELECTION_VALUE}
-                    onValueChange={handleSelectOrderConfig}
-                    disabled={isLoadingConfigs}
-                  >
-                    <SelectTrigger className="h-9 text-xs">
-                      <SelectValue
-                        placeholder={
-                          isLoadingConfigs
-                            ? t('components.createShipmentModal.loadingOrderConfigs')
-                            : t('components.createShipmentModal.serviceTypePlaceholder')
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NO_SELECTION_VALUE} className="text-xs text-muted-foreground">
-                        {t('components.createShipmentModal.noOrderConfigSelected')}
-                      </SelectItem>
-                      {orderConfigs.map((cfg) => (
-                        <SelectItem key={cfg.id} value={cfg.id} className="text-xs">
-                          <span className="font-medium">{cfg.name}</span>
-                          <span className="text-muted-foreground ms-1.5 font-mono text-[10px]" dir="ltr">
-                            ({cfg.key})
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-medium flex items-center gap-1 text-muted-foreground">
-                    <Tag className="h-3 w-3 text-emerald-600" />
-                    {t('components.createShipmentModal.serviceRateLabel')}
-                  </Label>
-                  <Select
-                    value={fleetbaseServiceRateId || NO_SELECTION_VALUE}
-                    onValueChange={handleSelectServiceRate}
-                    disabled={!fleetbaseOrderConfigId || isLoadingRates}
-                  >
-                    <SelectTrigger className="h-9 text-xs">
-                      <SelectValue
-                        placeholder={
-                          !fleetbaseOrderConfigId
-                            ? t('components.createShipmentModal.selectServiceTypeFirst')
-                            : isLoadingRates
-                              ? t('components.createShipmentModal.loadingServiceRates')
-                              : serviceRates.length === 0
-                                ? t('components.createShipmentModal.noServiceRatesForType')
-                                : t('components.createShipmentModal.chooseServiceRate', {
-                                    count: serviceRates.length,
-                                  })
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NO_SELECTION_VALUE} className="text-xs text-muted-foreground">
-                        {t('components.createShipmentModal.noServiceRateSelected')}
-                      </SelectItem>
-                      {serviceRates.map((rate) => (
-                        <SelectItem key={rate.id} value={rate.id} className="text-xs">
-                          <span className="font-medium">{rate.service_name}</span>
-                          <span className="text-muted-foreground ms-1.5 font-mono text-[10px]" dir="ltr">
-                            • {rate.base_fee_major.toFixed(2)} {rate.currency}
-                            {rate.rate_calculation_method ? ` (${rate.rate_calculation_method})` : ''}
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              {selectedServiceRateObj && (
-                <div className="text-[11px] rounded bg-white/80 border border-blue-100 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
-                  <span>
-                    <strong className="text-foreground">{selectedServiceRateObj.service_name}</strong>
-                    {selectedServiceRateObj.duration_terms
-                      ? ` • ${selectedServiceRateObj.duration_terms}`
-                      : ''}
-                    {selectedServiceRateObj.estimated_days != null && selectedServiceRateObj.estimated_days > 0
-                      ? ` • ${t('components.createShipmentModal.estimatedDays', {
-                          days: selectedServiceRateObj.estimated_days,
-                        })}`
-                      : ''}
-                  </span>
-                  <span className="font-mono font-semibold text-emerald-700" dir="ltr">
-                    {selectedServiceRateObj.base_fee_major.toFixed(2)} {selectedServiceRateObj.currency}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {shipmentType !== 'CUSTOMER_PICKUP' && (
             <div className="rounded-lg border bg-muted/25 p-3 space-y-2.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <Label className="text-xs font-semibold flex items-center gap-1.5">
@@ -677,54 +378,22 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
                     />
                   </SelectTrigger>
                   <SelectContent>
-                    {customerPlaces.length > 0 && (
-                      <>
-                        <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-blue-700 bg-blue-50/70 rounded">
-                          {t('components.createShipmentModal.customerPlacesGroup')}
-                        </div>
-                        {customerPlaces.map((place) => {
-                          const geo = extractGeoPoint(place.location);
-                          return (
-                            <SelectItem key={`cust-${place.id}`} value={place.id} className="text-xs">
-                              <span className="font-medium">
-                                {place.name || place.address || place.id}
-                              </span>
-                              <span className="text-muted-foreground ms-1.5 text-[10px]" dir="ltr">
-                                • {place.city || place.province || 'EG'}
-                                {geo
-                                  ? ` (${geo.latitude.toFixed(4)}, ${geo.longitude.toFixed(4)})`
-                                  : ''}
-                              </span>
-                            </SelectItem>
-                          );
-                        })}
-                      </>
-                    )}
-                    {otherPlaces.length > 0 && (
-                      <>
-                        {customerPlaces.length > 0 && (
-                          <div className="px-2 py-1 mt-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground bg-muted/50 rounded">
-                            {t('components.createShipmentModal.allPlacesGroup')}
-                          </div>
-                        )}
-                        {otherPlaces.map((place) => {
-                          const geo = extractGeoPoint(place.location);
-                          return (
-                            <SelectItem key={place.id} value={place.id} className="text-xs">
-                              <span className="font-medium">
-                                {place.name || place.address || place.id}
-                              </span>
-                              <span className="text-muted-foreground ms-1.5 text-[10px]" dir="ltr">
-                                • {place.city || place.province || 'EG'}
-                                {geo
-                                  ? ` (${geo.latitude.toFixed(4)}, ${geo.longitude.toFixed(4)})`
-                                  : ''}
-                              </span>
-                            </SelectItem>
-                          );
-                        })}
-                      </>
-                    )}
+                    {filteredPlaces.map((place) => {
+                      const geo = extractGeoPoint(place.location);
+                      return (
+                        <SelectItem key={place.id} value={place.id} className="text-xs">
+                          <span className="font-medium">
+                            {place.name || place.address || place.id}
+                          </span>
+                          <span className="text-muted-foreground ms-1.5 text-[10px]" dir="ltr">
+                            • {place.city || place.province || 'EG'}
+                            {geo
+                              ? ` (${geo.latitude.toFixed(4)}, ${geo.longitude.toFixed(4)})`
+                              : ''}
+                          </span>
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>

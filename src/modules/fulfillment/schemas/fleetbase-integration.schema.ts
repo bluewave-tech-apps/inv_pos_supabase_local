@@ -19,13 +19,6 @@ export const FleetbaseDispatchRequestSchema = z.object({
   autoDispatch: z.boolean().default(false),
   pickupPlaceId: z.string().optional().nullable(),
   dropoffPlaceId: z.string().optional().nullable(),
-  fleetbaseCustomerId: z.string().optional().nullable(),
-  fleetbaseCustomerName: z.string().optional().nullable(),
-  serviceRateId: z.string().optional().nullable(),
-  serviceRateName: z.string().optional().nullable(),
-  serviceQuoteId: z.string().optional().nullable(),
-  quotedAmountMajor: z.number().min(0).optional().nullable(),
-  quotedCurrency: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
 });
 
@@ -108,62 +101,6 @@ export const FleetbasePlaceSchema = z.object({
   type: z.string().optional().nullable(),
   created_at: z.string().optional().nullable(),
   updated_at: z.string().optional().nullable(),
-});
-
-// =============================================================================
-// Active Customers, Service Rates & Quotes Schemas
-// =============================================================================
-
-export const FleetbaseCustomerSchema = z.object({
-  id: z.string(),
-  customer_id: z.string().optional().nullable(),
-  kind: z.enum(['contact', 'vendor']),
-  name: z.string(),
-  title: z.string().optional().nullable(),
-  business_name: z.string().optional().nullable(),
-  email: z.string().optional().nullable(),
-  phone: z.string().optional().nullable(),
-  status: z.string().default('active'),
-  type: z.string().optional().nullable(),
-  place: FleetbasePlaceSchema.optional().nullable(),
-  places: z.array(FleetbasePlaceSchema).optional().default([]),
-});
-
-export const FleetbaseServiceRateSchema = z.object({
-  id: z.string(),
-  order_config: z.string().optional().nullable(),
-  service_name: z.string(),
-  service_type: z.string(),
-  base_fee: z.number().default(0),
-  base_fee_major: z.number().default(0),
-  currency: z.string().default('EGP'),
-  rate_calculation_method: z.string().optional().nullable(),
-  duration_terms: z.string().optional().nullable(),
-  estimated_days: z.number().optional().nullable(),
-  max_distance: z.number().optional().nullable(),
-  max_distance_unit: z.string().optional().nullable(),
-  service_area: z.string().optional().nullable(),
-  zone: z.string().optional().nullable(),
-});
-
-export const FleetbaseServiceQuoteItemSchema = z.object({
-  amount: z.number(),
-  amount_major: z.number(),
-  currency: z.string().default('EGP'),
-  details: z.string().optional().nullable(),
-  code: z.string().optional().nullable(),
-});
-
-export const FleetbaseServiceQuoteSchema = z.object({
-  id: z.string(),
-  service_rate: z.string().optional().nullable(),
-  service_rate_name: z.string().optional().nullable(),
-  service_name: z.string().optional().nullable(),
-  amount: z.number(),
-  amount_major: z.number(),
-  currency: z.string().default('EGP'),
-  request_id: z.string().optional().nullable(),
-  items: z.array(FleetbaseServiceQuoteItemSchema).optional().default([]),
 });
 
 // =============================================================================
@@ -270,14 +207,6 @@ export const FleetbaseApproveAndDispatchSchema = z.object({
   companyId: z.string().min(1, 'Company ID is required'),
   shipmentId: z.string().min(1, 'Shipment ID is required'),
   orderConfigId: z.string().min(1, 'Fleetbase Order Type is required'),
-  fleetbaseCustomerId: z.string().min(1, 'Active Fleetbase customer is required'),
-  fleetbaseCustomerName: z.string().optional().nullable(),
-  serviceType: z.string().optional().nullable(),
-  serviceRateId: z.string().optional().nullable(),
-  serviceRateName: z.string().optional().nullable(),
-  serviceQuoteId: z.string().optional().nullable(),
-  quotedAmountMajor: z.number().min(0).optional().nullable(),
-  quotedCurrency: z.string().optional().nullable(),
   pickupPlaceId: z.string().optional().nullable(),
   dropoffPlaceId: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
@@ -350,10 +279,6 @@ export type FleetbaseDriverTelemetry = z.infer<typeof FleetbaseDriverTelemetrySc
 export type FleetbaseFlowStep = z.infer<typeof FleetbaseFlowStepSchema>;
 export type FleetbaseOrderConfigDTO = z.infer<typeof FleetbaseOrderConfigSchema>;
 export type FleetbasePlaceDTO = z.infer<typeof FleetbasePlaceSchema>;
-export type FleetbaseCustomerDTO = z.infer<typeof FleetbaseCustomerSchema>;
-export type FleetbaseServiceRateDTO = z.infer<typeof FleetbaseServiceRateSchema>;
-export type FleetbaseServiceQuoteItemDTO = z.infer<typeof FleetbaseServiceQuoteItemSchema>;
-export type FleetbaseServiceQuoteDTO = z.infer<typeof FleetbaseServiceQuoteSchema>;
 export type FleetbaseAccountInfoDTO = z.infer<typeof FleetbaseAccountInfoSchema>;
 export type FleetbaseOrderSummaryDTO = z.infer<typeof FleetbaseOrderSummarySchema>;
 export type FleetbaseWebhookPayload = z.infer<typeof FleetbaseWebhookPayloadSchema>;

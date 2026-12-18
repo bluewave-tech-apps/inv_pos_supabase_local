@@ -11,15 +11,7 @@ import {
   FleetbasePlaceSchema,
   FleetbaseAccountInfoSchema,
   FleetbaseApproveAndDispatchSchema,
-  FleetbaseCustomerSchema,
-  FleetbaseServiceRateSchema,
-  FleetbaseServiceQuoteSchema,
 } from '@/modules/fulfillment/schemas/fleetbase-integration.schema';
-import {
-  fleetbaseMinorToMajor,
-  formatFleetbaseMoney,
-  isActiveFleetbaseCustomerRecord,
-} from '@/modules/fulfillment/utils/fleetbase-status';
 import {
   DEFAULT_FLEETBASE_CONSOLE_URL,
   getFleetbaseConsoleUrl,
@@ -119,19 +111,11 @@ describe('Fleetbase Client & Hub Integration Tests', () => {
       expect(parsed.connected).toBe(true);
     });
 
-    it('validates approve and dispatch request payload with required active customer and optional rate/quote', () => {
+    it('validates approve and dispatch request payload', () => {
       const sampleDispatch = {
         companyId: '1',
         shipmentId: '9001',
         orderConfigId: 'order_config_aeyxgkfxma',
-        fleetbaseCustomerId: 'contact_ybnayjwqae',
-        fleetbaseCustomerName: 'nourshipping',
-        serviceType: 'transport',
-        serviceRateId: 'service_revatpy5i8',
-        serviceRateName: 'suez-parcel-rates',
-        serviceQuoteId: 'quote_bp4w1xhcx5',
-        quotedAmountMajor: 50,
-        quotedCurrency: 'EGP',
         pickupPlaceId: 'place_tamhqtrgkm',
         notes: 'Handle fragile packages with care',
         autoDispatch: true,
@@ -139,206 +123,7 @@ describe('Fleetbase Client & Hub Integration Tests', () => {
 
       const parsed = FleetbaseApproveAndDispatchSchema.parse(sampleDispatch);
       expect(parsed.shipmentId).toBe('9001');
-      expect(parsed.fleetbaseCustomerId).toBe('contact_ybnayjwqae');
-      expect(parsed.serviceRateId).toBe('service_revatpy5i8');
       expect(parsed.autoDispatch).toBe(true);
-    });
-
-    it('validates FleetbaseCustomerSchema, FleetbaseServiceRateSchema, and FleetbaseServiceQuoteSchema', () => {
-      const customer = FleetbaseCustomerSchema.parse({
-        id: 'contact_66gqauw0cy',
-        customer_id: 'customer_66gqauw0cy',
-        kind: 'contact',
-        name: 'ahmed medo',
-        email: 'ahmedmedodev@gmail.com',
-        phone: '+201032724048',
-        type: 'customer',
-        status: 'active',
-        places: [
-          {
-            id: 'place_1',
-            name: 'Suez Hub',
-            city: 'Suez',
-            country: 'EG',
-          },
-        ],
-      });
-      expect(customer.kind).toBe('contact');
-      expect(customer.places).toHaveLength(1);
-
-      const rate = FleetbaseServiceRateSchema.parse({
-        id: 'service_revatpy5i8',
-        order_config: 'order_config_aeyxgkfxma',
-        service_name: 'suez-parcel-rates',
-        service_type: 'transport',
-        base_fee: 5000,
-        base_fee_major: 50,
-        currency: 'EGP',
-        rate_calculation_method: 'fixed_meter',
-      });
-      expect(rate.base_fee_major).toBe(50);
-
-      const quote = FleetbaseServiceQuoteSchema.parse({
-        id: 'quote_123',
-        service_rate: 'service_revatpy5i8',
-        amount: 8000,
-        amount_major: 80,
-        currency: 'EGP',
-        items: [
-          { amount: 3000, amount_major: 30, currency: 'EGP', details: 'Base Fee', code: 'BASE_FEE' },
-          { amount: 5000, amount_major: 50, currency: 'EGP', details: 'Service Fee', code: 'BASE_FEE' },
-        ],
-      });
-      expect(quote.amount_major).toBe(80);
-      expect(quote.items).toHaveLength(2);
-    });
-  });
-
-  describe('Currency & Active Customer Helpers', () => {
-    it('converts Fleetbase minor units to major units across standard, 3-decimal, and 0-decimal currencies', () => {
-      expect(fleetbaseMinorToMajor(5000, 'EGP')).toBe(50);
-      expect(fleetbaseMinorToMajor(1234, 'USD')).toBe(12.34);
-      expect(fleetbaseMinorToMajor(5000, 'KWD')).toBe(5);
-      expect(fleetbaseMinorToMajor(500, 'JPY')).toBe(500);
-      expect(formatFleetbaseMoney(5000, 'EGP')).toBe('50.00 EGP');
-    });
-
-    it('filters active customer contacts and vendors while excluding regular contacts and inactive/deleted records', () => {
-      expect(
-        isActiveFleetbaseCustomerRecord(
-          { id: 'contact_1', type: 'customer', customer_id: 'cust_1' },
-          'contact'
-        )
-      ).toBe(true);
-      expect(
-        isActiveFleetbaseCustomerRecord(
-          { id: 'contact_2', type: 'contact', customer_id: null },
-          'contact'
-        )
-      ).toBe(false);
-      expect(
-        isActiveFleetbaseCustomerRecord(
-          { id: 'contact_3', type: 'customer', status: 'inactive' },
-          'contact'
-        )
-      ).toBe(false);
-      expect(
-        isActiveFleetbaseCustomerRecord(
-          { id: 'contact_4', type: 'customer', deleted_at: '2026-01-01T00:00:00Z' },
-          'contact'
-        )
-      ).toBe(false);
-      expect(
-        isActiveFleetbaseCustomerRecord(
-          { id: 'vendor_1', status: 'active' },
-          'vendor'
-        )
-      ).toBe(true);
-      expect(
-        isActiveFleetbaseCustomerRecord(
-          { id: 'vendor_2', status: 'suspended' },
-          'vendor'
-        )
-      ).toBe(false);
-    });
-
-    it('normalizes active customers, filters service rates by serviceType, and normalizes service quotes', async () => {
-      const mockAdapter = {
-        get: vi.fn(async (ep: string) => {
-          if (ep === 'contacts') {
-            return [
-              { id: 'contact_reg', type: 'contact', name: 'Regular Contact' },
-              {
-                id: 'contact_cust_1',
-                type: 'customer',
-                customer_id: 'customer_1',
-                name: 'Masar Customer',
-                meta: { business_name: 'Masar Shipping' },
-                place: { id: 'plc_1', name: 'HQ', city: 'Suez', country: 'EG' },
-                places: [{ id: 'plc_2', name: 'Branch', city: 'Suez', country: 'EG' }],
-              },
-              {
-                id: 'contact_inactive',
-                type: 'customer',
-                status: 'inactive',
-                name: 'Inactive Customer',
-              },
-            ];
-          }
-          if (ep === 'vendors') {
-            return [
-              { id: 'vendor_active', status: 'active', name: 'Active Vendor Co' },
-              { id: 'vendor_inactive', status: 'inactive', name: 'Inactive Vendor Co' },
-            ];
-          }
-          if (ep === 'service-rates') {
-            return [
-              {
-                id: 'rate_t1',
-                order_config: 'order_config_aeyxgkfxma',
-                service_name: 'suez-parcel-rates',
-                service_type: 'transport',
-                base_fee: 5000,
-                currency: 'EGP',
-              },
-              {
-                id: 'rate_s1',
-                order_config: 'order_config_hj75ziphoe',
-                service_name: 'storefront-pr1',
-                service_type: 'storefront',
-                base_fee: 5500,
-                currency: 'EGP',
-              },
-            ];
-          }
-          if (ep === 'service-quotes') {
-            return [
-              {
-                id: 'quote_1',
-                service_rate: 'rate_t1',
-                service_rate_name: 'suez-parcel-rates',
-                amount: 6500,
-                currency: 'EGP',
-                items: [{ amount: 5000, currency: 'EGP', details: 'Base Fee', code: 'BASE_FEE' }],
-              },
-            ];
-          }
-          return [];
-        }),
-      };
-
-      const flbSpy = vi.spyOn(clientService, 'getClient').mockReturnValue({
-        getAdapter: () => mockAdapter,
-      } as any);
-
-      const customers = await clientService.getActiveCustomers();
-      expect(customers.map((c) => c.id)).toEqual(['vendor_active', 'contact_cust_1']);
-      expect(customers[1].places).toHaveLength(2);
-
-      const transportRates = await clientService.getServiceRates({
-        serviceType: 'transport',
-        orderConfigId: 'order_config_aeyxgkfxma',
-      });
-      expect(transportRates).toHaveLength(1);
-      expect(transportRates[0].id).toBe('rate_t1');
-      expect(transportRates[0].base_fee_major).toBe(50);
-
-      const storefrontRates = await clientService.getServiceRates({
-        serviceType: 'storefront',
-      });
-      expect(storefrontRates).toHaveLength(1);
-      expect(storefrontRates[0].id).toBe('rate_s1');
-
-      const quotes = await clientService.getServiceQuotes({
-        pickup: 'plc_1',
-        dropoff: 'plc_2',
-        serviceType: 'transport',
-      });
-      expect(quotes).toHaveLength(1);
-      expect(quotes[0].amount_major).toBe(65);
-      expect(quotes[0].items[0].amount_major).toBe(50);
-
-      flbSpy.mockRestore();
     });
   });
 
