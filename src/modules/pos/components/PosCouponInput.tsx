@@ -241,7 +241,7 @@ export function PosCouponInput({
               <ChevronsUpDown className="w-3.5 h-3.5 opacity-60 shrink-0" />
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-[340px] p-0" align="start">
+          <PopoverContent className="w-[min(340px,calc(100vw-1.5rem))] p-0" align="start">
             <div className="flex items-center gap-1 p-1.5 border-b bg-muted/30">
               {(['ALL', 'PROMOTION', 'COUPON'] as const).map((m) => (
                 <button

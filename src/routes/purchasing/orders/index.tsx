@@ -21,6 +21,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  AlertCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -48,7 +49,7 @@ function PurchaseOrdersListPage() {
   const [page, setPage] = useState(1);
   const pageSize = 15;
 
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ['purchase-orders', { search, statusFilter, page }],
     queryFn: () =>
       listPurchaseOrdersServerFn({
@@ -64,19 +65,68 @@ function PurchaseOrdersListPage() {
   const getStatusBadge = (status: PurchaseOrderStatus) => {
     switch (status) {
       case 'DRAFT':
-        return <Badge variant="outline" className="bg-muted text-muted-foreground">{t('status.DRAFT')}</Badge>;
+        return (
+          <Badge
+            variant="outline"
+            className="bg-[var(--status-slate-bg)] text-[var(--status-slate-text)] border-[var(--status-slate-border)]"
+          >
+            {t('status.DRAFT')}
+          </Badge>
+        );
       case 'PENDING_APPROVAL':
-        return <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-200">{t('status.PENDING_APPROVAL')}</Badge>;
+        return (
+          <Badge
+            variant="outline"
+            className="bg-[var(--status-amber-bg)] text-[var(--status-amber-text)] border-[var(--status-amber-border)]"
+          >
+            {t('status.PENDING_APPROVAL')}
+          </Badge>
+        );
       case 'APPROVED':
-        return <Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-200">{t('status.APPROVED')}</Badge>;
+        return (
+          <Badge
+            variant="outline"
+            className="bg-[var(--status-blue-bg)] text-[var(--status-blue-text)] border-[var(--status-blue-border)]"
+          >
+            {t('status.APPROVED')}
+          </Badge>
+        );
       case 'PARTIALLY_RECEIVED':
-        return <Badge variant="outline" className="bg-purple-500/10 text-purple-600 border-purple-200">{t('status.PARTIALLY_RECEIVED')}</Badge>;
+        return (
+          <Badge
+            variant="outline"
+            className="bg-[var(--status-purple-bg)] text-[var(--status-purple-text)] border-[var(--status-purple-border)]"
+          >
+            {t('status.PARTIALLY_RECEIVED')}
+          </Badge>
+        );
       case 'FULLY_RECEIVED':
-        return <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-200">{t('status.FULLY_RECEIVED')}</Badge>;
+        return (
+          <Badge
+            variant="outline"
+            className="bg-[var(--status-emerald-bg)] text-[var(--status-emerald-text)] border-[var(--status-emerald-border)]"
+          >
+            {t('status.FULLY_RECEIVED')}
+          </Badge>
+        );
       case 'REJECTED':
-        return <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20">{t('status.REJECTED')}</Badge>;
+        return (
+          <Badge
+            variant="outline"
+            className="bg-[var(--status-rose-bg)] text-[var(--status-rose-text)] border-[var(--status-rose-border)]"
+          >
+            {t('status.REJECTED')}
+          </Badge>
+        );
       case 'CLOSED':
-        return <Badge variant="outline" className="bg-gray-500/10 text-gray-600 border-gray-200">{t('status.CLOSED')}</Badge>;
+        return (
+          <Badge
+            variant="outline"
+            className="bg-[var(--status-slate-bg)] text-[var(--status-slate-text)] border-[var(--status-slate-border)]"
+          >
+            {t('status.CLOSED')}
+          </Badge>
+        );
       default:
         return <Badge variant="outline">{t(`status.${status}`, { defaultValue: status })}</Badge>;
     }
@@ -105,15 +155,18 @@ function PurchaseOrdersListPage() {
             disabled={isFetching}
             className="flex items-center gap-1.5"
           >
-            <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
+            <RefreshCw
+              className={`w-4 h-4 ${isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`}
+              aria-hidden="true"
+            />
             {t('common.refresh')}
           </Button>
-          <Link to="/purchasing/orders/create">
-            <Button size="sm" className="flex items-center gap-1.5">
-              <Plus className="w-4 h-4" />
+          <Button asChild size="sm" className="flex items-center gap-1.5">
+            <Link to="/purchasing/orders/create">
+              <Plus className="w-4 h-4" aria-hidden="true" />
               {t('orders.createButton')}
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
       </div>
 
@@ -122,8 +175,13 @@ function PurchaseOrdersListPage() {
         <CardContent className="pt-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             <div className="relative">
-              <Search className="w-4 h-4 absolute start-3 top-2.5 text-muted-foreground" />
+              <Search
+                className="w-4 h-4 absolute start-3 top-2.5 text-muted-foreground"
+                aria-hidden="true"
+              />
               <Input
+                type="search"
+                aria-label={t('orders.searchPlaceholder')}
                 placeholder={t('orders.searchPlaceholder')}
                 value={search}
                 onChange={(e) => {
@@ -135,7 +193,8 @@ function PurchaseOrdersListPage() {
             </div>
             <div>
               <select
-                className="w-full h-9 border rounded-md px-3 bg-background text-sm text-foreground"
+                aria-label={t('common.allStatuses', 'Purchase order status')}
+                className="w-full h-9 border border-input rounded-md px-3 bg-background text-base sm:text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 value={statusFilter}
                 onChange={(e) => {
                   setStatusFilter(e.target.value);
@@ -173,10 +232,26 @@ function PurchaseOrdersListPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading ? (
+              {isError ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="h-32 text-center text-destructive">
+                    <div className="inline-flex items-center gap-2" role="alert">
+                      <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>
+                        {error instanceof Error
+                          ? error.message
+                          : t('common.loadFailed', 'Failed to load purchase orders')}
+                      </span>
+                      <Button type="button" variant="outline" size="sm" onClick={() => refetch()}>
+                        {t('common.refresh', 'Retry')}
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : isLoading ? (
                 <TableRow>
                   <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
-                    <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-primary" />
+                    <RefreshCw className="w-6 h-6 animate-spin motion-reduce:animate-none mx-auto mb-2 text-primary" aria-hidden="true" />
                     {t('orders.loadingList')}
                   </TableCell>
                 </TableRow>
@@ -225,11 +300,18 @@ function PurchaseOrdersListPage() {
                       {getStatusBadge(po.status)}
                     </TableCell>
                     <TableCell className="text-center">
-                      <Link to="/purchasing/orders/$orderId" params={{ orderId: po.id }}>
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                          <Eye className="w-4 h-4 text-muted-foreground hover:text-foreground" />
-                        </Button>
-                      </Link>
+                      <Button asChild variant="ghost" size="icon" className="h-8 w-8">
+                        <Link
+                          to="/purchasing/orders/$orderId"
+                          params={{ orderId: po.id }}
+                          aria-label={`${t('common.viewDetails', 'View')} ${po.poNumber}`}
+                        >
+                          <Eye
+                            className="w-4 h-4 text-muted-foreground hover:text-foreground"
+                            aria-hidden="true"
+                          />
+                        </Link>
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))
@@ -240,7 +322,7 @@ function PurchaseOrdersListPage() {
 
         {/* Pagination */}
         {data && data.total > 0 && (
-          <div className="flex items-center justify-between px-4 py-3 border-t">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t">
             <div className="text-xs text-muted-foreground">
               {t('orders.showingRange', {
                 from: (page - 1) * pageSize + 1,
@@ -250,23 +332,27 @@ function PurchaseOrdersListPage() {
             </div>
             <div className="flex items-center gap-1.5">
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
+                aria-label={t('common:table.previousPage', 'Previous page')}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
               >
-                <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
+                <ChevronLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
               </Button>
               <span className="text-xs text-muted-foreground px-2 font-mono">
                 {page} / {totalPages}
               </span>
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
+                aria-label={t('common:table.nextPage', 'Next page')}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
               >
-                <ChevronRight className="w-4 h-4 rtl:rotate-180" />
+                <ChevronRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
               </Button>
             </div>
           </div>

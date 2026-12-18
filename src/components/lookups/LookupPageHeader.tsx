@@ -42,17 +42,20 @@ export function LookupPageHeader({
             return (
               <li key={idx} className="flex items-center gap-1 sm:gap-2">
                 {idx > 0 && (
-                  <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground rtl:rotate-180" />
+                  <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
                 )}
                 {crumb.href && !isLast ? (
                   <Link
                     to={crumb.href}
-                    className="hover:text-primary-text transition-colors font-medium"
+                    className="hover:text-primary-text transition-colors font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
                   >
                     {crumb.label}
                   </Link>
                 ) : (
-                  <span className={isLast ? 'font-semibold text-foreground' : ''}>
+                  <span
+                    aria-current={isLast ? 'page' : undefined}
+                    className={isLast ? 'font-semibold text-foreground' : ''}
+                  >
                     {crumb.label}
                   </span>
                 )}

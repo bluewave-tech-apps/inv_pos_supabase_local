@@ -204,7 +204,7 @@ export function POSPaymentModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(nextOpen) => !nextOpen && !isSubmitting && onClose()}>
-      <DialogContent className="w-[95vw] sm:max-w-xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
+      <DialogContent className="w-[95vw] sm:max-w-xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
         <DialogHeader className="border-b pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2 pe-6">
             <DialogTitle className="text-base sm:text-lg flex items-center gap-2">
@@ -239,7 +239,7 @@ export function POSPaymentModal({
               ))}
               {taxTotal !== undefined && (
                 <div className="flex justify-between font-medium pt-1 border-t border-border/60">
-                  <span>Total Tax</span>
+                  <span>{t('cartOps.cart.tax', 'Total Tax')}</span>
                   <span className="font-mono-numbers">
                     {currencySymbol}
                     {Number(taxTotal).toFixed(2)}
@@ -249,13 +249,17 @@ export function POSPaymentModal({
             </div>
           )}
           <div className="space-y-3">
-            {payments.map((line, idx) => (
+            {payments.map((line, idx) => {
+              const methodId = `payment-method-${idx}`
+              const amountId = `payment-amount-${idx}`
+              const refId = `payment-ref-${idx}`
+              return (
               <div
                 key={idx}
-                className="p-3 rounded-lg border bg-muted/20 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
+                className="p-3 rounded-lg border border-border bg-muted/20 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
               >
                 <div className="sm:col-span-5 space-y-1">
-                  <Label className="text-xs text-muted-foreground block">
+                  <Label htmlFor={methodId} className="text-xs text-muted-foreground block">
                     {t('cartOps.paymentModal.tenderMethodLabel')}
                   </Label>
                   <Select
@@ -266,7 +270,7 @@ export function POSPaymentModal({
                       })
                     }
                   >
-                    <SelectTrigger className="h-9 text-xs">
+                    <SelectTrigger id={methodId} className="h-9 text-xs">
                       <span className="truncate">{getMethodLabel(line.paymentMethod)}</span>
                     </SelectTrigger>
                     <SelectContent>
@@ -304,10 +308,11 @@ export function POSPaymentModal({
                 </div>
 
                 <div className="sm:col-span-4 space-y-1">
-                  <Label className="text-xs text-muted-foreground block">
+                  <Label htmlFor={amountId} className="text-xs text-muted-foreground block">
                     {t('cartOps.paymentModal.amountLabel', { currency: currencySymbol.trim() })}
                   </Label>
                   <NumberStepperInput
+                    id={amountId}
                     min={0}
                     step={1}
                     precision={2}
@@ -324,7 +329,7 @@ export function POSPaymentModal({
                       : 'sm:col-span-3 space-y-1'
                   }
                 >
-                  <Label className="text-xs text-muted-foreground block">
+                  <Label htmlFor={refId} className="text-xs text-muted-foreground block">
                     {line.paymentMethod === 'CARD' && requireReferenceForCard
                       ? t('cartOps.paymentModal.authRequiredLabel')
                       : line.paymentMethod === 'GIFT_CARD'
@@ -332,6 +337,7 @@ export function POSPaymentModal({
                         : t('cartOps.paymentModal.refLabel')}
                   </Label>
                   <Input
+                    id={refId}
                     placeholder={t('cartOps.paymentModal.refPlaceholder')}
                     value={line.paymentReference || ''}
                     onChange={(e) =>
@@ -351,12 +357,13 @@ export function POSPaymentModal({
                       aria-label={t('cartOps.paymentModal.removeTenderAria', { index: idx + 1 })}
                       className="h-9 w-9 text-destructive"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </Button>
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {allowSplitPayments && (
@@ -397,8 +404,8 @@ export function POSPaymentModal({
           {(overTenderNonCashViolation ||
             missingCardReferenceViolation ||
             missingGiftCardRefViolation) && (
-            <div className="p-2.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
+            <div role="alert" className="p-2.5 rounded border border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] text-[var(--status-amber-text)] text-xs flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>
                 {overTenderNonCashViolation
                   ? t('cartOps.paymentModal.overTenderPolicyError')
@@ -410,7 +417,7 @@ export function POSPaymentModal({
           )}
 
           {/* Summary Bar */}
-          <div className="p-3 rounded-lg bg-muted/50 space-y-1.5 text-sm">
+          <div aria-live="polite" className="p-3 rounded-lg bg-muted/50 space-y-1.5 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t('cartOps.paymentModal.totalTendered')}</span>
               <span className="font-semibold tabular-nums">
@@ -419,7 +426,7 @@ export function POSPaymentModal({
               </span>
             </div>
             {remainingDue.greaterThan(0) && (
-              <div className="flex justify-between text-destructive font-medium">
+              <div className="flex justify-between text-[var(--status-rose-text)] font-medium">
                 <span>{t('cartOps.paymentModal.remainingBalance')}</span>
                 <span className="tabular-nums">
                   {currencySymbol}
@@ -428,7 +435,7 @@ export function POSPaymentModal({
               </div>
             )}
             {changeDue.greaterThan(0) && (
-              <div className="flex justify-between text-emerald-600 font-bold">
+              <div className="flex justify-between text-[var(--status-emerald-text)] font-bold">
                 <span>{t('cartOps.paymentModal.changeDue')}</span>
                 <span className="tabular-nums">
                   {currencySymbol}

@@ -305,7 +305,7 @@ export function OpeningStockModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()}>
-      <DialogContent className="max-w-5xl max-h-[92vh] overflow-y-auto">
+      <DialogContent className="max-w-5xl max-h-[92dvh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2">
             <PackagePlus className="w-6 h-6 text-primary" />

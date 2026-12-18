@@ -79,10 +79,10 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
       <CardHeader className="space-y-1.5 pb-4">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <ShieldCheck className="h-5 w-5" />
+            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <CardTitle className="apple-display text-lg font-semibold text-foreground">
+            <CardTitle as="h1" className="apple-display text-lg font-semibold text-foreground">
               {t('auth:login.enterpriseTitle')}
             </CardTitle>
           </div>
@@ -94,8 +94,12 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
 
       <CardContent>
         {loginCooldown.isLimited && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-[11px] border border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] p-3 text-xs text-[var(--status-amber-text)]">
-            <Timer className="h-4 w-4 shrink-0 mt-0.5" />
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-4 flex items-start gap-2.5 rounded-[11px] border border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] p-3 text-xs text-[var(--status-amber-text)]"
+          >
+            <Timer className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="flex-1">
               <p className="font-semibold">{t('translation:rateLimit.authLockedTitle')}</p>
               <p className="mt-0.5 opacity-90">
@@ -108,26 +112,32 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
         )}
 
         {serverError && !loginCooldown.isLimited && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-[11px] border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-3 text-xs text-[var(--status-rose-text)]">
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-2.5 rounded-[11px] border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-3 text-xs text-[var(--status-rose-text)]"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="flex-1">{serverError}</div>
           </div>
         )}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="login-email" className="text-xs font-semibold text-foreground">
+            <label htmlFor="login-email" className="text-xs sm:text-sm font-semibold text-foreground">
               {t('auth:login.emailLabel')}
             </label>
             <Input
               id="login-email"
               type="email"
               dir="ltr"
+              autoComplete="email"
+              aria-invalid={Boolean(errors.email) || undefined}
+              aria-describedby={errors.email ? 'login-email-error' : undefined}
               placeholder={t('auth:login.emailPlaceholder')}
               {...register('email')}
             />
             {errors.email && (
-              <p className="text-[11px] text-[var(--status-rose-text)] font-medium">
+              <p id="login-email-error" role="alert" className="text-[11px] text-[var(--status-rose-text)] font-medium">
                 {errors.email.message}
               </p>
             )}
@@ -135,12 +145,12 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label htmlFor="login-password" className="text-xs font-semibold text-foreground">
+              <label htmlFor="login-password" className="text-xs sm:text-sm font-semibold text-foreground">
                 {t('auth:login.passwordLabel')}
               </label>
               <Link
                 to="/auth/forgot-password"
-                className="text-[11px] font-medium text-primary-text hover:underline transition-colors"
+                className="text-xs font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded transition-colors"
               >
                 {t('auth:login.forgotPasswordShort')}
               </Link>
@@ -150,39 +160,42 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
                 id="login-password"
                 type={showPassword ? 'text' : 'password'}
                 dir="ltr"
+                autoComplete="current-password"
+                aria-invalid={Boolean(errors.password) || undefined}
+                aria-describedby={errors.password ? 'login-password-error' : undefined}
                 placeholder={t('auth:login.passwordPlaceholder')}
-                className="pe-10"
+                className="pe-11"
                 {...register('password')}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
+                aria-pressed={showPassword}
                 aria-label={
                   showPassword ? t('auth:login.hidePassword') : t('auth:login.showPassword')
                 }
-                className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                tabIndex={-1}
+                className="absolute end-1.5 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
               >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
               </button>
             </div>
             {errors.password && (
-              <p className="text-[11px] text-[var(--status-rose-text)] font-medium">
+              <p id="login-password-error" role="alert" className="text-[11px] text-[var(--status-rose-text)] font-medium">
                 {errors.password.message}
               </p>
             )}
           </div>
 
-          <div className="flex items-center gap-2 pt-1">
+          <div className="flex items-center gap-2.5 pt-1">
             <input
               type="checkbox"
               id="rememberMe"
-              className="h-3.5 w-3.5 rounded border-input bg-card accent-primary focus:ring-ring"
+              className="relative h-4 w-4 rounded border-input bg-card accent-primary after:content-[''] after:absolute after:-inset-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
               {...register('rememberMe')}
             />
             <label
               htmlFor="rememberMe"
-              className="text-xs text-muted-foreground select-none cursor-pointer"
+              className="text-xs sm:text-sm text-muted-foreground select-none cursor-pointer"
             >
               {t('auth:login.rememberSession')}
             </label>
@@ -195,19 +208,19 @@ export function LoginForm({ redirectTo = '/' }: LoginFormProps) {
           >
             {loginCooldown.isLimited ? (
               <>
-                <Timer className="me-2 h-4 w-4" />
+                <Timer className="me-2 h-4 w-4" aria-hidden="true" />
                 {t('translation:rateLimit.waitButtonLabel', {
                   countdown: loginCooldown.formattedCountdown,
                 })}
               </>
             ) : isSubmitting ? (
               <>
-                <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                <Loader2 className="me-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                 {t('auth:login.authenticating')}
               </>
             ) : (
               <>
-                <LogIn className="me-2 h-4 w-4 rtl:rotate-180" />
+                <LogIn className="me-2 h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                 {t('auth:login.terminalSubmitButton')}
               </>
             )}

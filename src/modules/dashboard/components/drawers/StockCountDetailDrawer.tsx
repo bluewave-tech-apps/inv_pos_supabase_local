@@ -56,12 +56,12 @@ export function StockCountDetailDrawer({
         </SheetHeader>
 
         {detailQ.isLoading ? (
-          <div className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
+          <div role="status" aria-live="polite" className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none text-primary-text" aria-hidden="true" />
             <span>{isRtl ? 'جارٍ تحميل بيانات الجرد...' : 'Loading stock count session...'}</span>
           </div>
         ) : detailQ.isError || !detail ? (
-          <div className="mt-6 rounded-lg border border-rose-500/30 bg-rose-500/5 p-4 text-xs text-rose-400">
+          <div role="alert" className="mt-6 rounded-lg border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-4 text-xs text-[var(--status-rose-text)]">
             {detailQ.error?.message ??
               (isRtl ? 'تعذر تحميل تفاصيل الجرد.' : 'Failed to load stock count session.')}
           </div>
@@ -114,10 +114,10 @@ export function StockCountDetailDrawer({
             </div>
 
             <div className="space-y-2">
-              <h4 className="flex items-center gap-1.5 font-semibold text-foreground">
-                <Users className="h-3.5 w-3.5 text-primary-text" />
+              <h3 className="flex items-center gap-1.5 font-semibold text-foreground">
+                <Users className="h-3.5 w-3.5 text-primary-text" aria-hidden="true" />
                 {isRtl ? 'المكلفون بالجرد' : 'Assigned Employees'}
-              </h4>
+              </h3>
               {detail.assigned_employees.length === 0 ? (
                 <p className="text-muted-foreground">
                   {isRtl ? 'لا يوجد موظفون معينون.' : 'No assigned employees recorded.'}
@@ -134,12 +134,12 @@ export function StockCountDetailDrawer({
             </div>
 
             <div className="space-y-2">
-              <h4 className="flex items-center gap-1.5 font-semibold text-foreground">
-                <Lock className="h-3.5 w-3.5 text-amber-400" />
+              <h3 className="flex items-center gap-1.5 font-semibold text-foreground">
+                <Lock className="h-3.5 w-3.5 text-[var(--status-amber-text)]" aria-hidden="true" />
                 {isRtl
                   ? 'القيود التشغيلية النشطة'
                   : `Active Operational Restrictions (${detail.active_restrictions.length})`}
-              </h4>
+              </h3>
               {detail.active_restrictions.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-border p-3 text-muted-foreground">
                   {isRtl

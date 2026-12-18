@@ -18,7 +18,7 @@ export const Route = createFileRoute('/auth/forgot-password')({
 
 function ForgotPasswordPage() {
   return (
-    <div className="flex min-h-[75vh] items-center justify-center p-4">
+    <div className="flex min-h-[75dvh] items-center justify-center p-4">
       <ForgotPasswordForm />
     </div>
   )

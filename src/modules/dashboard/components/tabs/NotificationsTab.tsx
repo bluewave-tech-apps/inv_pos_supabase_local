@@ -157,8 +157,12 @@ export function NotificationsTab({ authMeta }: { authMeta: DashboardAuthorizatio
       </div>
 
       {listQ.isLoading && items.length === 0 ? (
-        <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card py-10 text-xs text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card py-10 text-xs text-muted-foreground"
+        >
+          <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none text-primary-text" aria-hidden="true" />
           <span>{isRtl ? 'جارٍ تحميل الإشعارات...' : 'Loading notifications...'}</span>
         </div>
       ) : items.length === 0 ? (
@@ -182,9 +186,9 @@ export function NotificationsTab({ authMeta }: { authMeta: DashboardAuthorizatio
                 <button
                   type="button"
                   onClick={() => setSelectedNotificationId(n.id)}
-                  className="min-w-0 flex-1 cursor-pointer space-y-1 text-start"
+                  className="min-w-0 flex-1 cursor-pointer space-y-1 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
+                  <span className="flex flex-wrap items-center gap-2">
                     <AirtableBadge
                       variant={
                         n.severity === 'CRITICAL'
@@ -206,13 +210,13 @@ export function NotificationsTab({ authMeta }: { authMeta: DashboardAuthorizatio
                         {isRtl ? 'مؤكد' : 'Acknowledged'}
                       </AirtableBadge>
                     )}
-                  </div>
-                  <p className="text-xs text-muted-foreground">{body}</p>
-                  <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-muted-foreground">
+                  </span>
+                  <span className="block text-xs text-muted-foreground">{body}</span>
+                  <span className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-muted-foreground">
                     <span>{n.event_type}</span>
-                    <span>•</span>
+                    <span aria-hidden="true">•</span>
                     <span>{new Date(n.created_at).toLocaleString()}</span>
-                  </div>
+                  </span>
                 </button>
 
                 <div className="flex shrink-0 items-center gap-2">
@@ -255,18 +259,20 @@ export function NotificationsTab({ authMeta }: { authMeta: DashboardAuthorizatio
                   size="sm"
                   disabled={pagination.page <= 1}
                   onClick={() => setPage(pagination.page - 1)}
-                  className="h-7 px-2"
+                  aria-label={isRtl ? 'الصفحة السابقة' : 'Previous page'}
+                  className="h-8 w-8 p-0"
                 >
-                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
                   disabled={pagination.page >= pagination.total_pages}
                   onClick={() => setPage(pagination.page + 1)}
-                  className="h-7 px-2"
+                  aria-label={isRtl ? 'الصفحة التالية' : 'Next page'}
+                  className="h-8 w-8 p-0"
                 >
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
                 </Button>
               </div>
             </div>

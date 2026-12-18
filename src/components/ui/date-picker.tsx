@@ -102,15 +102,15 @@ export function DatePicker({
             variant="outline"
             disabled={disabled}
             className={cn(
-              'w-full justify-start text-start font-normal h-9 px-3 text-xs rounded-[8px] bg-card border border-input hover:border-border-strong',
-              showClear && 'pe-8',
+              'w-full justify-start text-start font-normal h-(--control-h) px-3 text-base sm:text-sm rounded-[8px] bg-card border border-input hover:border-border-strong',
+              showClear && 'pe-9',
               !selectedDate && 'text-muted-foreground',
               disabled && 'opacity-50 cursor-not-allowed',
               className
             )}
           >
             <div className="flex items-center gap-2 truncate">
-              <CalendarIcon className="h-4 w-4 shrink-0 opacity-60" />
+              <CalendarIcon className="h-4 w-4 shrink-0 opacity-60" aria-hidden="true" />
               <span className="truncate">
                 {selectedDate ? format(selectedDate, 'PPP', { locale: dateLocale }) : resolvedPlaceholder}
               </span>
@@ -139,11 +139,11 @@ export function DatePicker({
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={handleClear}
-          className="absolute end-2 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+          className="absolute end-1.5 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
           title={t('common.datePicker.clearDate')}
           aria-label={t('common.datePicker.clearDate')}
         >
-          <X className="h-3.5 w-3.5" />
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       )}
     </div>

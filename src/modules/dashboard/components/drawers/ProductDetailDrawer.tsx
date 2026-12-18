@@ -57,12 +57,12 @@ export function ProductDetailDrawer({
         </SheetHeader>
 
         {detailQ.isLoading ? (
-          <div className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
+          <div role="status" aria-live="polite" className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none text-primary-text" aria-hidden="true" />
             <span>{isRtl ? 'جارٍ تحميل بيانات المنتج...' : 'Loading product details...'}</span>
           </div>
         ) : detailQ.isError || !detail ? (
-          <div className="mt-6 rounded-lg border border-rose-500/30 bg-rose-500/5 p-4 text-xs text-rose-400">
+          <div role="alert" className="mt-6 rounded-lg border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-4 text-xs text-[var(--status-rose-text)]">
             {detailQ.error?.message ??
               (isRtl ? 'تعذر تحميل تفاصيل المنتج.' : 'Failed to load product details.')}
           </div>
@@ -115,10 +115,10 @@ export function ProductDetailDrawer({
             </div>
 
             <div className="space-y-2">
-              <h4 className="flex items-center gap-1.5 font-semibold text-foreground">
-                <Warehouse className="h-3.5 w-3.5 text-primary-text" />
+              <h3 className="flex items-center gap-1.5 font-semibold text-foreground">
+                <Warehouse className="h-3.5 w-3.5 text-primary-text" aria-hidden="true" />
                 {isRtl ? 'الأرصدة حسب المخزن' : 'Stock by Warehouse'}
-              </h4>
+              </h3>
               {detail.stock_by_warehouse.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-border p-3 text-muted-foreground">
                   {isRtl
@@ -137,10 +137,10 @@ export function ProductDetailDrawer({
                         <span>
                           {isRtl ? 'فعلي:' : 'OnHand:'} {w.on_hand_quantity}
                         </span>
-                        <span className="text-emerald-500">
+                        <span className="text-[var(--status-emerald-text)]">
                           {isRtl ? 'متاح:' : 'Avail:'} {w.available_quantity}
                         </span>
-                        <span className="text-amber-500">
+                        <span className="text-[var(--status-amber-text)]">
                           {isRtl ? 'محجوز:' : 'Res:'} {w.reserved_quantity}
                         </span>
                         {canViewValuation && w.unit_cost !== null && (
@@ -157,9 +157,9 @@ export function ProductDetailDrawer({
 
             {detail.product.variants.length > 0 && (
               <div className="space-y-2">
-                <h4 className="font-semibold text-foreground">
+                <h3 className="font-semibold text-foreground">
                   {isRtl ? 'المتغيرات' : `Variants (${detail.product.variants.length})`}
-                </h4>
+                </h3>
                 <div className="space-y-1">
                   {detail.product.variants.map((v) => (
                     <div
@@ -181,9 +181,9 @@ export function ProductDetailDrawer({
 
             {detail.product.approval_history.length > 0 && (
               <div className="space-y-2">
-                <h4 className="font-semibold text-foreground">
+                <h3 className="font-semibold text-foreground">
                   {isRtl ? 'سجل الاعتماد' : 'Approval History'}
-                </h4>
+                </h3>
                 <div className="space-y-1.5">
                   {detail.product.approval_history.map((h) => (
                     <div

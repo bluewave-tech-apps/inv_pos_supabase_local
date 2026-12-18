@@ -22,7 +22,7 @@ import { getSalesDashboardMetricsServerFn } from '../../api/sales-dashboard.api'
 
 export const SalesDashboard: React.FC = () => {
   const { t, i18n } = useTranslation('sales');
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['sales-dashboard-metrics'],
     queryFn: () => getSalesDashboardMetricsServerFn(),
   });
@@ -32,7 +32,7 @@ export const SalesDashboard: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <TrendingUp className="w-6 h-6 text-primary" />
+            <TrendingUp className="w-6 h-6 text-primary" aria-hidden="true" />
             {t('dashboard.title')}
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -41,34 +41,46 @@ export const SalesDashboard: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link to="/sales/orders/create">
-            <Button>
-              <Plus className="w-4 h-4 me-1.5" />
+          <Button asChild>
+            <Link to="/sales/orders/create">
+              <Plus className="w-4 h-4 me-1.5" aria-hidden="true" />
               {t('dashboard.newSalesOrder')}
-            </Button>
-          </Link>
-          <Link to="/sales/fulfillment">
-            <Button variant="outline">
-              <Truck className="w-4 h-4 me-1.5" />
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/sales/fulfillment">
+              <Truck className="w-4 h-4 me-1.5" aria-hidden="true" />
               {t('dashboard.fulfillmentQueue')}
-            </Button>
-          </Link>
-          <Link to="/sales/invoices">
-            <Button variant="outline">
-              <FileText className="w-4 h-4 me-1.5" />
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/sales/invoices">
+              <FileText className="w-4 h-4 me-1.5" aria-hidden="true" />
               {t('dashboard.invoices')}
-            </Button>
-          </Link>
-          <Link to="/sales/credit">
-            <Button variant="outline">
-              <ShieldAlert className="w-4 h-4 me-1.5" />
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/sales/credit">
+              <ShieldAlert className="w-4 h-4 me-1.5" aria-hidden="true" />
               {t('dashboard.creditControl')}
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
       </div>
 
-      {isLoading || !data ? (
+      {isError ? (
+        <Card className="border-destructive/40 bg-destructive/5">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-6">
+            <div className="flex items-center gap-2 text-sm text-destructive" role="alert">
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{error instanceof Error ? error.message : t('common.loadFailed', 'Failed to load sales metrics')}</span>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={() => refetch()}>
+              {t('common.refresh', 'Retry')}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : isLoading || !data ? (
         <div className="py-12 text-center text-muted-foreground text-sm">
           {t('dashboard.loading')}
         </div>
@@ -113,9 +125,9 @@ export const SalesDashboard: React.FC = () => {
               <CardContent className="p-5">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>{t('kpi.openReceivables')}</span>
-                  <AlertCircle className="w-4 h-4 text-amber-600" />
+                  <AlertCircle className="w-4 h-4 text-[var(--status-amber-text)]" aria-hidden="true" />
                 </div>
-                <div className="text-2xl font-bold font-mono text-amber-700 mt-2">
+                <div className="text-2xl font-bold font-mono text-[var(--status-amber-text)] mt-2">
                   {formatLocaleCurrency(data.outstandingReceivables, 'EGP', i18n.language)}
                 </div>
                 <div className="text-xs text-muted-foreground mt-1">
@@ -147,7 +159,7 @@ export const SalesDashboard: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card>
               <CardHeader className="border-b">
-                <CardTitle className="text-base">{t('kpi.channelPerformance')}</CardTitle>
+                <CardTitle as="h2" className="text-base">{t('kpi.channelPerformance')}</CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-3">
                 {data.channelBreakdown.length === 0 ? (
@@ -179,7 +191,7 @@ export const SalesDashboard: React.FC = () => {
 
             <Card>
               <CardHeader className="border-b">
-                <CardTitle className="text-base">{t('dashboard.pipelineTitle')}</CardTitle>
+                <CardTitle as="h2" className="text-base">{t('dashboard.pipelineTitle')}</CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-3">
                 {data.statusBreakdown.length === 0 ? (
@@ -187,7 +199,7 @@ export const SalesDashboard: React.FC = () => {
                     {t('dashboard.noOrdersYet')}
                   </p>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {data.statusBreakdown.map((s) => (
                       <Link
                         key={s.status}

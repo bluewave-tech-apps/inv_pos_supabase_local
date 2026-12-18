@@ -3,13 +3,18 @@ import { cn } from '@/lib/utils'
 
 const Table = React.forwardRef<
   HTMLTableElement,
-  React.HTMLAttributes<HTMLTableElement>
->(({ className, ...props }, ref) => (
-  <div className="relative w-full overflow-auto rounded-[14px] border border-border bg-card print:overflow-visible print:border-slate-300 print:bg-white">
+  React.HTMLAttributes<HTMLTableElement> & { containerLabel?: string }
+>(({ className, containerLabel = 'Data table', ...props }, ref) => (
+  <div
+    role="region"
+    aria-label={containerLabel}
+    tabIndex={0}
+    className="relative w-full overflow-x-auto rounded-[14px] border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:overflow-visible print:border-slate-300 print:bg-white"
+  >
     <table
       ref={ref}
       className={cn(
-        'print-table w-full caption-bottom text-xs text-foreground print:text-slate-950',
+        'print-table w-full caption-bottom text-sm text-foreground print:text-slate-950',
         className,
       )}
       {...props}
@@ -78,11 +83,12 @@ TableRow.displayName = 'TableRow'
 const TableHead = React.forwardRef<
   HTMLTableCellElement,
   React.ThHTMLAttributes<HTMLTableCellElement>
->(({ className, ...props }, ref) => (
+>(({ className, scope = 'col', ...props }, ref) => (
   <th
     ref={ref}
+    scope={scope}
     className={cn(
-      'h-9 px-3 text-start align-middle font-semibold text-muted-foreground [&:has([role=checkbox])]:pe-0 uppercase tracking-wider text-[11px] print:text-slate-700',
+      'h-9 px-(--cell-px) text-start align-middle font-semibold text-muted-foreground [&:has([role=checkbox])]:pe-0 uppercase tracking-wider text-[11px] print:text-slate-700',
       className,
     )}
     {...props}
@@ -97,7 +103,7 @@ const TableCell = React.forwardRef<
   <td
     ref={ref}
     className={cn(
-      'p-3 align-middle [&:has([role=checkbox])]:pe-0',
+      'py-(--cell-py) px-(--cell-px) align-middle [&:has([role=checkbox])]:pe-0',
       className,
     )}
     {...props}

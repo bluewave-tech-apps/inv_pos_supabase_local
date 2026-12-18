@@ -117,12 +117,12 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
     <div className="p-6 max-w-5xl mx-auto space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Link to="/sales/invoices">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="w-4 h-4 me-1 rtl:rotate-180" />
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/sales/invoices">
+              <ArrowLeft className="w-4 h-4 me-1 rtl:rotate-180" aria-hidden="true" />
               {t('common.back')}
-            </Button>
-          </Link>
+            </Link>
+          </Button>
           <div>
             <h1 className="text-2xl font-bold tracking-tight font-mono">
               {invoice.invoiceNumber}
@@ -149,9 +149,9 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
                 disabled={issueMutation.isPending}
               >
                 {issueMutation.isPending ? (
-                  <Loader2 className="w-4 h-4 me-1.5 animate-spin" />
+                  <Loader2 className="w-4 h-4 me-1.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                 ) : (
-                  <CheckCircle2 className="w-4 h-4 me-1.5" />
+                  <CheckCircle2 className="w-4 h-4 me-1.5" aria-hidden="true" />
                 )}
                 {t('invoices.detail.issueAndPost')}
               </Button>
@@ -190,12 +190,12 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({ invoice })
           </PermissionGate>
 
           <PermissionGate anyOf={['return.sales.create', 'refunds.request.create']}>
-            <Link to="/returns/new">
-              <Button variant="outline" size="sm">
-                <RotateCcw className="w-4 h-4 me-1.5" />
+            <Button asChild variant="outline" size="sm">
+              <Link to="/returns/new">
+                <RotateCcw className="w-4 h-4 me-1.5" aria-hidden="true" />
                 {t('invoices.detail.createReturn')}
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </PermissionGate>
         </div>
       </div>

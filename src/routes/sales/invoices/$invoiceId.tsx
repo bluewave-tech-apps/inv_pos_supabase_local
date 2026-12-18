@@ -33,7 +33,7 @@ function SalesInvoiceDetailPage() {
   const { t } = useTranslation('sales');
   const { invoiceId } = Route.useParams();
 
-  const { data: invoice, isLoading } = useQuery({
+  const { data: invoice, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['sales-invoice', invoiceId],
     queryFn: () => getSalesInvoiceDetailServerFn({ data: { invoiceId } }),
   });
@@ -46,13 +46,31 @@ function SalesInvoiceDetailPage() {
     );
   }
 
+  if (isError) {
+    return (
+      <div className="p-8 text-center space-y-4">
+        <p className="text-destructive" role="alert">
+          {error instanceof Error ? error.message : t('common.loadFailed', 'Failed to load invoice')}
+        </p>
+        <div className="flex justify-center gap-2">
+          <Button type="button" variant="outline" onClick={() => refetch()}>
+            {t('common.refresh', 'Retry')}
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/sales/invoices">{t('invoices.detailPage.backToInvoices')}</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   if (!invoice) {
     return (
       <div className="p-8 text-center space-y-4">
         <p className="text-muted-foreground">{t('invoices.detailPage.notFound')}</p>
-        <Link to="/sales/invoices">
-          <Button variant="outline">{t('invoices.detailPage.backToInvoices')}</Button>
-        </Link>
+        <Button asChild variant="outline">
+          <Link to="/sales/invoices">{t('invoices.detailPage.backToInvoices')}</Link>
+        </Button>
       </div>
     );
   }

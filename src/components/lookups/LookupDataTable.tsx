@@ -11,6 +11,16 @@ import {
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import {
   Search,
   ArrowUpDown,
   ArrowUp,
@@ -197,28 +207,34 @@ export function LookupDataTable<T extends Record<string, any>>({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-card p-3.5 rounded-[18px] border border-border">
         <div className="flex flex-1 items-center gap-2 max-w-md">
           <div className="relative w-full">
-            <Search className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" aria-hidden="true" />
             <Input
-              type="text"
+              type="search"
+              aria-label={resolvedSearchPlaceholder}
               placeholder={resolvedSearchPlaceholder}
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              className="ps-9 rounded-full text-xs bg-surface-subtle border-border h-9"
+              className="ps-9 rounded-full text-sm sm:text-xs bg-surface-subtle border-border"
             />
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Status Segmented Filter */}
-          <div className="flex rounded-full border border-border p-0.5 bg-secondary/80 text-xs">
+          <div
+            role="group"
+            aria-label={t('common.actions.filter', 'Filter')}
+            className="flex rounded-full border border-border p-0.5 bg-secondary/80 text-xs"
+          >
             <button
               type="button"
+              aria-pressed={statusFilter === 'all'}
               onClick={() => {
                 setStatusFilter('all')
                 setPage(1)
               }}
               className={cn(
-                'px-3 py-1 rounded-full font-semibold transition-colors cursor-pointer',
+                'min-h-7 px-3 py-1 rounded-full font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer',
                 statusFilter === 'all'
                   ? 'bg-card dark:bg-surface-elevated text-foreground'
                   : 'text-muted-foreground hover:text-foreground'
@@ -228,12 +244,13 @@ export function LookupDataTable<T extends Record<string, any>>({
             </button>
             <button
               type="button"
+              aria-pressed={statusFilter === 'active'}
               onClick={() => {
                 setStatusFilter('active')
                 setPage(1)
               }}
               className={cn(
-                'px-3 py-1 rounded-full font-semibold transition-colors cursor-pointer',
+                'min-h-7 px-3 py-1 rounded-full font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer',
                 statusFilter === 'active'
                   ? 'bg-card dark:bg-surface-elevated text-[var(--status-emerald-text)]'
                   : 'text-muted-foreground hover:text-foreground'
@@ -243,12 +260,13 @@ export function LookupDataTable<T extends Record<string, any>>({
             </button>
             <button
               type="button"
+              aria-pressed={statusFilter === 'inactive'}
               onClick={() => {
                 setStatusFilter('inactive')
                 setPage(1)
               }}
               className={cn(
-                'px-3 py-1 rounded-full font-semibold transition-colors cursor-pointer',
+                'min-h-7 px-3 py-1 rounded-full font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer',
                 statusFilter === 'inactive'
                   ? 'bg-card dark:bg-surface-elevated text-foreground'
                   : 'text-muted-foreground hover:text-foreground'
@@ -264,7 +282,7 @@ export function LookupDataTable<T extends Record<string, any>>({
               onClick={onCreateNew}
               className="text-xs gap-1.5"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{resolvedCreateLabel}</span>
             </Button>
           )}
@@ -273,12 +291,16 @@ export function LookupDataTable<T extends Record<string, any>>({
 
       {/* Error alert if foreign key conflict or server exception */}
       {actionError && (
-        <div className="flex items-center gap-2 p-3 text-xs bg-[var(--status-rose-bg)] border border-[var(--status-rose-border)] text-[var(--status-rose-text)] rounded-[14px]">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
+        <div
+          role="alert"
+          className="flex items-center gap-2 p-3 text-xs bg-[var(--status-rose-bg)] border border-[var(--status-rose-border)] text-[var(--status-rose-text)] rounded-[14px]"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="flex-1">{actionError}</span>
           <button
+            type="button"
             onClick={() => setActionError(null)}
-            className="text-[var(--status-rose-text)] hover:opacity-80 text-xs font-semibold cursor-pointer"
+            className="min-h-7 px-2 rounded-md text-[var(--status-rose-text)] hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-xs font-semibold cursor-pointer"
           >
             {t('lookups.table.dismiss', 'Dismiss')}
           </button>
@@ -287,37 +309,53 @@ export function LookupDataTable<T extends Record<string, any>>({
 
       {/* Data Table */}
       <div className="rounded-[18px] border border-border overflow-hidden bg-card">
-        <Table>
+        <Table containerLabel={title ?? t('common.table.scrollableRegion', 'Data table')} aria-busy={isLoading || undefined}>
           <TableHeader>
             <TableRow className="border-b border-border bg-surface-subtle hover:bg-transparent">
-              {columns.map((col, idx) => (
-                <TableHead
-                  key={idx}
-                  className={cn(
-                    'text-xs font-semibold text-muted-foreground py-3',
-                    col.sortable && 'cursor-pointer select-none hover:text-primary-text',
-                    col.className
-                  )}
-                  onClick={() => col.sortable && handleSort(col.accessorKey)}
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span>{col.header}</span>
-                    {col.sortable && (
-                      <span className="text-muted-foreground">
-                        {sortKey === String(col.accessorKey) ? (
-                          sortDirection === 'asc' ? (
-                            <ArrowUp className="h-3 w-3 text-primary-text" />
-                          ) : (
-                            <ArrowDown className="h-3 w-3 text-primary-text" />
-                          )
-                        ) : (
-                          <ArrowUpDown className="h-3 w-3 opacity-40 hover:opacity-100" />
-                        )}
-                      </span>
+              {columns.map((col, idx) => {
+                const isSorted = sortKey === String(col.accessorKey)
+                const ariaSortValue = col.sortable
+                  ? isSorted
+                    ? sortDirection === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : 'none'
+                  : undefined
+                return (
+                  <TableHead
+                    key={idx}
+                    aria-sort={ariaSortValue}
+                    className={cn(
+                      'text-xs font-semibold text-muted-foreground py-2.5',
+                      col.className
                     )}
-                  </div>
-                </TableHead>
-              ))}
+                  >
+                    {col.sortable ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSort(col.accessorKey)}
+                        aria-label={t('common.table.sortColumn', 'Sort by {{column}}', { column: col.header })}
+                        className="inline-flex items-center gap-1.5 font-semibold text-muted-foreground hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded px-1 -ms-1 py-0.5 cursor-pointer"
+                      >
+                        <span>{col.header}</span>
+                        <span className="text-muted-foreground" aria-hidden="true">
+                          {isSorted ? (
+                            sortDirection === 'asc' ? (
+                              <ArrowUp className="h-3 w-3 text-primary-text" />
+                            ) : (
+                              <ArrowDown className="h-3 w-3 text-primary-text" />
+                            )
+                          ) : (
+                            <ArrowUpDown className="h-3 w-3 opacity-50" />
+                          )}
+                        </span>
+                      </button>
+                    ) : (
+                      <span>{col.header}</span>
+                    )}
+                  </TableHead>
+                )
+              })}
               {(onEdit || onToggleActive || onDelete || renderRowActions) && (
                 <TableHead className="w-28 text-end text-xs font-semibold text-muted-foreground py-3 pe-4">
                   {t('lookups.table.actions', 'Actions')}
@@ -333,12 +371,12 @@ export function LookupDataTable<T extends Record<string, any>>({
                 <TableRow key={rIdx} className="border-b border-border/70">
                   {columns.map((_, cIdx) => (
                     <TableCell key={cIdx} className="py-3.5">
-                      <div className="h-4 w-3/4 rounded-full bg-secondary animate-pulse" />
+                      <div className="h-4 w-3/4 rounded-full bg-secondary animate-pulse motion-reduce:animate-none" />
                     </TableCell>
                   ))}
                   {(onEdit || onToggleActive || onDelete || renderRowActions) && (
                     <TableCell className="py-3.5 text-end pe-4">
-                      <div className="h-4 w-12 ms-auto rounded-full bg-secondary animate-pulse" />
+                      <div className="h-4 w-12 ms-auto rounded-full bg-secondary animate-pulse motion-reduce:animate-none" />
                     </TableCell>
                   )}
                 </TableRow>
@@ -351,7 +389,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                   className="py-12 text-center"
                 >
                   <div className="flex flex-col items-center justify-center space-y-2 text-muted-foreground">
-                    <Inbox className="h-8 w-8 stroke-1 text-muted-foreground" />
+                    <Inbox className="h-8 w-8 stroke-1 text-muted-foreground" aria-hidden="true" />
                     <p className="text-xs sm:text-sm font-medium text-muted-foreground">
                       {resolvedEmptyMessage}
                     </p>
@@ -362,7 +400,7 @@ export function LookupDataTable<T extends Record<string, any>>({
                         onClick={onCreateNew}
                         className="mt-2 text-xs"
                       >
-                        <Plus className="h-3 w-3 me-1" />
+                        <Plus className="h-3 w-3 me-1" aria-hidden="true" />
                         {resolvedCreateLabel}
                       </Button>
                     )}
@@ -394,14 +432,14 @@ export function LookupDataTable<T extends Record<string, any>>({
                       }
 
                       return (
-                        <TableCell key={cIdx} className={cn('py-2.5 text-xs text-foreground', col.className)}>
+                        <TableCell key={cIdx} className={cn('text-sm sm:text-xs text-foreground', col.className)}>
                           {cellContent}
                         </TableCell>
                       )
                     })}
 
                     {(onEdit || onToggleActive || onDelete || renderRowActions) && (
-                      <TableCell className="py-2.5 text-end pe-4">
+                      <TableCell className="text-end pe-4">
                         <div className="flex items-center justify-end gap-1">
                           {renderRowActions && renderRowActions(item)}
                           {onEdit && (
@@ -409,10 +447,11 @@ export function LookupDataTable<T extends Record<string, any>>({
                               variant="ghost"
                               size="icon"
                               onClick={() => onEdit(item)}
+                              aria-label={t('lookups.table.editTooltip', 'Edit Record')}
                               title={t('lookups.table.editTooltip', 'Edit Record')}
-                              className="h-7 w-7 text-muted-foreground hover:text-primary-text hover:bg-accent"
+                              className="h-8 w-8 min-h-8 min-w-8 text-muted-foreground hover:text-primary-text hover:bg-accent"
                             >
-                              <Edit className="h-3.5 w-3.5" />
+                              <Edit className="h-3.5 w-3.5" aria-hidden="true" />
                             </Button>
                           )}
                           {onToggleActive && (
@@ -420,19 +459,24 @@ export function LookupDataTable<T extends Record<string, any>>({
                               variant="ghost"
                               size="icon"
                               onClick={() => setToggleCandidate(item)}
+                              aria-label={
+                                isItemActive
+                                  ? t('lookups.table.deactivateTooltip', 'Deactivate Record')
+                                  : t('lookups.table.activateTooltip', 'Activate Record')
+                              }
                               title={
                                 isItemActive
                                   ? t('lookups.table.deactivateTooltip', 'Deactivate Record')
                                   : t('lookups.table.activateTooltip', 'Activate Record')
                               }
                               className={cn(
-                                'h-7 w-7',
+                                'h-8 w-8 min-h-8 min-w-8',
                                 isItemActive
                                   ? 'text-[var(--status-emerald-text)] hover:text-[var(--status-rose-text)] hover:bg-[var(--status-rose-bg)]'
                                   : 'text-muted-foreground hover:text-[var(--status-emerald-text)]'
                               )}
                             >
-                              <Power className="h-3.5 w-3.5" />
+                              <Power className="h-3.5 w-3.5" aria-hidden="true" />
                             </Button>
                           )}
                           {onDelete && (
@@ -440,10 +484,11 @@ export function LookupDataTable<T extends Record<string, any>>({
                               variant="ghost"
                               size="icon"
                               onClick={() => setDeleteCandidate(item)}
+                              aria-label={t('lookups.table.deleteTooltip', 'Delete Record')}
                               title={t('lookups.table.deleteTooltip', 'Delete Record')}
-                              className="h-7 w-7 text-muted-foreground hover:text-[var(--status-rose-text)] hover:bg-[var(--status-rose-bg)]"
+                              className="h-8 w-8 min-h-8 min-w-8 text-muted-foreground hover:text-[var(--status-rose-text)] hover:bg-[var(--status-rose-bg)]"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                             </Button>
                           )}
                         </div>
@@ -459,7 +504,7 @@ export function LookupDataTable<T extends Record<string, any>>({
         {/* Pagination Footer */}
         {totalItems > 0 && (
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3 bg-surface-subtle border-t border-border text-xs text-muted-foreground">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span>
                 {t('lookups.table.showingRange', 'Showing {{from}} to {{to}} of {{total}} records', {
                   from: Math.min(totalItems, (page - 1) * pageSize + 1),
@@ -467,16 +512,18 @@ export function LookupDataTable<T extends Record<string, any>>({
                   total: totalItems,
                 })}
               </span>
-              <span className="text-border-strong">|</span>
+              <span className="text-border-strong" aria-hidden="true">|</span>
               <div className="flex items-center gap-1.5">
-                <span>{t('lookups.table.perPage', 'Per page:')}</span>
+                <label htmlFor="lookup-page-size">{t('lookups.table.perPage', 'Per page:')}</label>
                 <select
+                  id="lookup-page-size"
+                  aria-label={t('common.table.perPage', 'Records per page')}
                   value={pageSize}
                   onChange={(e) => {
                     setPageSize(Number(e.target.value))
                     setPage(1)
                   }}
-                  className="rounded-[8px] border border-input bg-card px-2 py-0.5 text-xs text-foreground"
+                  className="h-7 rounded-[8px] border border-input bg-card px-2 py-0.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value={10}>10</option>
                   <option value={25}>25</option>
@@ -492,9 +539,10 @@ export function LookupDataTable<T extends Record<string, any>>({
                 size="icon"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="h-7 w-7"
+                aria-label={t('common.table.previousPage', 'Previous page')}
+                className="h-8 w-8 min-h-8 min-w-8"
               >
-                <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+                <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
               </Button>
               <span className="px-2 font-mono text-xs text-foreground">
                 {page} / {totalPages}
@@ -504,26 +552,32 @@ export function LookupDataTable<T extends Record<string, any>>({
                 size="icon"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="h-7 w-7"
+                aria-label={t('common.table.nextPage', 'Next page')}
+                className="h-8 w-8 min-h-8 min-w-8"
               >
-                <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
               </Button>
             </div>
           </div>
         )}
       </div>
 
-      {/* Confirmation Modal: Deactivate / Activate */}
-      {toggleCandidate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 dark:bg-black/70 backdrop-blur-md p-4">
-          <div className="bg-popover rounded-[18px] max-w-sm w-full p-5 border border-border space-y-3">
-            <h3 className="apple-display font-semibold text-sm text-popover-foreground">
-              {toggleCandidate.isActive
+      {/* Accessible Confirmation Modal: Deactivate / Activate */}
+      <AlertDialog
+        open={Boolean(toggleCandidate)}
+        onOpenChange={(open) => {
+          if (!open) setToggleCandidate(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {toggleCandidate?.isActive
                 ? t('lookups.table.deactivateTitle', 'Deactivate Record')
                 : t('lookups.table.activateTitle', 'Activate Record')}
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              {toggleCandidate.isActive
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {toggleCandidate?.isActive
                 ? t(
                     'lookups.table.deactivateDesc',
                     'Are you sure you want to deactivate this record? Inactive records cannot be selected in new transactions.'
@@ -532,66 +586,61 @@ export function LookupDataTable<T extends Record<string, any>>({
                     'lookups.table.activateDesc',
                     'Are you sure you want to activate this record? It will immediately become available for selection.'
                   )}
-            </p>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setToggleCandidate(null)}
-                className="text-xs"
-              >
-                {t('lookups.table.cancel', 'Cancel')}
-              </Button>
-              <Button
-                size="sm"
-                variant={toggleCandidate.isActive ? 'destructive' : 'default'}
-                onClick={handleConfirmToggle}
-                className="text-xs"
-              >
-                {toggleCandidate.isActive
-                  ? t('lookups.table.confirmDeactivate', 'Confirm Deactivate')
-                  : t('lookups.table.confirmActivate', 'Confirm Activate')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>
+              {t('lookups.table.cancel', 'Cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmToggle}
+              className={
+                toggleCandidate?.isActive
+                  ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
+                  : undefined
+              }
+            >
+              {toggleCandidate?.isActive
+                ? t('lookups.table.confirmDeactivate', 'Confirm Deactivate')
+                : t('lookups.table.confirmActivate', 'Confirm Activate')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
-      {/* Confirmation Modal: Delete */}
-      {deleteCandidate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 dark:bg-black/70 backdrop-blur-md p-4">
-          <div className="bg-popover rounded-[18px] max-w-sm w-full p-5 border border-border space-y-3">
-            <h3 className="apple-display font-semibold text-sm text-[var(--status-rose-text)] flex items-center gap-1.5">
-              <AlertTriangle className="h-4 w-4" />
-              {t('lookups.table.deleteTitle', 'Delete Master Record')}
-            </h3>
-            <p className="text-xs text-muted-foreground">
+      {/* Accessible Confirmation Modal: Delete */}
+      <AlertDialog
+        open={Boolean(deleteCandidate)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteCandidate(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-[var(--status-rose-text)] flex items-center gap-1.5">
+              <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+              <span>{t('lookups.table.deleteTitle', 'Delete Master Record')}</span>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
               {t(
                 'lookups.table.deleteDesc',
                 'Are you sure you want to delete this record? This action cannot be undone. If this record is referenced by transactions or operational models, database referential integrity will prevent deletion.'
               )}
-            </p>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setDeleteCandidate(null)}
-                className="text-xs"
-              >
-                {t('lookups.table.cancel', 'Cancel')}
-              </Button>
-              <Button
-                size="sm"
-                variant="destructive"
-                onClick={handleConfirmDelete}
-                className="text-xs"
-              >
-                {t('lookups.table.deleteConfirm', 'Delete Record')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>
+              {t('lookups.table.cancel', 'Cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {t('lookups.table.deleteConfirm', 'Delete Record')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

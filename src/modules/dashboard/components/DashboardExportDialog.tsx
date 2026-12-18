@@ -87,7 +87,7 @@ export function DashboardExportDialog({ authMeta }: { authMeta: DashboardAuthori
       )
       setExportDialogOpen(false)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Export failed')
+      toast.error(err instanceof Error ? err.message : (isRtl ? 'فشل تصدير البيانات' : 'Export failed'))
     }
   }
 
@@ -114,14 +114,14 @@ export function DashboardExportDialog({ authMeta }: { authMeta: DashboardAuthori
         ) : (
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">
+              <label htmlFor="dashboard-export-dataset" className="text-xs font-medium text-muted-foreground">
                 {isRtl ? 'مجموعة البيانات' : 'Dataset'}
               </label>
               <Select
                 value={dataset}
                 onValueChange={(v) => setDataset(v as DashboardExportDataset)}
               >
-                <SelectTrigger className="h-9 text-xs">
+                <SelectTrigger id="dashboard-export-dataset" className="text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -135,24 +135,28 @@ export function DashboardExportDialog({ authMeta }: { authMeta: DashboardAuthori
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">
+              <label htmlFor="dashboard-export-format" className="text-xs font-medium text-muted-foreground">
                 {isRtl ? 'الصيغة' : 'Format'}
               </label>
               <Select value={format} onValueChange={(v) => setFormat(v as 'csv' | 'xlsx')}>
-                <SelectTrigger className="h-9 text-xs">
+                <SelectTrigger id="dashboard-export-format" className="text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="csv">CSV (UTF-8 BOM, Formula Safe)</SelectItem>
-                  <SelectItem value="xlsx">Excel Workbook (.xlsx)</SelectItem>
+                  <SelectItem value="csv">
+                    {isRtl ? 'CSV (متوافق مع UTF-8)' : 'CSV (UTF-8 BOM, Formula Safe)'}
+                  </SelectItem>
+                  <SelectItem value="xlsx">
+                    {isRtl ? 'ملف Excel (.xlsx)' : 'Excel Workbook (.xlsx)'}
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 {isRtl ? 'الأعمدة المصرح بها' : 'Authorized Columns'}
-              </label>
+              </p>
               <div className="flex flex-wrap gap-1.5">
                 {allowedColumns.map((col) => (
                   <AirtableBadge key={col.key} variant="slate">
@@ -181,7 +185,7 @@ export function DashboardExportDialog({ authMeta }: { authMeta: DashboardAuthori
             className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary-hover"
           >
             {exportMutation.isPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
             ) : (
               <Download className="h-3.5 w-3.5" />
             )}

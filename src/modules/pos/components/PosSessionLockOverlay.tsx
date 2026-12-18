@@ -84,7 +84,7 @@ export function PosSessionLockOverlay({
         aria-hidden={shouldBlockSubtree ? true : undefined}
         className={
           shouldBlockSubtree
-            ? 'pointer-events-none select-none opacity-30 blur-[2px] transition-all'
+            ? 'pointer-events-none select-none opacity-35 transition-opacity'
             : undefined
         }
       >
@@ -93,12 +93,13 @@ export function PosSessionLockOverlay({
 
       {isLoading && (
         <div
-          className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-background/60 backdrop-blur-[2px] rounded-lg"
+          role="status"
           aria-live="polite"
+          className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-background/75 rounded-lg"
         >
-          <Card className="w-full max-w-sm shadow-lg border-border/80">
+          <Card className="w-full max-w-sm shadow-(--shadow-md) border-border">
             <CardContent className="p-6 flex flex-col items-center text-center gap-3">
-              <Loader2 className="w-6 h-6 animate-spin text-primary" />
+              <Loader2 className="w-6 h-6 animate-spin motion-reduce:animate-none text-primary-text" aria-hidden="true" />
               <div className="text-sm font-medium">
                 {t('cartOps.sessionLock.checkingTitle')}
               </div>
@@ -112,7 +113,7 @@ export function PosSessionLockOverlay({
 
       {!isLoading && isLocked && (
         <div
-          className="absolute inset-0 z-30 flex items-start sm:items-center justify-center p-4 sm:p-8 bg-background/65 backdrop-blur-[2px] rounded-lg"
+          className="absolute inset-0 z-30 flex items-start sm:items-center justify-center p-4 sm:p-8 bg-background/80 backdrop-blur-xs rounded-lg"
           role="region"
           aria-label={t('cartOps.sessionLock.lockedAria')}
         >
@@ -122,7 +123,7 @@ export function PosSessionLockOverlay({
             transition={{ duration: 0.18 }}
             className="w-full max-w-lg"
           >
-            <Card className="border-destructive/30 shadow-2xl bg-card/95 backdrop-blur">
+            <Card className="border-[var(--status-rose-border)] shadow-(--shadow-md) bg-card">
               <CardContent className="p-6 space-y-5 text-center">
                 <div className="mx-auto w-12 h-12 rounded-full bg-destructive/15 border border-destructive/30 flex items-center justify-center">
                   <Lock className="w-6 h-6 text-destructive" />
@@ -192,8 +193,11 @@ export function PosSessionLockOverlay({
                   </div>
                 ) : (
                   <div className="space-y-3 pt-1">
-                    <div className="p-3 rounded-md border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs flex items-start gap-2 text-start">
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div
+                      role="status"
+                      className="p-3 rounded-md border border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] text-[var(--status-amber-text)] text-xs flex items-start gap-2 text-start"
+                    >
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                       <span>
                         {t('cartOps.sessionLock.noPermissionNotice')}
                       </span>

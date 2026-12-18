@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { Loader2 } from 'lucide-react'
 import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { supabase } from '@/lib/supabase/client'
@@ -25,36 +26,45 @@ export const Route = createFileRoute('/auth/reset-password')({
 
 function ResetPasswordPage() {
   const { code, token_hash, type } = Route.useSearch()
+  const [isHydrating, setIsHydrating] = useState(Boolean(code || (token_hash && type === 'recovery')))
+  const [recoveryError, setRecoveryError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
 
     async function hydrateRecoverySession() {
-      if (code) {
-        await supabase.auth.exchangeCodeForSession(code).catch(() => {})
-        return
-      }
-      if (token_hash && type === 'recovery') {
-        await supabase.auth
-          .verifyOtp({
+      try {
+        if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code)
+          if (error && !cancelled) setRecoveryError(error.message)
+          return
+        }
+        if (token_hash && type === 'recovery') {
+          const { error } = await supabase.auth.verifyOtp({
             token_hash,
             type: 'recovery',
           })
-          .catch(() => {})
-        return
-      }
-      if (typeof window !== 'undefined' && window.location.hash) {
-        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-        const accessToken = hashParams.get('access_token')
-        const refreshToken = hashParams.get('refresh_token')
-        if (accessToken && refreshToken && !cancelled) {
-          await supabase.auth
-            .setSession({
+          if (error && !cancelled) setRecoveryError(error.message)
+          return
+        }
+        if (typeof window !== 'undefined' && window.location.hash) {
+          const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+          const accessToken = hashParams.get('access_token')
+          const refreshToken = hashParams.get('refresh_token')
+          if (accessToken && refreshToken && !cancelled) {
+            const { error } = await supabase.auth.setSession({
               access_token: accessToken,
               refresh_token: refreshToken,
             })
-            .catch(() => {})
+            if (error && !cancelled) setRecoveryError(error.message)
+          }
         }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setRecoveryError(err instanceof Error ? err.message : 'Invalid or expired recovery link.')
+        }
+      } finally {
+        if (!cancelled) setIsHydrating(false)
       }
     }
 
@@ -65,8 +75,19 @@ function ResetPasswordPage() {
   }, [code, token_hash, type])
 
   return (
-    <div className="flex min-h-[75vh] items-center justify-center p-4">
-      <ResetPasswordForm />
+    <div className="flex min-h-[75dvh] items-center justify-center p-4">
+      {isHydrating ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-2 rounded-[18px] border border-border bg-card px-6 py-5 text-sm text-muted-foreground"
+        >
+          <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none text-primary-text" aria-hidden="true" />
+          <span>{i18n.t('common.loading', 'Loading...')}</span>
+        </div>
+      ) : (
+        <ResetPasswordForm initialError={recoveryError} />
+      )}
     </div>
   )
 }

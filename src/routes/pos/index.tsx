@@ -481,7 +481,7 @@ function POSTerminalCashierPage() {
 
         {/* Returns & Refunds Modal (Permission + Terminal Capability + Session Gated) */}
         <Dialog open={isRefundModalOpen && hasOpenSession} onOpenChange={setIsRefundModalOpen}>
-          <DialogContent className="w-[95vw] max-w-6xl sm:max-w-6xl max-h-[92vh] flex flex-col gap-0 p-0 overflow-hidden">
+          <DialogContent className="w-[95vw] max-w-6xl sm:max-w-6xl max-h-[92dvh] flex flex-col gap-0 p-0 overflow-hidden">
             <DialogHeader className="shrink-0 border-b border-border px-6 py-4 pe-12">
               <DialogTitle className="flex items-center gap-2">
                 <RotateCcw className="w-5 h-5 text-primary" />
@@ -597,11 +597,11 @@ function POSTerminalCashierPage() {
             )}
 
             <PermissionGate anyOf={['pos.session.view', 'pos.session.open', 'pos.sale.create']}>
-              <Link to="/pos/sessions">
-                <Button variant="outline" size="sm" className="text-xs">
+              <Button asChild variant="outline" size="sm" className="text-xs">
+                <Link to="/pos/sessions">
                   {t('opsRoutes.index.manageDrawerSession')}
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </PermissionGate>
 
             {/* Role Checker & Active POS Settings Inspector Popover */}
@@ -618,7 +618,7 @@ function POSTerminalCashierPage() {
                   {t('opsRoutes.index.rolesPolicyButton')}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-80 p-3 space-y-3 text-xs" align="end">
+              <PopoverContent className="w-[min(20rem,calc(100vw-1.5rem))] p-3 space-y-3 text-xs" align="end">
                 <div className="space-y-1 border-b pb-2">
                   <div className="font-semibold flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
@@ -709,29 +709,32 @@ function POSTerminalCashierPage() {
 
             <Button
               variant="ghost"
-              size="sm"
+              size="icon"
+              aria-label={t('common.refresh', 'Refresh')}
+              title={t('common.refresh', 'Refresh')}
               onClick={() => {
                 refetchTerminals();
                 refetchProducts();
               }}
+              className="h-9 w-9"
             >
-              <RefreshCw className="w-4 h-4" />
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
             </Button>
           </div>
         </div>
 
         {checkoutError && (
-          <div className="p-3 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+          <div role="alert" className="p-3 rounded-lg border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] text-[var(--status-rose-text)] text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{checkoutError}</span>
           </div>
         )}
 
         {lastReceipt && (
-          <Card className="border-emerald-300 bg-emerald-500/5 print:hidden">
+          <Card role="status" aria-live="polite" className="border-[var(--status-emerald-border)] bg-[var(--status-emerald-bg)] print:hidden">
             <CardContent className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <CheckCircle2 className="w-4 h-4 text-[var(--status-emerald-text)]" aria-hidden="true" />
                 <span className="flex flex-wrap items-center gap-x-1.5">
                   {t('opsRoutes.index.postedInvoice')}{' '}
                   <strong>{lastReceipt.invoiceNumber}</strong> — {t('opsRoutes.index.totalLabel')}{' '}
@@ -852,7 +855,10 @@ function POSTerminalCashierPage() {
         </PosSessionLockOverlay>
 
         {/* Mobile / Tablet Sticky Bottom Cart Summary Bar (< lg) */}
-        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 px-3 py-2.5 shadow-lg">
+        <div
+          aria-live="polite"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border apple-glass px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-(--shadow-md)"
+        >
           <div className="flex items-center justify-between gap-3 max-w-[1600px] mx-auto">
             <div className="min-w-0">
               <div className="flex items-center gap-2">

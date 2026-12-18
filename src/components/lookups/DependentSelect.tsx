@@ -40,6 +40,10 @@ export function DependentSelect({
   className,
 }: DependentSelectProps) {
   const { t } = useTranslation()
+  const fallbackId = React.useId()
+  const selectId = id ?? fallbackId
+  const errorId = `${selectId}-error`
+  const hintId = `${selectId}-hint`
   const resolvedParentRequiredMessage =
     parentRequiredMessage ?? t('lookups.select.parentRequired', 'Please select a parent option first')
   const resolvedPlaceholder = placeholder ?? t('lookups.select.placeholder', 'Select an option...')
@@ -53,27 +57,37 @@ export function DependentSelect({
     return options.filter((opt) => String(opt.parentId) === String(parentValue))
   }, [options, parentValue, isParentMissing])
 
+  const describedBy = error
+    ? errorId
+    : parentValue !== undefined && isParentMissing
+      ? hintId
+      : undefined
+
   return (
     <div className={cn('space-y-1.5', className)}>
       {label && (
         <label
-          htmlFor={id}
-          className="block text-xs font-semibold text-foreground"
+          htmlFor={selectId}
+          className="block text-xs sm:text-sm font-semibold text-foreground"
         >
           {label}
-          {required && <span className="text-destructive ms-0.5">*</span>}
+          {required && <span className="text-destructive ms-0.5" aria-hidden="true">*</span>}
         </label>
       )}
 
       <div className="relative">
         <select
-          id={id}
+          id={selectId}
           name={name}
           value={value !== undefined ? String(value) : ''}
           onChange={(e) => onChange(e.target.value)}
           disabled={isSelectDisabled}
+          required={required}
+          aria-invalid={Boolean(error) || undefined}
+          aria-describedby={describedBy}
+          aria-label={!label ? resolvedPlaceholder : undefined}
           className={cn(
-            'flex h-9 w-full rounded-[8px] border bg-card px-3 py-1 text-xs sm:text-sm transition-colors',
+            'flex h-(--control-h) w-full rounded-[8px] border bg-card px-3 py-1 text-base sm:text-sm transition-colors',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
             error
               ? 'border-destructive text-destructive focus-visible:ring-destructive'
@@ -94,9 +108,13 @@ export function DependentSelect({
       </div>
 
       {error ? (
-        <p className="text-[11px] text-[var(--status-rose-text)] font-medium">{error}</p>
+        <p id={errorId} role="alert" className="text-[11px] text-[var(--status-rose-text)] font-medium">
+          {error}
+        </p>
       ) : parentValue !== undefined && isParentMissing ? (
-        <p className="text-[11px] text-muted-foreground">{resolvedParentRequiredMessage}</p>
+        <p id={hintId} className="text-[11px] text-muted-foreground">
+          {resolvedParentRequiredMessage}
+        </p>
       ) : null}
     </div>
   )

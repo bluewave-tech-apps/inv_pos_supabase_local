@@ -117,7 +117,7 @@ export const PosCheckoutReceiptModal: React.FC<PosCheckoutReceiptModalProps> = (
   return (
     <>
       <Dialog open={open && Boolean(receipt)} onOpenChange={onOpenChange}>
-        <DialogContent className="w-[95vw] max-w-3xl max-h-[92vh] overflow-y-auto print:hidden">
+        <DialogContent className="w-[95vw] max-w-3xl max-h-[92dvh] overflow-y-auto print:hidden">
           <DialogHeader>
             <div className="flex flex-wrap items-center justify-between gap-2 pe-6">
               <DialogTitle className="flex items-center gap-2">

@@ -34,7 +34,7 @@ export const CustomerChangeConfirmationModal: React.FC = () => {
 
   return (
     <Dialog open={true} onOpenChange={(open) => !open && revertPendingCustomerChange()}>
-      <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
+      <DialogContent className="max-w-2xl max-h-[85dvh] flex flex-col">
         <DialogHeader>
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-amber-500" />

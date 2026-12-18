@@ -230,11 +230,11 @@ function PriceListDetailsContent() {
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Top Navigation */}
       <div className="flex items-center gap-3">
-        <Link to="/products/price-lists">
-          <Button variant="ghost" size="sm" className="gap-1.5 text-xs">
-            <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {t('routes.details.backToLists')}
-          </Button>
-        </Link>
+        <Button asChild variant="ghost" size="sm" className="gap-1.5 text-xs">
+          <Link to="/products/price-lists">
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" /> {t('routes.details.backToLists')}
+          </Link>
+        </Button>
       </div>
 
       {/* Price List Header Card */}

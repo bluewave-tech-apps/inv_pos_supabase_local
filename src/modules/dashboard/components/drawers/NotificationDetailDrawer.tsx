@@ -71,12 +71,12 @@ export function NotificationDetailDrawer({
         </SheetHeader>
 
         {detailQ.isLoading ? (
-          <div className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
+          <div role="status" aria-live="polite" className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none text-primary-text" aria-hidden="true" />
             <span>{isRtl ? 'جارٍ التحميل...' : 'Loading notification...'}</span>
           </div>
         ) : detailQ.isError || !n ? (
-          <div className="mt-6 rounded-lg border border-rose-500/30 bg-rose-500/5 p-4 text-xs text-rose-400">
+          <div role="alert" className="mt-6 rounded-lg border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-4 text-xs text-[var(--status-rose-text)]">
             {detailQ.error?.message ??
               (isRtl ? 'تعذر تحميل تفاصيل الإشعار.' : 'Failed to load notification details.')}
           </div>

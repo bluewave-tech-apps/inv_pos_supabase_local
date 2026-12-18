@@ -401,7 +401,7 @@ export function PosTab({ authMeta }: { authMeta: DashboardAuthorizationMetadata 
       ) : resolvedSubView.key === 'sales-summary' ? (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <CardTitle className="text-sm font-semibold">
+            <CardTitle as="h2" className="text-sm font-semibold">
               {isRtl ? 'ملخص مبيعات نقاط البيع حسب الفرع' : 'POS Sales Summary by Branch'}
             </CardTitle>
             {salesSummary && (
@@ -433,7 +433,7 @@ export function PosTab({ authMeta }: { authMeta: DashboardAuthorizationMetadata 
       ) : resolvedSubView.key === 'payment-summary' ? (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <CardTitle className="text-sm font-semibold">
+            <CardTitle as="h2" className="text-sm font-semibold">
               {isRtl ? 'توزيع وسائل الدفع' : 'Payment Method Distribution'}
             </CardTitle>
             {paymentSummary?.currency_code && (

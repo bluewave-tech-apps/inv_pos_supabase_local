@@ -1,6 +1,6 @@
 export function DashboardTabSkeleton() {
   return (
-    <div className="animate-pulse space-y-5" aria-busy="true">
+    <div className="animate-pulse motion-reduce:animate-none space-y-5" aria-busy="true">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[1, 2, 3, 4].map((i) => (
           <div key={i} className="h-24 rounded-xl border border-border bg-card/70 p-4">

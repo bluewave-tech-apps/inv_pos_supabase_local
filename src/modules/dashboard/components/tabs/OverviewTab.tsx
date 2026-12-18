@@ -200,7 +200,7 @@ export function OverviewTab({ authMeta }: { authMeta: DashboardAuthorizationMeta
                 </div>
                 <div>
                   <div className="text-muted-foreground">{isRtl ? 'للاعتماد' : 'Pending'}</div>
-                  <div className="font-semibold text-amber-500">
+                  <div className="font-semibold text-[var(--status-amber-text)]">
                     {summary?.products?.awaiting_approval ?? 0}
                   </div>
                 </div>
@@ -229,7 +229,7 @@ export function OverviewTab({ authMeta }: { authMeta: DashboardAuthorizationMeta
                 </div>
                 <div>
                   <div className="text-muted-foreground">{isRtl ? 'متأخر' : 'Overdue'}</div>
-                  <div className="font-semibold text-rose-500">
+                  <div className="font-semibold text-[var(--status-rose-text)]">
                     {summary?.purchasing?.overdue ?? 0}
                   </div>
                 </div>
@@ -258,7 +258,7 @@ export function OverviewTab({ authMeta }: { authMeta: DashboardAuthorizationMeta
                   <div className="text-muted-foreground">
                     {canViewCashVar ? (isRtl ? 'فروقات' : 'Var.') : isRtl ? 'إغلاق' : 'Closing'}
                   </div>
-                  <div className="font-semibold text-amber-500">
+                  <div className="font-semibold text-[var(--status-amber-text)]">
                     {canViewCashVar
                       ? (summary?.pos?.cash_reconciliation_discrepancies ?? 0)
                       : (summary?.pos?.sessions_awaiting_closure ?? 0)}
@@ -289,7 +289,7 @@ export function OverviewTab({ authMeta }: { authMeta: DashboardAuthorizationMeta
                 </div>
                 <div>
                   <div className="text-muted-foreground">{isRtl ? 'فروقات' : 'Var.'}</div>
-                  <div className="font-semibold text-amber-500">
+                  <div className="font-semibold text-[var(--status-amber-text)]">
                     {summary?.stock_count?.items_with_variances ?? 0}
                   </div>
                 </div>
@@ -304,8 +304,8 @@ export function OverviewTab({ authMeta }: { authMeta: DashboardAuthorizationMeta
         {canViewAttention && !hiddenWidgets['overview.attention'] && (
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-3">
-              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                <AlertTriangle className="h-4 w-4 text-[var(--status-amber-text)]" />
+              <CardTitle as="h2" className="flex items-center gap-2 text-sm font-semibold">
+                <AlertTriangle className="h-4 w-4 text-[var(--status-amber-text)]" aria-hidden="true" />
                 {isRtl ? 'تنبيهات تتطلب المتابعة' : 'Operational Attention Queue'}
               </CardTitle>
               <AirtableBadge variant="amber">
@@ -313,7 +313,15 @@ export function OverviewTab({ authMeta }: { authMeta: DashboardAuthorizationMeta
               </AirtableBadge>
             </CardHeader>
             <CardContent className="space-y-2.5">
-              {alerts.length === 0 ? (
+              {attentionQ.isLoading && alerts.length === 0 ? (
+                <div role="status" aria-live="polite" className="py-8 text-center text-xs text-muted-foreground">
+                  {isRtl ? 'جارٍ تحميل التنبيهات...' : 'Loading attention alerts...'}
+                </div>
+              ) : attentionQ.isError && alerts.length === 0 ? (
+                <div role="alert" className="rounded-lg border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-3 text-xs text-[var(--status-rose-text)]">
+                  {isRtl ? 'تعذر تحميل تنبيهات المتابعة.' : 'Failed to load operational alerts.'}
+                </div>
+              ) : alerts.length === 0 ? (
                 <DashboardEmptyState
                   labelEn="No active operational alerts."
                   labelAr="لا توجد تنبيهات تشغيلية حالياً."
@@ -380,14 +388,22 @@ export function OverviewTab({ authMeta }: { authMeta: DashboardAuthorizationMeta
         {canViewActivity && !hiddenWidgets['overview.activity'] && (
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-3">
-              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                <Activity className="h-4 w-4 text-[var(--status-teal-text)]" />
+              <CardTitle as="h2" className="flex items-center gap-2 text-sm font-semibold">
+                <Activity className="h-4 w-4 text-[var(--status-teal-text)]" aria-hidden="true" />
                 {isRtl ? 'أحدث الأنشطة التشغيلية' : 'Recent Operational Activity'}
               </CardTitle>
-              <ClipboardCheck className="h-4 w-4 text-muted-foreground" />
+              <ClipboardCheck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             </CardHeader>
             <CardContent className="space-y-2.5">
-              {activities.length === 0 ? (
+              {activityQ.isLoading && activities.length === 0 ? (
+                <div role="status" aria-live="polite" className="py-8 text-center text-xs text-muted-foreground">
+                  {isRtl ? 'جارٍ تحميل الأنشطة...' : 'Loading recent activity...'}
+                </div>
+              ) : activityQ.isError && activities.length === 0 ? (
+                <div role="alert" className="rounded-lg border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-3 text-xs text-[var(--status-rose-text)]">
+                  {isRtl ? 'تعذر تحميل سجل الأنشطة.' : 'Failed to load recent activity.'}
+                </div>
+              ) : activities.length === 0 ? (
                 <DashboardEmptyState
                   labelEn="No recent activity events in range."
                   labelAr="لا توجد أحداث نشاط مسجلة في هذه الفترة."
@@ -429,18 +445,20 @@ export function OverviewTab({ authMeta }: { authMeta: DashboardAuthorizationMeta
                           size="sm"
                           disabled={activityPagination.page <= 1}
                           onClick={() => setPage(activityPagination.page - 1)}
-                          className="h-6 px-2"
+                          aria-label={isRtl ? 'الصفحة السابقة' : 'Previous page'}
+                          className="h-7 w-7 p-0"
                         >
-                          <ChevronLeft className="h-3 w-3" />
+                          <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
                         </Button>
                         <Button
                           variant="outline"
                           size="sm"
                           disabled={activityPagination.page >= activityPagination.total_pages}
                           onClick={() => setPage(activityPagination.page + 1)}
-                          className="h-6 px-2"
+                          aria-label={isRtl ? 'الصفحة التالية' : 'Next page'}
+                          className="h-7 w-7 p-0"
                         >
-                          <ChevronRight className="h-3 w-3" />
+                          <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
                         </Button>
                       </div>
                     </div>
@@ -457,12 +475,12 @@ export function OverviewTab({ authMeta }: { authMeta: DashboardAuthorizationMeta
         <div ref={trendsContainerRef}>
           <Card>
             <CardHeader className="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                <TrendingUp className="h-4 w-4 text-emerald-500" />
+              <CardTitle as="h2" className="flex items-center gap-2 text-sm font-semibold">
+                <TrendingUp className="h-4 w-4 text-[var(--status-emerald-text)]" aria-hidden="true" />
                 {isRtl ? 'اتجاهات العمليات اليومية' : 'Daily Operational Trends'}
                 {trendsCurrency && <AirtableBadge variant="slate">{trendsCurrency}</AirtableBadge>}
               </CardTitle>
-              <div className="flex flex-wrap gap-1.5">
+              <div role="group" aria-label={isRtl ? 'مقاييس الاتجاهات' : 'Trend metric selector'} className="flex flex-wrap gap-1.5">
                 {(
                   [
                     ['sales_count', isRtl ? 'فواتير البيع' : 'Sales'],
@@ -475,6 +493,7 @@ export function OverviewTab({ authMeta }: { authMeta: DashboardAuthorizationMeta
                     key={key}
                     type="button"
                     size="sm"
+                    aria-pressed={trendMetric === key}
                     variant={trendMetric === key ? 'default' : 'outline'}
                     onClick={() => setTrendMetric(key)}
                     className="h-7 px-2.5 text-[11px]"
@@ -486,8 +505,12 @@ export function OverviewTab({ authMeta }: { authMeta: DashboardAuthorizationMeta
             </CardHeader>
             <CardContent>
               {trendsQ.isLoading || !trendsInView ? (
-                <div className="flex h-44 items-center justify-center text-xs text-muted-foreground">
+                <div role="status" aria-live="polite" className="flex h-44 items-center justify-center text-xs text-muted-foreground">
                   {isRtl ? 'جارٍ تحضير مخطط الاتجاهات...' : 'Loading operational trends...'}
+                </div>
+              ) : trendsQ.isError ? (
+                <div role="alert" className="flex h-44 items-center justify-center rounded-lg border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] text-xs text-[var(--status-rose-text)]">
+                  {isRtl ? 'تعذر تحميل مخطط الاتجاهات.' : 'Failed to load operational trends.'}
                 </div>
               ) : (
                 <DashboardTrendChart

@@ -8,7 +8,14 @@ import { useTranslation } from 'react-i18next';
 import { ArrowUpDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 interface CashMovementDialogProps {
   isOpen: boolean;
@@ -35,81 +42,86 @@ export function CashMovementDialog({
   const [amount, setAmount] = useState('20.00');
   const [reason, setReason] = useState('');
 
-  if (!isOpen || !sessionId) return null;
+  if (!sessionId) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-      <Card className="w-full max-w-md shadow-xl">
-        <CardHeader className="border-b">
-          <CardTitle className="text-base flex items-center gap-2">
-            <ArrowUpDown className="w-5 h-5 text-primary" />
-            {t('registerOps.cashMovement.title', { sessionId })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-4 space-y-4">
-          <div>
-            <label className="text-xs font-medium block mb-1">
+    <Dialog open={isOpen} onOpenChange={(nextOpen) => { if (!nextOpen && !isSubmitting) onClose(); }}>
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md p-5">
+        <DialogHeader className="border-b border-border pb-3">
+          <DialogTitle className="text-base flex items-center gap-2">
+            <ArrowUpDown className="w-5 h-5 text-primary-text" aria-hidden="true" />
+            <span>{t('registerOps.cashMovement.title', { sessionId })}</span>
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            {t('registerOps.cashMovement.typeLabel')}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="cash-movement-type" className="text-xs font-medium block">
               {t('registerOps.cashMovement.typeLabel')}
             </label>
             <select
+              id="cash-movement-type"
               value={movementType}
               onChange={(e) => setMovementType(e.target.value as 'CASH_IN' | 'CASH_OUT')}
-              className="w-full h-9 rounded-md border bg-background px-3 text-xs"
+              className="w-full h-(--control-h) rounded-[8px] border border-input bg-card px-3 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="CASH_OUT">{t('registerOps.cashMovement.cashOutOption')}</option>
               <option value="CASH_IN">{t('registerOps.cashMovement.cashInOption')}</option>
             </select>
           </div>
 
-          <div>
-            <label className="text-xs font-medium block mb-1">
+          <div className="space-y-1.5">
+            <label htmlFor="cash-movement-amount" className="text-xs font-medium block">
               {t('registerOps.cashMovement.amountLabel')}
             </label>
             <Input
+              id="cash-movement-amount"
               type="number"
               min="0.01"
               step="0.01"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="h-9 text-xs font-mono"
+              className="font-mono"
             />
           </div>
 
-          <div>
-            <label className="text-xs font-medium block mb-1">
+          <div className="space-y-1.5">
+            <label htmlFor="cash-movement-reason" className="text-xs font-medium block">
               {t('registerOps.cashMovement.reasonLabel')}
             </label>
             <Input
+              id="cash-movement-reason"
               placeholder={t('registerOps.cashMovement.reasonPlaceholder')}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="h-9 text-xs"
             />
           </div>
+        </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t">
-            <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
-              {t('registerOps.cashMovement.cancel')}
-            </Button>
-            <Button
-              disabled={isSubmitting || reason.trim().length < 3}
-              onClick={() =>
-                onConfirmMovement({
-                  posSessionId: sessionId,
-                  movementType,
-                  amount,
-                  reason,
-                })
-              }
-            >
-              {isSubmitting
-                ? t('registerOps.cashMovement.saving')
-                : t('registerOps.cashMovement.recordButton')}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+        <DialogFooter className="pt-3 border-t border-border">
+          <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
+            {t('registerOps.cashMovement.cancel')}
+          </Button>
+          <Button
+            disabled={isSubmitting || reason.trim().length < 3}
+            onClick={() =>
+              onConfirmMovement({
+                posSessionId: sessionId,
+                movementType,
+                amount,
+                reason,
+              })
+            }
+          >
+            {isSubmitting
+              ? t('registerOps.cashMovement.saving')
+              : t('registerOps.cashMovement.recordButton')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
-

@@ -6,7 +6,18 @@
 import { createFileRoute } from '@tanstack/react-router';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Undo2, Plus, CheckCircle2 } from 'lucide-react';
+import { Undo2, Plus, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { formatLocaleCurrency } from '@/lib/i18n/format';
 import {
   listPurchaseReturnsServerFn,
@@ -23,15 +34,18 @@ function PurchaseReturnsPage() {
   const { t, i18n } = useTranslation('purchasing');
   const [returns, setReturns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const loadReturns = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await listPurchaseReturnsServerFn({ data: { companyId: '1', limit: 50 } });
       setReturns(res);
     } catch (err) {
       console.error('Failed to load purchase returns', err);
+      setLoadError(err instanceof Error ? err.message : t('common.loadFailed', 'Failed to load purchase returns'));
     } finally {
       setLoading(false);
     }
@@ -53,87 +67,101 @@ function PurchaseReturnsPage() {
 
   return (
     <div className="space-y-6 p-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
-          <Undo2 className="h-6 w-6 text-amber-600" />
+          <Undo2 className="h-6 w-6 text-[var(--status-amber-text)] shrink-0" aria-hidden="true" />
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">{t('returns.title')}</h1>
+            <h1 className="text-2xl font-bold text-foreground">{t('returns.title')}</h1>
             <p className="text-sm text-muted-foreground">
               {t('returns.subtitle')}
             </p>
           </div>
         </div>
-        <button
-          onClick={() => setDialogOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700"
-        >
-          <Plus className="h-4 w-4" /> {t('returns.newReturnBtn')}
-        </button>
+        <Button type="button" onClick={() => setDialogOpen(true)} className="gap-1.5">
+          <Plus className="h-4 w-4" aria-hidden="true" /> {t('returns.newReturnBtn')}
+        </Button>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full text-start text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-muted-foreground">
-            <tr>
-              <th className="px-4 py-3">{t('returns.colReturnNo')}</th>
-              <th className="px-4 py-3">{t('returns.colReceiptNo')}</th>
-              <th className="px-4 py-3">{t('returns.colSupplier')}</th>
-              <th className="px-4 py-3">{t('returns.colCreditNoteRef')}</th>
-              <th className="px-4 py-3 text-end">{t('returns.colTotalCost')}</th>
-              <th className="px-4 py-3">{t('returns.colStatus')}</th>
-              <th className="px-4 py-3 text-end">{t('returns.colActions')}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {loadError}
+          </span>
+          <Button type="button" variant="outline" size="sm" onClick={loadReturns}>
+            {t('common.refresh')}
+          </Button>
+        </div>
+      )}
+
+      <Card className="overflow-hidden">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">{t('returns.colReturnNo')}</TableHead>
+              <TableHead scope="col">{t('returns.colReceiptNo')}</TableHead>
+              <TableHead scope="col">{t('returns.colSupplier')}</TableHead>
+              <TableHead scope="col">{t('returns.colCreditNoteRef')}</TableHead>
+              <TableHead scope="col" className="text-end">{t('returns.colTotalCost')}</TableHead>
+              <TableHead scope="col">{t('returns.colStatus')}</TableHead>
+              <TableHead scope="col" className="text-end">{t('returns.colActions')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {loading ? (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+              <TableRow>
+                <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
                   {t('returns.loading')}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : returns.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+              <TableRow>
+                <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
                   {t('returns.empty')}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : (
               returns.map((pr) => (
-                <tr key={pr.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 font-mono font-medium text-slate-900">
+                <TableRow key={pr.id}>
+                  <TableCell className="font-mono font-medium text-foreground">
                     {pr.returnNumber}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-slate-600">
+                  </TableCell>
+                  <TableCell className="font-mono text-muted-foreground">
                     {pr.purchaseReceiptNumber}
-                  </td>
-                  <td className="px-4 py-3 text-slate-800">{pr.supplierName}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                  </TableCell>
+                  <TableCell className="text-foreground">{pr.supplierName}</TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">
                     {pr.supplierCreditNoteRef || '—'}
-                  </td>
-                  <td className="px-4 py-3 text-end font-semibold text-slate-900 font-mono">
+                  </TableCell>
+                  <TableCell className="text-end font-semibold text-foreground font-mono">
                     {formatLocaleCurrency(pr.totalCost, pr.currencyCode || 'EGP', i18n.language)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="secondary">
                       {t(`status.${pr.status}`, { defaultValue: pr.status })}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-end">
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-end">
                     {pr.status !== 'POSTED' && pr.status !== 'CANCELLED' && (
-                      <button
+                      <Button
+                        type="button"
+                        size="sm"
                         onClick={() => handlePost(pr.id)}
-                        className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700"
+                        className="h-8 gap-1 text-xs"
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5" /> {t('returns.postDeductBtn')}
-                      </button>
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> {t('returns.postDeductBtn')}
+                      </Button>
                     )}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))
             )}
-          </tbody>
-        </table>
-      </div>
+          </TableBody>
+        </Table>
+      </Card>
 
       <PurchaseReturnDialog
         isOpen={dialogOpen}

@@ -15,7 +15,7 @@ import { CustomerCreditProfileCard } from '@/modules/sales/components/credit/Cus
 import { CreditHoldBanner } from '@/modules/sales/components/credit/CreditHoldBanner';
 import { CreditOverrideModal } from '@/modules/sales/components/credit/CreditOverrideModal';
 import { translateSalesEnum } from '@/modules/sales/utils/sales-i18n';
-import { ShieldAlert, Search } from 'lucide-react';
+import { ShieldAlert, Search, AlertCircle } from 'lucide-react';
 
 export const Route = createFileRoute('/sales/credit/')({
   head: () => ({
@@ -43,7 +43,7 @@ function SalesCreditManagementPage() {
     orderNumber?: string;
   } | null>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['sales-credit-dashboard'],
     queryFn: () => listCreditDashboardServerFn(),
   });
@@ -69,15 +69,15 @@ function SalesCreditManagementPage() {
             {t('credit.pageSubtitle')}
           </p>
         </div>
-        <Link to="/sales/orders">
-          <Button variant="outline">{t('credit.backToOrders')}</Button>
-        </Link>
+        <Button asChild variant="outline">
+          <Link to="/sales/orders">{t('credit.backToOrders')}</Link>
+        </Button>
       </div>
 
       {activeHolds.length > 0 && (
-        <Card className="border-rose-200">
-          <CardHeader className="pb-3 border-b bg-rose-50/40">
-            <CardTitle className="text-base text-rose-900">
+        <Card className="border-[var(--status-rose-border)]">
+          <CardHeader className="pb-3 border-b border-[var(--status-rose-border)] bg-[var(--status-rose-bg)]">
+            <CardTitle as="h2" className="text-base text-[var(--status-rose-text)]">
               {t('credit.activeHoldsQueue', { count: activeHolds.length })}
             </CardTitle>
           </CardHeader>
@@ -122,8 +122,13 @@ function SalesCreditManagementPage() {
       )}
 
       <div className="relative max-w-md">
-        <Search className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+        <Search
+          className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
         <Input
+          type="search"
+          aria-label={t('credit.searchPlaceholder')}
           placeholder={t('credit.searchPlaceholder')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -131,7 +136,19 @@ function SalesCreditManagementPage() {
         />
       </div>
 
-      {isLoading ? (
+      {isError ? (
+        <Card className="border-destructive/40 bg-destructive/5">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
+            <div className="flex items-center gap-2 text-sm text-destructive" role="alert">
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{error instanceof Error ? error.message : t('common.loadFailed', 'Failed to load credit profiles')}</span>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={() => refetch()}>
+              {t('common.refresh', 'Retry')}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : isLoading ? (
         <div className="text-sm text-muted-foreground py-8 text-center">
           {t('credit.loadingProfiles')}
         </div>

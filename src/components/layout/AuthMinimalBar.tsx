@@ -31,7 +31,7 @@ export function AuthMinimalBar() {
   return (
     <TooltipProvider delayDuration={200}>
       <header className="sticky top-0 z-40 flex h-14 w-full items-center justify-end px-4 sm:px-6 print:hidden">
-        <div className="flex items-center gap-1.5 rounded-full border border-border bg-card/85 px-2 py-1 backdrop-blur-md">
+        <div className="flex items-center gap-1.5 rounded-full border border-border apple-glass px-2 py-1">
           {/* Language Switcher Dropdown */}
           <DropdownMenu>
             <Tooltip>
@@ -40,12 +40,12 @@ export function AuthMinimalBar() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-foreground hover:bg-accent hover:text-primary-text"
+                    className="flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-foreground hover:bg-accent hover:text-primary-text"
                     aria-label={t('navbar.language')}
                   >
-                    <Languages className="h-4 w-4 text-primary-text" />
+                    <Languages className="h-4 w-4 text-primary-text" aria-hidden="true" />
                     <span className="font-mono text-[11px] uppercase">{language}</span>
-                    <ChevronDown className="h-3 w-3 opacity-60" />
+                    <ChevronDown className="h-3 w-3 opacity-60" aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
               </TooltipTrigger>
@@ -80,15 +80,15 @@ export function AuthMinimalBar() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 rounded-full text-foreground hover:bg-accent hover:text-primary-text"
+                    className="h-9 w-9 rounded-full text-foreground hover:bg-accent hover:text-primary-text"
                     aria-label={t('navbar.theme')}
                   >
                     {theme === 'light' ? (
-                      <Sun className="h-4 w-4 text-primary-text" />
+                      <Sun className="h-4 w-4 text-primary-text" aria-hidden="true" />
                     ) : theme === 'dark' ? (
-                      <Moon className="h-4 w-4 text-primary-text" />
+                      <Moon className="h-4 w-4 text-primary-text" aria-hidden="true" />
                     ) : (
-                      <Laptop className="h-4 w-4 text-muted-foreground" />
+                      <Laptop className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                     )}
                   </Button>
                 </DropdownMenuTrigger>

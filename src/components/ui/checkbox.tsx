@@ -23,7 +23,7 @@ const Checkbox = React.forwardRef<HTMLButtonElement, CheckboxProps>(
         disabled={disabled}
         onClick={() => onCheckedChange?.(!isChecked)}
         className={cn(
-          'peer inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border border-input bg-card text-primary-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer',
+          "peer relative inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border border-input bg-card text-primary-foreground transition-colors after:content-[''] after:absolute after:-inset-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 aria-invalid:border-destructive disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
           (isChecked || isIndeterminate) &&
             'border-primary bg-primary text-primary-foreground',
           className,
@@ -31,9 +31,9 @@ const Checkbox = React.forwardRef<HTMLButtonElement, CheckboxProps>(
         {...props}
       >
         {isIndeterminate ? (
-          <Minus className="h-3 w-3 stroke-[2.75]" />
+          <Minus className="h-3 w-3 stroke-[2.75]" aria-hidden="true" />
         ) : isChecked ? (
-          <Check className="h-3 w-3 stroke-[2.75]" />
+          <Check className="h-3 w-3 stroke-[2.75]" aria-hidden="true" />
         ) : null}
       </button>
     )

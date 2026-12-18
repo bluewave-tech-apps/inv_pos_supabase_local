@@ -1,70 +1,95 @@
 /* FullCalendar Apple HIG Light & Dark Theme Overrides */
 
-.fc {
-  font-family: inherit;
-  --fc-border-color: var(--border);
-  --fc-page-bg-color: transparent;
-  --fc-neutral-bg-color: var(--surface-subtle);
-  --fc-list-event-hover-bg-color: var(--muted);
-  --fc-button-bg-color: var(--card);
-  --fc-button-border-color: var(--border-strong);
-  --fc-button-text-color: var(--foreground);
-  --fc-button-hover-bg-color: var(--secondary);
-  --fc-button-hover-border-color: var(--border-strong);
-  --fc-button-active-bg-color: var(--primary);
-  --fc-button-active-border-color: var(--primary);
-  --fc-event-bg-color: var(--primary);
-  --fc-event-border-color: var(--primary);
-  --fc-event-text-color: var(--primary-foreground);
-  --fc-today-bg-color: color-mix(in srgb, var(--primary) 8%, transparent);
+@layer components {
+  .fc {
+    font-family: inherit;
+    --fc-border-color: var(--border);
+    --fc-page-bg-color: transparent;
+    --fc-neutral-bg-color: var(--surface-subtle);
+    --fc-list-event-hover-bg-color: var(--muted);
+    --fc-button-bg-color: var(--card);
+    --fc-button-border-color: var(--border-strong);
+    --fc-button-text-color: var(--foreground);
+    --fc-button-hover-bg-color: var(--secondary);
+    --fc-button-hover-border-color: var(--border-strong);
+    --fc-button-active-bg-color: var(--primary);
+    --fc-button-active-border-color: var(--primary);
+    --fc-event-bg-color: var(--primary);
+    --fc-event-border-color: var(--primary);
+    --fc-event-text-color: var(--primary-foreground);
+    --fc-today-bg-color: color-mix(in oklab, var(--primary) 8%, transparent);
+  }
+
+  .fc .fc-header-toolbar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .fc .fc-toolbar-title {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 600;
+    letter-spacing: -0.022em;
+    color: var(--foreground);
+  }
+
+  .fc .fc-button {
+    min-height: var(--control-h-sm, 2rem);
+    padding: 0.35rem 0.9rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    border-radius: var(--radius-pill, 9999px);
+    transition: transform var(--duration-fast, 150ms) ease,
+      background-color var(--duration-fast, 150ms) ease,
+      border-color var(--duration-fast, 150ms) ease;
+  }
+
+  .fc .fc-button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  .fc .fc-button:active {
+    transform: scale(0.97);
+  }
+
+  .fc .fc-button.fc-button-primary:not(:disabled).fc-button-active,
+  .fc .fc-button.fc-button-primary:not(:disabled):active {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    border-color: var(--primary);
+  }
+
+  .fc.fc-theme-standard th {
+    padding-block: 0.55rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+    background-color: var(--surface-subtle);
+  }
+
+  .fc .fc-daygrid-day-number,
+  .fc .fc-col-header-cell-cushion {
+    color: var(--foreground);
+  }
+
+  .fc .fc-event {
+    border-radius: var(--radius-sm, 8px);
+    padding: 2px 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
 }
 
-.fc .fc-toolbar-title {
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  font-weight: 600;
-  letter-spacing: -0.022em;
-  color: var(--foreground);
-}
+@media (prefers-reduced-motion: reduce) {
+  .fc .fc-button {
+    transition: none;
+  }
 
-.fc .fc-button {
-  padding: 0.35rem 0.9rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  border-radius: 9999px;
-  transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.fc .fc-button:active {
-  transform: scale(0.96);
-}
-
-.fc .fc-button-primary:not(:disabled).fc-button-active,
-.fc .fc-button-primary:not(:disabled):active {
-  background-color: var(--primary) !important;
-  color: var(--primary-foreground) !important;
-  border-color: var(--primary) !important;
-}
-
-.fc-theme-standard th {
-  padding: 0.55rem 0;
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted-foreground);
-  background-color: var(--surface-subtle);
-}
-
-.fc .fc-daygrid-day-number,
-.fc .fc-col-header-cell-cushion {
-  color: var(--foreground);
-}
-
-.fc-event {
-  border-radius: 8px;
-  padding: 2px 6px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  cursor: pointer;
+  .fc .fc-button:active {
+    transform: none;
+  }
 }

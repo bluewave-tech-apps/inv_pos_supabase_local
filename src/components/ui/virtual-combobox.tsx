@@ -63,6 +63,8 @@ export function VirtualCombobox({
   const resolvedSearchPlaceholder = searchPlaceholder ?? t('common.combobox.searchPlaceholder')
   const resolvedEmptyText = emptyText ?? t('common.combobox.emptyText')
   const resolvedClearLabel = clearLabel ?? t('common.combobox.noneOption')
+  const generatedId = React.useId()
+  const listboxId = `${id ?? generatedId}-listbox`
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState('')
   const [focusedIndex, setFocusedIndex] = React.useState(0)
@@ -160,81 +162,86 @@ export function VirtualCombobox({
   return (
     <div className={cn('relative w-full', className)}>
       <Popover open={open} onOpenChange={setOpen} modal={modal}>
-        <PopoverTrigger asChild>
-          <Button
-            id={id}
-            type="button"
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            disabled={disabled || isLoading}
-            onKeyDown={handleKeyDown}
-            className={cn(
-              'w-full justify-between font-normal text-start h-9 px-3 text-xs rounded-[8px] bg-card border transition-colors',
-              error
-                ? 'border-destructive focus:ring-destructive'
-                : 'border-input hover:border-border-strong',
-              !selectedOption && 'text-muted-foreground',
-              disabled && 'opacity-50 cursor-not-allowed',
-              triggerClassName
-            )}
-          >
-            <span className="truncate flex-1 pe-2">
-              {isLoading ? (
-                <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  {t('common.combobox.loading')}
-                </span>
-              ) : selectedOption ? (
-                <span className="inline-flex items-center gap-2 truncate">
-                  <span className="truncate text-foreground font-medium">
-                    {selectedOption.label}
+        <div className="relative w-full">
+          <PopoverTrigger asChild>
+            <Button
+              id={id}
+              type="button"
+              variant="outline"
+              role="combobox"
+              aria-expanded={open}
+              aria-controls={open ? listboxId : undefined}
+              aria-invalid={error || undefined}
+              disabled={disabled || isLoading}
+              onKeyDown={handleKeyDown}
+              className={cn(
+                'w-full justify-between font-normal text-start h-(--control-h) px-3 text-base sm:text-sm rounded-[8px] bg-card border transition-colors',
+                allowClear && selectedOption && !disabled ? 'pe-14' : 'pe-9',
+                error
+                  ? 'border-destructive focus-visible:ring-destructive'
+                  : 'border-input hover:border-border-strong',
+                !selectedOption && 'text-muted-foreground',
+                disabled && 'opacity-50 cursor-not-allowed',
+                triggerClassName
+              )}
+            >
+              <span className="truncate flex-1 pe-2">
+                {isLoading ? (
+                  <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    {t('common.combobox.loading')}
                   </span>
-                  {selectedOption.badge && (
-                    <span className="shrink-0 px-1.5 py-0.5 bg-accent text-accent-foreground text-[10px] font-semibold rounded-full">
-                      {selectedOption.badge}
+                ) : selectedOption ? (
+                  <span className="inline-flex items-center gap-2 truncate">
+                    <span className="truncate text-foreground font-medium">
+                      {selectedOption.label}
                     </span>
-                  )}
-                </span>
-              ) : (
-                resolvedPlaceholder
-              )}
-            </span>
+                    {selectedOption.badge && (
+                      <span className="shrink-0 px-1.5 py-0.5 bg-accent text-accent-foreground text-[10px] font-semibold rounded-full">
+                        {selectedOption.badge}
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  resolvedPlaceholder
+                )}
+              </span>
 
-            <div className="flex items-center gap-1 shrink-0 text-muted-foreground">
-              {allowClear && selectedOption && !disabled && (
-                <span
-                  role="button"
-                  tabIndex={0}
-                  onClick={handleClear}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      onChange('')
-                    }
-                  }}
-                  className="p-0.5 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
-                  title={t('common.combobox.clearSelection')}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </span>
-              )}
-              <ChevronsUpDown className="h-4 w-4 opacity-50" />
-            </div>
-          </Button>
-        </PopoverTrigger>
+              <ChevronsUpDown className="h-4 w-4 opacity-50 shrink-0" aria-hidden="true" />
+            </Button>
+          </PopoverTrigger>
+
+          {allowClear && selectedOption && !disabled && (
+            <button
+              type="button"
+              onClick={handleClear}
+              aria-label={t('common.combobox.clearSelection')}
+              title={t('common.combobox.clearSelection')}
+              className="absolute end-8 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
 
         <PopoverContent
-          className="w-[--radix-popover-trigger-width] min-w-[300px] p-0 border border-border bg-popover"
+          className="w-(--radix-popover-trigger-width) min-w-[min(300px,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] p-0 border border-border bg-popover"
           align="start"
           style={popoverWidth ? { width: popoverWidth } : undefined}
         >
           {/* Search Input Header */}
           <div className="flex items-center border-b border-border/60 px-3 py-2 bg-muted/20">
-            <Search className="h-4 w-4 text-muted-foreground shrink-0 me-2" />
+            <Search className="h-4 w-4 text-muted-foreground shrink-0 me-2" aria-hidden="true" />
             <input
               type="text"
-              className="w-full bg-transparent text-sm placeholder:text-muted-foreground focus:outline-none"
+              aria-label={resolvedSearchPlaceholder}
+              aria-controls={listboxId}
+              aria-activedescendant={
+                filteredOptions[focusedIndex]
+                  ? `${listboxId}-opt-${focusedIndex}`
+                  : undefined
+              }
+              className="w-full bg-transparent text-base sm:text-sm placeholder:text-muted-foreground focus:outline-none"
               placeholder={resolvedSearchPlaceholder}
               value={search}
               onChange={(e) => {
@@ -247,16 +254,20 @@ export function VirtualCombobox({
             {search && (
               <button
                 type="button"
+                aria-label={t('common.clearSearch', 'Clear search')}
                 onClick={() => setSearch('')}
-                className="text-muted-foreground hover:text-foreground p-0.5"
+                className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
 
           {/* List Area */}
           <div
+            id={listboxId}
+            role="listbox"
+            aria-label={resolvedPlaceholder}
             ref={listRef}
             onWheel={(e) => e.stopPropagation()}
             className="max-h-72 overflow-y-auto p-1 divide-y divide-border/20"
@@ -264,6 +275,8 @@ export function VirtualCombobox({
           >
             {allowClear && !search && (
               <div
+                role="option"
+                aria-selected={!value}
                 onClick={() => handleSelect('')}
                 className={cn(
                   'flex items-center gap-2 px-3 py-2 text-xs rounded-md cursor-pointer transition-colors text-muted-foreground hover:bg-muted/60',
@@ -271,9 +284,10 @@ export function VirtualCombobox({
                 )}
               >
                 <Check
+                  aria-hidden="true"
                   className={cn(
                     'h-3.5 w-3.5 shrink-0',
-                    !value ? 'opacity-100 text-primary' : 'opacity-0'
+                    !value ? 'opacity-100 text-primary-text' : 'opacity-0'
                   )}
                 />
                 <span className="italic">{resolvedClearLabel}</span>
@@ -303,7 +317,7 @@ export function VirtualCombobox({
                       style={{
                         position: 'absolute',
                         top: 0,
-                        left: 0,
+                        insetInlineStart: 0,
                         width: '100%',
                         height: `${virtualRow.size}px`,
                         transform: `translateY(${virtualRow.start}px)`,
@@ -311,6 +325,10 @@ export function VirtualCombobox({
                       className="px-0.5 py-0.5"
                     >
                       <div
+                        id={`${listboxId}-opt-${virtualRow.index}`}
+                        role="option"
+                        aria-selected={isSelected}
+                        aria-disabled={option.disabled || undefined}
                         onClick={() => {
                           if (!option.disabled) {
                             handleSelect(option.value)
@@ -320,7 +338,7 @@ export function VirtualCombobox({
                         className={cn(
                           'flex items-center justify-between px-2.5 py-1.5 h-full rounded-md text-xs cursor-pointer transition-colors',
                           isFocused && 'bg-accent/60 text-accent-foreground',
-                          isSelected && 'bg-primary/10 dark:bg-primary/20 text-primary font-medium',
+                          isSelected && 'bg-accent text-primary-text font-medium',
                           option.disabled && 'opacity-40 cursor-not-allowed'
                         )}
                       >

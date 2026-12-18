@@ -232,7 +232,7 @@ export function StockCountTab({ authMeta }: { authMeta: DashboardAuthorizationMe
   return (
     <div className="space-y-5">
       {s && s.active_operational_locks > 0 && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-300">
+        <div role="status" className="flex items-center gap-2 rounded-lg border border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] px-3.5 py-2 text-xs text-[var(--status-amber-text)]">
           <Lock className="h-4 w-4 shrink-0" />
           <span>
             {isRtl

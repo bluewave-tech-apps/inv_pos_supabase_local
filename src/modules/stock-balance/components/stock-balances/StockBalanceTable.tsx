@@ -397,7 +397,7 @@ export function StockBalanceTable({
                 asChild
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7 text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950"
+                className="h-8 w-8 text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950"
                 title={t('stockBalance.table.trackInTransit', 'Track & Receive in Transit')}
                 onClick={(e) => e.stopPropagation()}
               >
@@ -407,8 +407,9 @@ export function StockBalanceTable({
                     destinationWarehouseId: row.original.warehouseId,
                     search: row.original.inventoryCode,
                   }}
+                  aria-label={t('stockBalance.table.trackInTransit', 'Track & Receive in Transit')}
                 >
-                  <Truck className="h-3.5 w-3.5" />
+                  <Truck className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </Button>
             )}
@@ -416,14 +417,15 @@ export function StockBalanceTable({
               type="button"
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-primary hover:bg-primary/10"
+              className="h-8 w-8 text-primary hover:bg-primary/10"
+              aria-label={t('stockBalance.table.inspectTooltip', 'Inspect Location & Batch Dimensions')}
               title={t('stockBalance.table.inspectTooltip', 'Inspect Location & Batch Dimensions')}
               onClick={(e) => {
                 e.stopPropagation();
                 onInspectDetail?.(row.original);
               }}
             >
-              <Eye className="h-3.5 w-3.5" />
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </div>
         ),
@@ -460,7 +462,7 @@ export function StockBalanceTable({
               <TableRow key={`skeleton-${idx}`}>
                 {columns.map((_, colIdx) => (
                   <TableCell key={`skeleton-cell-${idx}-${colIdx}`}>
-                    <div className="h-4 rounded bg-muted/50 animate-pulse w-full max-w-[140px]" />
+                    <div className="h-4 rounded bg-muted/50 animate-pulse motion-reduce:animate-none w-full max-w-[140px]" />
                   </TableCell>
                 ))}
               </TableRow>
@@ -500,8 +502,19 @@ export function StockBalanceTable({
             table.getRowModel().rows.map((row) => (
               <TableRow
                 key={row.id}
-                className="hover:bg-muted/30 cursor-pointer"
+                tabIndex={onInspectDetail ? 0 : undefined}
+                className="hover:bg-muted/30 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 onClick={() => onInspectDetail?.(row.original)}
+                onKeyDown={
+                  onInspectDetail
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onInspectDetail(row.original);
+                        }
+                      }
+                    : undefined
+                }
               >
                 {row.getVisibleCells().map((cell) => (
                   <TableCell key={cell.id}>

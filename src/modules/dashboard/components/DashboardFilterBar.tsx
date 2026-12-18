@@ -74,7 +74,10 @@ export function DashboardFilterBar({ authMeta }: { authMeta: DashboardAuthorizat
             value={branchId || '__all__'}
             onValueChange={(v) => setBranchId(v === '__all__' ? '' : v)}
           >
-            <SelectTrigger className="h-9 text-xs">
+            <SelectTrigger
+              aria-label={isRtl ? 'تصفية حسب الفرع' : 'Filter by branch'}
+              className="text-xs"
+            >
               <SelectValue placeholder={isRtl ? 'كل الفروع' : 'All Branches'} />
             </SelectTrigger>
             <SelectContent>
@@ -93,7 +96,10 @@ export function DashboardFilterBar({ authMeta }: { authMeta: DashboardAuthorizat
             value={warehouseId || '__all__'}
             onValueChange={(v) => setWarehouseId(v === '__all__' ? '' : v)}
           >
-            <SelectTrigger className="h-9 text-xs">
+            <SelectTrigger
+              aria-label={isRtl ? 'تصفية حسب المخزن' : 'Filter by warehouse'}
+              className="text-xs"
+            >
               <SelectValue placeholder={isRtl ? 'كل المخازن' : 'All Warehouses'} />
             </SelectTrigger>
             <SelectContent>
@@ -125,12 +131,14 @@ export function DashboardFilterBar({ authMeta }: { authMeta: DashboardAuthorizat
           />
 
           <div className="relative">
-            <Search className="pointer-events-none absolute top-2.5 start-3 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
             <Input
+              type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
+              aria-label={isRtl ? 'بحث سريع في لوحة العمليات' : 'Quick search dashboard'}
               placeholder={isRtl ? 'بحث سريع...' : 'Quick search...'}
-              className="h-9 rounded-full ps-8 text-xs"
+              className="rounded-full ps-8 text-xs"
             />
           </div>
         </div>

@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { LayoutGrid, Table, Calendar, ListFilter } from 'lucide-react'
 
@@ -17,20 +18,36 @@ export const ViewSwitcher: React.FC<ViewSwitcherProps> = ({
   availableViews = ['table', 'grid', 'calendar', 'list'],
   className,
 }) => {
+  const { t } = useTranslation()
+
   const viewsConfig: Record<
     ViewMode,
     { label: string; icon: React.ReactNode }
   > = {
-    table: { label: 'Grid / Table', icon: <Table className="h-3.5 w-3.5" /> },
-    grid: { label: 'Cards / Kanban', icon: <LayoutGrid className="h-3.5 w-3.5" /> },
-    calendar: { label: 'Calendar', icon: <Calendar className="h-3.5 w-3.5" /> },
-    list: { label: 'List View', icon: <ListFilter className="h-3.5 w-3.5" /> },
+    table: {
+      label: t('common.viewSwitcher.table', 'Grid / Table'),
+      icon: <Table className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
+    grid: {
+      label: t('common.viewSwitcher.grid', 'Cards / Kanban'),
+      icon: <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
+    calendar: {
+      label: t('common.viewSwitcher.calendar', 'Calendar'),
+      icon: <Calendar className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
+    list: {
+      label: t('common.viewSwitcher.list', 'List View'),
+      icon: <ListFilter className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
   }
 
   return (
     <div
+      role="group"
+      aria-label={t('common.viewSwitcher.groupLabel', 'View mode')}
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border border-border bg-secondary/80 p-1 text-muted-foreground',
+        'inline-flex flex-wrap items-center gap-1 rounded-full border border-border bg-secondary/80 p-1 text-muted-foreground',
         className,
       )}
     >
@@ -42,9 +59,10 @@ export const ViewSwitcher: React.FC<ViewSwitcherProps> = ({
           <button
             key={view}
             type="button"
+            aria-pressed={isActive}
             onClick={() => onViewChange(view)}
             className={cn(
-              'flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all duration-150 active:scale-[0.96] cursor-pointer',
+              'flex min-h-7 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:active:scale-100 cursor-pointer',
               isActive
                 ? 'bg-card dark:bg-surface-elevated text-primary-text'
                 : 'text-muted-foreground hover:text-foreground',

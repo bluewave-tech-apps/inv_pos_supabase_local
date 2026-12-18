@@ -169,7 +169,7 @@ export function CustomerPricingTab({
           ]}
         >
           <Button size="sm" onClick={() => setOpenCreate(true)}>
-            <Plus className="h-4 w-4 mr-1" />
+            <Plus className="h-4 w-4 me-1" aria-hidden="true" />
             Add Price Rule
           </Button>
         </PermissionGate>
@@ -195,7 +195,7 @@ export function CustomerPricingTab({
                 <TableHead>Min Qty</TableHead>
                 <TableHead>Priority</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="text-end">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -229,32 +229,36 @@ export function CustomerPricingTab({
                       {r.isActive ? `${r.approvalStatus} (v${r.versionNumber})` : 'INACTIVE'}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-right space-x-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setHistoryRuleId(r.id)}
-                      title="Version History"
-                    >
-                      <History className="h-4 w-4" />
-                    </Button>
-                    {r.isActive && (
-                      <PermissionGate
-                        anyOf={[
-                          'sales.pricing.customer_specific.delete',
-                          'sales.settings.customer_pricing.manage',
-                        ]}
+                  <TableCell className="text-end">
+                    <div className="inline-flex items-center justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setHistoryRuleId(r.id)}
+                        aria-label="Version History"
+                        title="Version History"
                       >
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => deactivateMutation.mutate(r.id)}
-                          title="Deactivate Rule"
+                        <History className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                      {r.isActive && (
+                        <PermissionGate
+                          anyOf={[
+                            'sales.pricing.customer_specific.delete',
+                            'sales.settings.customer_pricing.manage',
+                          ]}
                         >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </PermissionGate>
-                    )}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => deactivateMutation.mutate(r.id)}
+                            aria-label="Deactivate Rule"
+                            title="Deactivate Rule"
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
+                          </Button>
+                        </PermissionGate>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -428,7 +432,7 @@ export function CustomerPricingTab({
               disabled={!productId || !valueInput || createMutation.isPending}
               onClick={() => createMutation.mutate()}
             >
-              {createMutation.isPending && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
+              {createMutation.isPending && <Loader2 className="h-4 w-4 me-1 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
               Save Rule
             </Button>
           </DialogFooter>

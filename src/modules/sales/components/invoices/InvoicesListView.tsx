@@ -22,6 +22,7 @@ import {
   Plus,
   CheckCircle2,
   FilePlus2,
+  AlertCircle,
 } from 'lucide-react';
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate';
 import { formatLocaleCurrency } from '@/lib/i18n/format';
@@ -41,7 +42,7 @@ export const InvoicesListView: React.FC = () => {
   const [paymentStatus, setPaymentStatus] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['sales-invoices', search, status, paymentStatus],
     queryFn: () =>
       listSalesInvoicesGovServerFn({
@@ -91,12 +92,12 @@ export const InvoicesListView: React.FC = () => {
             </Button>
           </PermissionGate>
           <PermissionGate anyOf={['sales.orders.create', 'sales.order.create']}>
-            <Link to="/sales/orders/create">
-              <Button>
-                <Plus className="w-4 h-4 me-1.5" />
+            <Button asChild>
+              <Link to="/sales/orders/create">
+                <Plus className="w-4 h-4 me-1.5" aria-hidden="true" />
                 {t('salesInvoices.newSalesOrder')}
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </PermissionGate>
         </div>
       </div>
@@ -104,8 +105,13 @@ export const InvoicesListView: React.FC = () => {
       <Card>
         <CardContent className="p-4 flex flex-col md:flex-row gap-3">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Search
+              className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
             <Input
+              type="search"
+              aria-label={t('salesInvoices.searchPlaceholder')}
               placeholder={t('salesInvoices.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -113,9 +119,10 @@ export const InvoicesListView: React.FC = () => {
             />
           </div>
           <select
+            aria-label={t('salesInvoices.allLifecycleStatuses')}
             value={status}
             onChange={(e) => setStatus(e.target.value)}
-            className="h-9 rounded-md border bg-background px-3 text-xs"
+            className="h-9 rounded-md border border-input bg-background px-3 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="">{t('salesInvoices.allLifecycleStatuses')}</option>
             <option value="DRAFT">{translateSalesEnum(t, 'invoiceStatus', 'DRAFT')}</option>
@@ -124,9 +131,10 @@ export const InvoicesListView: React.FC = () => {
             <option value="CANCELLED">{translateSalesEnum(t, 'invoiceStatus', 'CANCELLED')}</option>
           </select>
           <select
+            aria-label={t('salesInvoices.allPaymentStatuses')}
             value={paymentStatus}
             onChange={(e) => setPaymentStatus(e.target.value)}
-            className="h-9 rounded-md border bg-background px-3 text-xs"
+            className="h-9 rounded-md border border-input bg-background px-3 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="">{t('salesInvoices.allPaymentStatuses')}</option>
             <option value="PAID">{translateSalesEnum(t, 'paymentStatus', 'PAID')}</option>
@@ -155,7 +163,19 @@ export const InvoicesListView: React.FC = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading ? (
+              {isError ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center py-8 text-destructive">
+                    <div className="inline-flex items-center gap-2" role="alert">
+                      <AlertCircle className="w-4 h-4" aria-hidden="true" />
+                      <span>{error instanceof Error ? error.message : t('common.loadFailed', 'Failed to load invoices')}</span>
+                      <Button type="button" variant="outline" size="sm" onClick={() => refetch()}>
+                        {t('common.refresh', 'Retry')}
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : isLoading ? (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                     {t('salesInvoices.loading')}
@@ -217,12 +237,12 @@ export const InvoicesListView: React.FC = () => {
                             </Button>
                           </PermissionGate>
                         )}
-                        <Link to="/sales/invoices/$invoiceId" params={{ invoiceId: inv.id }}>
-                          <Button variant="ghost" size="sm">
-                            <Eye className="w-4 h-4 me-1" />
+                        <Button asChild variant="ghost" size="sm">
+                          <Link to="/sales/invoices/$invoiceId" params={{ invoiceId: inv.id }}>
+                            <Eye className="w-4 h-4 me-1" aria-hidden="true" />
                             {t('salesInvoices.viewAction')}
-                          </Button>
-                        </Link>
+                          </Link>
+                        </Button>
                       </div>
                     </TableCell>
                   </TableRow>

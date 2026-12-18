@@ -53,7 +53,7 @@ export function PwaStatusBar() {
     if (isSyncing) {
       return {
         label: t('status.syncing', 'Syncing...'),
-        icon: <RefreshCw className="h-3 w-3 animate-spin text-primary-text" />,
+        icon: <RefreshCw className="h-3 w-3 animate-spin motion-reduce:animate-none text-primary-text" aria-hidden="true" />,
         pillClass: 'border-[var(--status-blue-border)] bg-[var(--status-blue-bg)] text-[var(--status-blue-text)]',
       }
     }
@@ -74,7 +74,7 @@ export function PwaStatusBar() {
     if (status === 'reconnecting') {
       return {
         label: t('status.reconnecting', 'Reconnecting...'),
-        icon: <RefreshCw className="h-3 w-3 animate-spin text-[var(--status-blue-text)]" />,
+        icon: <RefreshCw className="h-3 w-3 animate-spin motion-reduce:animate-none text-[var(--status-blue-text)]" aria-hidden="true" />,
         pillClass: 'border-[var(--status-blue-border)] bg-[var(--status-blue-bg)] text-[var(--status-blue-text)]',
       }
     }
@@ -91,8 +91,9 @@ export function PwaStatusBar() {
       <PopoverTrigger asChild>
         <button
           type="button"
+          aria-label={`${t('translation:common.a11y.syncStatusMenu', 'Connectivity and offline sync status')}: ${statusConfig.label}`}
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors hover:opacity-90',
+            'inline-flex min-h-6 items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer',
             statusConfig.pillClass
           )}
         >
@@ -153,7 +154,7 @@ export function PwaStatusBar() {
               disabled={isSyncing || status === 'offline' || counts.totalPending === 0}
               onClick={handleManualSync}
             >
-              <RefreshCw className={cn('mr-1.5 h-3 w-3', isSyncing && 'animate-spin')} />
+              <RefreshCw className={cn('me-1.5 h-3 w-3', isSyncing && 'animate-spin motion-reduce:animate-none')} aria-hidden="true" />
               {t('popover.syncNow', 'Sync Now')}
             </Button>
             <Button size="sm" variant="outline" className="h-7 text-xs" asChild>

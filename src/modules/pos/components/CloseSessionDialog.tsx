@@ -9,7 +9,14 @@ import Decimal from 'decimal.js';
 import { Calculator, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 const DENOMINATIONS = ['100', '50', '20', '10', '5', '1', '0.50', '0.25'];
 
@@ -42,7 +49,7 @@ export function CloseSessionDialog({
   const [manualActualCash, setManualActualCash] = useState('');
   const [closingNotes, setClosingNotes] = useState('');
 
-  if (!isOpen || !session) return null;
+  if (!session) return null;
 
   const denomSum = Object.entries(counts).reduce((acc, [denom, cnt]) => {
     if (!cnt || cnt <= 0) return acc;
@@ -58,58 +65,68 @@ export function CloseSessionDialog({
   const variance = effectiveActual.minus(expected);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-      <Card className="w-full max-w-lg shadow-xl">
-        <CardHeader className="border-b">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Calculator className="w-5 h-5 text-primary" />
-            {t('registerOps.closeSession.title', {
-              sessionId: session.id,
-              terminalCode: session.terminalCode,
-            })}
-          </CardTitle>
-        </CardHeader>
+    <Dialog open={isOpen} onOpenChange={(nextOpen) => { if (!nextOpen && !isSubmitting) onClose(); }}>
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-lg max-h-[90dvh] overflow-y-auto p-5">
+        <DialogHeader className="border-b border-border pb-3">
+          <DialogTitle className="text-base flex items-center gap-2">
+            <Calculator className="w-5 h-5 text-primary-text" aria-hidden="true" />
+            <span>
+              {t('registerOps.closeSession.title', {
+                sessionId: session.id,
+                terminalCode: session.terminalCode,
+              })}
+            </span>
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            {t('registerOps.closeSession.expectedDrawerCash')}
+          </DialogDescription>
+        </DialogHeader>
 
-        <CardContent className="p-4 space-y-4">
-          <div className="grid grid-cols-4 gap-2">
-            {DENOMINATIONS.map((denom) => (
-              <div key={denom} className="p-2 rounded border bg-muted/20">
-                <label className="text-[11px] font-mono text-muted-foreground block">
-                  ${denom} ×
-                </label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={counts[denom] || ''}
-                  onChange={(e) =>
-                    setCounts((prev) => ({
-                      ...prev,
-                      [denom]: Math.max(0, parseInt(e.target.value || '0', 10)),
-                    }))
-                  }
-                  className="h-7 text-xs mt-1"
-                />
-              </div>
-            ))}
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {DENOMINATIONS.map((denom) => {
+              const inputId = `close-denom-${denom}`;
+              return (
+                <div key={denom} className="p-2 rounded border border-border bg-muted/20">
+                  <label htmlFor={inputId} className="text-[11px] font-mono text-muted-foreground block">
+                    ${denom} ×
+                  </label>
+                  <Input
+                    id={inputId}
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={counts[denom] || ''}
+                    onChange={(e) =>
+                      setCounts((prev) => ({
+                        ...prev,
+                        [denom]: Math.max(0, parseInt(e.target.value || '0', 10)),
+                      }))
+                    }
+                    className="h-8 text-xs mt-1"
+                  />
+                </div>
+              );
+            })}
           </div>
 
-          <div>
-            <label className="text-xs font-medium block mb-1">
+          <div className="space-y-1.5">
+            <label htmlFor="close-manual-cash" className="text-xs font-medium block">
               {t('registerOps.closeSession.overrideLabel')}
             </label>
             <Input
+              id="close-manual-cash"
               type="number"
               min="0"
               step="0.01"
               placeholder={denomSum.toFixed(2)}
               value={manualActualCash}
               onChange={(e) => setManualActualCash(e.target.value)}
-              className="h-9 text-xs font-mono"
+              className="font-mono"
             />
           </div>
 
-          <div className="p-3 rounded-lg bg-muted/40 space-y-1 text-xs">
+          <div aria-live="polite" className="p-3 rounded-lg bg-muted/40 space-y-1 text-xs">
             <div className="flex justify-between">
               <span>{t('registerOps.closeSession.expectedDrawerCash')}</span>
               <span className="font-mono font-semibold">${expected.toFixed(2)}</span>
@@ -119,12 +136,12 @@ export function CloseSessionDialog({
               <span className="font-mono font-semibold">${effectiveActual.toFixed(2)}</span>
             </div>
             <div
-              className={`flex justify-between font-bold pt-1 border-t ${
+              className={`flex justify-between font-bold pt-1 border-t border-border ${
                 variance.isNegative()
-                  ? 'text-destructive'
+                  ? 'text-[var(--status-rose-text)]'
                   : variance.greaterThan(0)
-                    ? 'text-amber-600'
-                    : 'text-emerald-600'
+                    ? 'text-[var(--status-amber-text)]'
+                    : 'text-[var(--status-emerald-text)]'
               }`}
             >
               <span>{t('registerOps.closeSession.varianceLabel')}</span>
@@ -132,45 +149,44 @@ export function CloseSessionDialog({
             </div>
           </div>
 
-          <div>
-            <label className="text-xs font-medium block mb-1">
+          <div className="space-y-1.5">
+            <label htmlFor="close-session-notes" className="text-xs font-medium block">
               {t('registerOps.closeSession.closingNotesLabel')}
             </label>
             <Input
+              id="close-session-notes"
               placeholder={t('registerOps.closeSession.closingNotesPlaceholder')}
               value={closingNotes}
               onChange={(e) => setClosingNotes(e.target.value)}
-              className="h-9 text-xs"
             />
           </div>
+        </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t">
-            <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
-              {t('registerOps.closeSession.cancel')}
-            </Button>
-            <Button
-              disabled={isSubmitting}
-              onClick={() =>
-                onConfirmClose({
-                  posSessionId: session.id,
-                  actualCash: effectiveActual.toFixed(4),
-                  cashDenominations:
-                    manualActualCash.trim() === '' && Object.keys(counts).length > 0
-                      ? counts
-                      : undefined,
-                  closingNotes: closingNotes || undefined,
-                })
-              }
-            >
-              <Lock className="w-4 h-4 me-1.5" />
-              {isSubmitting
-                ? t('registerOps.closeSession.closingShift')
-                : t('registerOps.closeSession.submitButton')}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+        <DialogFooter className="pt-3 border-t border-border">
+          <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
+            {t('registerOps.closeSession.cancel')}
+          </Button>
+          <Button
+            disabled={isSubmitting}
+            onClick={() =>
+              onConfirmClose({
+                posSessionId: session.id,
+                actualCash: effectiveActual.toFixed(4),
+                cashDenominations:
+                  manualActualCash.trim() === '' && Object.keys(counts).length > 0
+                    ? counts
+                    : undefined,
+                closingNotes: closingNotes || undefined,
+              })
+            }
+          >
+            <Lock className="w-4 h-4 me-1.5" aria-hidden="true" />
+            {isSubmitting
+              ? t('registerOps.closeSession.closingShift')
+              : t('registerOps.closeSession.submitButton')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
-

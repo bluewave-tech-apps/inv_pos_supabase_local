@@ -378,7 +378,7 @@ export function AnalyticsTab({ authMeta }: { authMeta: DashboardAuthorizationMet
           {canFin && (
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-3">
-                <CardTitle className="text-sm font-semibold">
+                <CardTitle as="h2" className="text-sm font-semibold">
                   {isRtl ? 'تطور قيمة المخزون التاريخي' : 'Historical Inventory Valuation Trend'}
                 </CardTitle>
                 {valSeriesQ.data?.data?.summary && (
@@ -402,7 +402,7 @@ export function AnalyticsTab({ authMeta }: { authMeta: DashboardAuthorizationMet
 
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold">
+              <CardTitle as="h2" className="text-sm font-semibold">
                 {isRtl ? 'تفاصيل المخزون الراكد' : 'Dead Stock Items'}
               </CardTitle>
             </CardHeader>
@@ -462,7 +462,7 @@ export function AnalyticsTab({ authMeta }: { authMeta: DashboardAuthorizationMet
             {canSuppliers && (
               <Card>
                 <CardHeader className="pb-3">
-                  <CardTitle className="text-sm font-semibold">
+                  <CardTitle as="h2" className="text-sm font-semibold">
                     {isRtl
                       ? 'موثوقية الموردين (نسبة القبول %)'
                       : 'Supplier Reliability (Acceptance %)'}
@@ -487,7 +487,7 @@ export function AnalyticsTab({ authMeta }: { authMeta: DashboardAuthorizationMet
 
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold">
+                <CardTitle as="h2" className="text-sm font-semibold">
                   {isRtl ? 'زمن التوريد حسب المورد' : 'Receiving Lead Time by Supplier'}
                 </CardTitle>
               </CardHeader>
@@ -508,7 +508,7 @@ export function AnalyticsTab({ authMeta }: { authMeta: DashboardAuthorizationMet
           {canFin && canPurchasing && (
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold">
+                <CardTitle as="h2" className="text-sm font-semibold">
                   {isRtl ? 'اتجاه فروقات أسعار الشراء' : 'Purchase Price Variance Trend'}
                 </CardTitle>
               </CardHeader>
@@ -563,7 +563,7 @@ export function AnalyticsTab({ authMeta }: { authMeta: DashboardAuthorizationMet
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-3">
-                <CardTitle className="text-sm font-semibold">
+                <CardTitle as="h2" className="text-sm font-semibold">
                   {isRtl ? 'المبيعات حسب الفرع' : 'Sales by Branch'}
                 </CardTitle>
                 <AirtableBadge variant="slate">
@@ -587,7 +587,7 @@ export function AnalyticsTab({ authMeta }: { authMeta: DashboardAuthorizationMet
 
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold">
+                <CardTitle as="h2" className="text-sm font-semibold">
                   {isRtl ? 'توزيع وسائل الدفع' : 'Payment Method Mix'}
                 </CardTitle>
               </CardHeader>
@@ -609,7 +609,7 @@ export function AnalyticsTab({ authMeta }: { authMeta: DashboardAuthorizationMet
 
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold">
+                <CardTitle as="h2" className="text-sm font-semibold">
                   {isRtl ? 'المبيعات حسب نقطة البيع' : 'Sales by Terminal'}
                 </CardTitle>
               </CardHeader>
@@ -630,7 +630,7 @@ export function AnalyticsTab({ authMeta }: { authMeta: DashboardAuthorizationMet
 
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold">
+                <CardTitle as="h2" className="text-sm font-semibold">
                   {isRtl ? 'المبيعات حسب الموظف' : 'Sales by Employee'}
                 </CardTitle>
               </CardHeader>
@@ -652,7 +652,7 @@ export function AnalyticsTab({ authMeta }: { authMeta: DashboardAuthorizationMet
 
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold">
+              <CardTitle as="h2" className="text-sm font-semibold">
                 {isRtl ? 'اتجاه فروقات النقدية' : 'Cash Variance Trends'}
               </CardTitle>
             </CardHeader>
@@ -720,7 +720,7 @@ export function AnalyticsTab({ authMeta }: { authMeta: DashboardAuthorizationMet
           {canAcc && (
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold">
+                <CardTitle as="h2" className="text-sm font-semibold">
                   {isRtl ? 'اتجاه دقة الجرد المخزني' : 'Stock Count Accuracy Trends'}
                 </CardTitle>
               </CardHeader>
@@ -740,7 +740,7 @@ export function AnalyticsTab({ authMeta }: { authMeta: DashboardAuthorizationMet
           {canInv && (
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold">
+                <CardTitle as="h2" className="text-sm font-semibold">
                   {isRtl ? 'زمن تنفيذ التحويلات المخزنية' : 'Transfer Lead Time & SLA Details'}
                 </CardTitle>
               </CardHeader>

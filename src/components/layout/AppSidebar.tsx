@@ -67,6 +67,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -1194,15 +1200,19 @@ export function AppSidebar({
               variant="ghost"
               size="icon"
               onClick={onCloseMobile}
+              aria-label={t("common.close", "Close")}
               className="text-muted-foreground hover:text-foreground"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </Button>
           )}
         </div>
 
         {/* Navigation Sections */}
-        <nav className="space-y-4 pt-1">
+        <nav
+          aria-label={t("common.a11y.primaryNavigation", "Primary navigation")}
+          className="space-y-4 pt-1"
+        >
           {filteredNavSections.map((section) => (
             <React.Fragment key={section.titleKey}>
               <div className="space-y-1">
@@ -1235,8 +1245,9 @@ export function AppSidebar({
                         key={item.to}
                         to={item.to}
                         onClick={onCloseMobile}
+                        aria-current={active ? "page" : undefined}
                         className={cn(
-                          "group flex items-center rounded-lg px-2.5 py-2 text-xs font-medium transition-colors duration-150",
+                          "group flex items-center rounded-lg px-2.5 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           active
                             ? "bg-accent text-accent-foreground font-semibold"
                             : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
@@ -1250,6 +1261,7 @@ export function AppSidebar({
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <Icon
+                            aria-hidden="true"
                             className={cn(
                               "h-4 w-4 shrink-0 transition-colors",
                               active
@@ -1263,7 +1275,7 @@ export function AppSidebar({
                         </div>
 
                         {(!isCollapsed || isMobile) && item.badge && (
-                          <span className="rounded-full bg-(--status-emerald-bg) border border-(--status-emerald-border) px-1.5 py-0.2 font-mono text-[9px] font-semibold text-[var(--status-emerald-text)]">
+                          <span className="rounded-full bg-[var(--status-emerald-bg)] border border-[var(--status-emerald-border)] px-1.5 py-0.2 font-mono text-[9px] font-semibold text-[var(--status-emerald-text)]">
                             {item.badge}
                           </span>
                         )}
@@ -1291,15 +1303,16 @@ export function AppSidebar({
                           className="relative group/nav flex items-center"
                         >
                           <div className="flex-1 min-w-0">{linkElement}</div>
-                          <div className="absolute inset-e-1.5 flex items-center opacity-0 group-hover/nav:opacity-100 transition-opacity">
+                          <div className="absolute inset-e-1 flex items-center opacity-0 group-hover/nav:opacity-100 group-focus-within/nav:opacity-100 transition-opacity">
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Link
                                   to={item.quickAction.to}
                                   onClick={onCloseMobile}
-                                  className="flex h-5 w-5 items-center justify-center rounded-full bg-accent hover:bg-primary hover:text-primary-foreground text-primary-text transition-colors"
+                                  aria-label={t(item.quickAction.tooltipKey)}
+                                  className="flex h-6 w-6 min-h-6 min-w-6 items-center justify-center rounded-full bg-accent hover:bg-primary hover:text-primary-foreground text-primary-text focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
                                 >
-                                  <QuickActionIcon className="h-3 w-3" />
+                                  <QuickActionIcon className="h-3 w-3" aria-hidden="true" />
                                 </Link>
                               </TooltipTrigger>
                               <TooltipContent
@@ -1360,9 +1373,11 @@ export function AppSidebar({
                 <div className="space-y-0.5">
                   <button
                     type="button"
+                    aria-expanded={isPosExpanded}
+                    aria-controls="sidebar-pos-group"
                     onClick={() => setIsPosExpanded(!isPosExpanded)}
                     className={cn(
-                      "group flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors duration-150 cursor-pointer",
+                      "group flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
                       currentPath.startsWith("/pos")
                         ? "bg-accent text-accent-foreground font-semibold"
                         : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
@@ -1370,6 +1385,7 @@ export function AppSidebar({
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Monitor
+                        aria-hidden="true"
                         className={cn(
                           "h-4 w-4 shrink-0 transition-colors",
                           currentPath.startsWith("/pos")
@@ -1387,6 +1403,7 @@ export function AppSidebar({
                         {totalAllowedPosItems}
                       </span>
                       <ChevronDown
+                        aria-hidden="true"
                         className={cn(
                           "h-3.5 w-3.5 text-muted-foreground transition-transform duration-200",
                           isPosExpanded && "rotate-180 text-primary-text",
@@ -1398,6 +1415,7 @@ export function AppSidebar({
                   <AnimatePresence initial={false}>
                     {isPosExpanded && (
                       <motion.div
+                        id="sidebar-pos-group"
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: "auto" }}
                         exit={{ opacity: 0, height: 0 }}
@@ -1417,14 +1435,16 @@ export function AppSidebar({
                                   key={posItem.to}
                                   to={posItem.to as any}
                                   onClick={onCloseMobile}
+                                  aria-current={active ? "page" : undefined}
                                   className={cn(
-                                    "group flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors duration-150",
+                                    "group flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                     active
                                       ? "bg-accent text-accent-foreground font-semibold"
                                       : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                                   )}
                                 >
                                   <PosIcon
+                                    aria-hidden="true"
                                     className={cn(
                                       "h-3.5 w-3.5 shrink-0 transition-colors",
                                       active
@@ -1454,14 +1474,16 @@ export function AppSidebar({
                                   key={posItem.to}
                                   to={posItem.to as any}
                                   onClick={onCloseMobile}
+                                  aria-current={active ? "page" : undefined}
                                   className={cn(
-                                    "group flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors duration-150",
+                                    "group flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                     active
                                       ? "bg-accent text-accent-foreground font-semibold"
                                       : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                                   )}
                                 >
                                   <PosIcon
+                                    aria-hidden="true"
                                     className={cn(
                                       "h-3.5 w-3.5 shrink-0 transition-colors",
                                       active
@@ -1522,9 +1544,11 @@ export function AppSidebar({
                   {/* Settings Parent Header */}
                   <button
                     type="button"
+                    aria-expanded={isSettingsExpanded}
+                    aria-controls="sidebar-settings-group"
                     onClick={() => setIsSettingsExpanded(!isSettingsExpanded)}
                     className={cn(
-                      "group flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors duration-150 cursor-pointer",
+                      "group flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
                       currentPath.startsWith("/settings") ||
                         currentPath.startsWith("/admin")
                         ? "bg-accent text-accent-foreground font-semibold"
@@ -1533,6 +1557,7 @@ export function AppSidebar({
                   >
                     <div className="flex items-center gap-2.5">
                       <Settings
+                        aria-hidden="true"
                         className={cn(
                           "h-4 w-4 shrink-0 transition-colors",
                           currentPath.startsWith("/settings") ||
@@ -1547,6 +1572,7 @@ export function AppSidebar({
                     </div>
 
                     <ChevronDown
+                      aria-hidden="true"
                       className={cn(
                         "h-3.5 w-3.5 text-muted-foreground transition-transform duration-200",
                         isSettingsExpanded && "rotate-180 text-primary-text",
@@ -1558,6 +1584,7 @@ export function AppSidebar({
                   <AnimatePresence initial={false}>
                     {isSettingsExpanded && (
                       <motion.div
+                        id="sidebar-settings-group"
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: "auto" }}
                         exit={{ opacity: 0, height: 0 }}
@@ -1567,18 +1594,20 @@ export function AppSidebar({
                         {/* Nested Security & Access Control Trigger */}
                         <button
                           type="button"
+                          aria-expanded={isSecurityExpanded}
+                          aria-controls="sidebar-security-group"
                           onClick={() =>
                             setIsSecurityExpanded(!isSecurityExpanded)
                           }
                           className={cn(
-                            "group flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs font-medium transition-colors duration-150 cursor-pointer",
+                            "group flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
                             currentPath.startsWith("/settings/security")
                               ? "bg-accent text-accent-foreground font-semibold"
                               : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                           )}
                         >
                           <div className="flex items-center gap-2">
-                            <ShieldCheck className="h-3.5 w-3.5 text-primary-text shrink-0" />
+                            <ShieldCheck className="h-3.5 w-3.5 text-primary-text shrink-0" aria-hidden="true" />
                             <span className="truncate">
                               {t("nav.sectionSecurity", "Security")}
                             </span>
@@ -1589,6 +1618,7 @@ export function AppSidebar({
                               {allowedSecurityItems.length}
                             </span>
                             <ChevronDown
+                              aria-hidden="true"
                               className={cn(
                                 "h-3 w-3 text-muted-foreground transition-transform duration-200",
                                 isSecurityExpanded &&
@@ -1602,6 +1632,7 @@ export function AppSidebar({
                         <AnimatePresence initial={false}>
                           {isSecurityExpanded && (
                             <motion.div
+                              id="sidebar-security-group"
                               initial={{ opacity: 0, height: 0 }}
                               animate={{ opacity: 1, height: "auto" }}
                               exit={{ opacity: 0, height: 0 }}
@@ -1617,8 +1648,9 @@ export function AppSidebar({
                                     key={subItem.to}
                                     to={subItem.to}
                                     onClick={onCloseMobile}
+                                    aria-current={isSubActive ? "page" : undefined}
                                     className={cn(
-                                      "group flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors duration-150",
+                                      "group flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                       isSubActive
                                         ? "bg-accent text-accent-foreground font-semibold"
                                         : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
@@ -1626,6 +1658,7 @@ export function AppSidebar({
                                   >
                                     <div className="flex items-center gap-2">
                                       <SubIcon
+                                        aria-hidden="true"
                                         className={cn(
                                           "h-3.5 w-3.5 shrink-0 transition-colors",
                                           isSubActive
@@ -1648,15 +1681,16 @@ export function AppSidebar({
                         <Link
                           to="/admin"
                           onClick={onCloseMobile}
+                          aria-current={currentPath === "/admin" ? "page" : undefined}
                           className={cn(
-                            "group flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors duration-150",
+                            "group flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             currentPath === "/admin"
                               ? "bg-accent text-accent-foreground font-semibold"
                               : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                           )}
                         >
                           <div className="flex items-center gap-2">
-                            <Activity className="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground shrink-0" />
+                            <Activity className="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground shrink-0" aria-hidden="true" />
                             <span className="truncate">{t("nav.admin")}</span>
                           </div>
                         </Link>
@@ -1679,7 +1713,7 @@ export function AppSidebar({
             <Tooltip>
               <TooltipTrigger asChild>
                 <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-card dark:bg-surface-subtle border border-border cursor-default">
-                  <Radio className="h-3.5 w-3.5 text-(--status-emerald-dot) animate-pulse" />
+                  <Radio className="h-3.5 w-3.5 text-[var(--status-emerald-dot)] animate-pulse motion-reduce:animate-none" aria-hidden="true" />
                 </div>
               </TooltipTrigger>
               <TooltipContent side={isRtl ? "left" : "right"}>
@@ -1696,6 +1730,12 @@ export function AppSidebar({
               variant="ghost"
               size="sm"
               onClick={onToggleCollapse}
+              aria-label={
+                isCollapsed
+                  ? t("navbar.expandSidebar", "Expand navigation sidebar")
+                  : t("navbar.collapseSidebar", "Collapse navigation sidebar")
+              }
+              aria-expanded={!isCollapsed}
               className={cn(
                 "w-full text-muted-foreground hover:text-primary-text hover:bg-accent text-xs font-mono",
                 isCollapsed && "px-0 justify-center",
@@ -1703,14 +1743,14 @@ export function AppSidebar({
             >
               {isRtl ? (
                 isCollapsed ? (
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 ) : (
-                  <ChevronRight className="h-4 w-4 me-1" />
+                  <ChevronRight className="h-4 w-4 me-1" aria-hidden="true" />
                 )
               ) : isCollapsed ? (
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
               ) : (
-                <ChevronLeft className="h-4 w-4 me-1" />
+                <ChevronLeft className="h-4 w-4 me-1" aria-hidden="true" />
               )}
               {!isCollapsed && <span>{t("navbar.toggleSidebar")}</span>}
             </Button>
@@ -1724,47 +1764,40 @@ export function AppSidebar({
     <TooltipProvider delayDuration={200}>
       {/* Desktop Persistent Icon-Rail / Expanded Sidebar */}
       <aside
+        aria-label={t("common.a11y.primaryNavigation", "Primary navigation")}
         className={cn(
-          "hidden md:flex flex-col shrink-0 bg-sidebar transition-all duration-300 ease-in-out z-30 sticky top-0 h-screen",
-          isRtl ? "border-l border-border" : "border-r border-border",
+          "hidden md:flex flex-col shrink-0 bg-sidebar border-e border-border transition-all duration-300 ease-in-out z-30 sticky top-0 h-screen h-dvh",
           isCollapsed ? "w-16" : "w-60",
         )}
       >
         {renderNavContent(false)}
       </aside>
 
-      {/* Mobile Slide-Over Drawer */}
-      <AnimatePresence>
-        {isMobileOpen && (
-          <div className="fixed inset-0 z-50 md:hidden flex">
-            {/* Backdrop */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              onClick={onCloseMobile}
-              className="fixed inset-0 bg-black/45 dark:bg-black/70 backdrop-blur-md"
-            />
-
-            {/* Drawer */}
-            <motion.div
-              initial={{ x: isRtl ? "100%" : "-100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: isRtl ? "100%" : "-100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 250 }}
-              className={cn(
-                "relative z-10 flex h-full w-72 flex-col bg-sidebar",
-                isRtl
-                  ? "mr-auto border-l border-border"
-                  : "ml-auto border-r border-border",
-              )}
-            >
-              {renderNavContent(true)}
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      {/* Mobile Accessible Slide-Over Sheet Drawer */}
+      <Sheet
+        open={isMobileOpen}
+        onOpenChange={(open) => {
+          if (!open) onCloseMobile();
+        }}
+      >
+        <SheetContent
+          id="mobile-navigation-drawer"
+          side={isRtl ? "right" : "left"}
+          hideCloseButton
+          className="md:hidden w-72 max-w-[85vw] bg-sidebar p-0 gap-0"
+        >
+          <SheetTitle className="sr-only">
+            {t("common.a11y.mobileNavigationTitle", "Navigation Menu")}
+          </SheetTitle>
+          <SheetDescription className="sr-only">
+            {t(
+              "common.a11y.mobileNavigationDesc",
+              "Workspace modules and settings navigation",
+            )}
+          </SheetDescription>
+          {renderNavContent(true)}
+        </SheetContent>
+      </Sheet>
     </TooltipProvider>
   );
 }

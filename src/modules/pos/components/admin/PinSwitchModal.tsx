@@ -118,9 +118,9 @@ export function PinSwitchModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {isSupervisor ? (
-              <ShieldCheck className="h-5 w-5 text-amber-400" />
+              <ShieldCheck className="h-5 w-5 text-[var(--status-amber-text)]" aria-hidden="true" />
             ) : (
-              <KeyRound className="h-5 w-5 text-amber-400" />
+              <KeyRound className="h-5 w-5 text-[var(--status-amber-text)]" aria-hidden="true" />
             )}
             {title ??
               (isSupervisor
@@ -186,18 +186,19 @@ export function PinSwitchModal({
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div dir="ltr" className="grid grid-cols-3 gap-2">
             {KEYPAD_KEYS.map((key) => (
               <Button
                 key={key}
                 type="button"
                 variant={key === 'CLEAR' || key === 'BACK' ? 'outline' : 'secondary'}
                 className="h-11 text-sm font-semibold"
+                aria-label={key === 'BACK' ? t('common.actions.back', 'Backspace') : undefined}
                 onClick={() => handleKeyPress(key)}
                 disabled={isSubmitting}
               >
                 {key === 'BACK' ? (
-                  <Delete className="h-4 w-4" />
+                  <Delete className="h-4 w-4" aria-hidden="true" />
                 ) : key === 'CLEAR' ? (
                   t('adminCore.pinSwitch.clearKey')
                 ) : (
@@ -208,7 +209,10 @@ export function PinSwitchModal({
           </div>
 
           {errorMessage && (
-            <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            <div
+              role="alert"
+              className="rounded-md border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] px-3 py-2 text-xs text-[var(--status-rose-text)]"
+            >
               {errorMessage}
             </div>
           )}

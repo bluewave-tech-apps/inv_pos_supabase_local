@@ -206,6 +206,17 @@
     "searchPlaceholder": "ابحث في الصفحات والأوامر... (Ctrl+K)",
     "searchShortcut": "⌘K",
     "toggleSidebar": "تبديل الشريط الجانبي",
+    "collapseSidebar": "طي الشريط الجانبي",
+    "expandSidebar": "توسيع الشريط الجانبي",
+    "toggleMobileMenu": "فتح أو إغلاق قائمة التنقل",
+    "layoutOptions": "خيارات التخطيط",
+    "layoutDensity": "كثافة التخطيط",
+    "comfortable": "مريح",
+    "compact": "مضغوط",
+    "contentWidth": "عرض المحتوى",
+    "containedWidth": "محدود العرض (7XL)",
+    "fullWidth": "عرض كامل",
+    "userAccountMenu": "قائمة حساب المستخدم",
     "fullscreen": "ملء الشاشة",
     "exitFullscreen": "إنهاء ملء الشاشة",
     "theme": "المظهر",
@@ -227,6 +238,8 @@
     "signedInAs": "مسجل الدخول باسم"
   },
   "command": {
+    "dialogTitle": "البحث السريع والأوامر",
+    "dialogDescription": "ابحث عن صفحات النظام والإجراءات السريعة.",
     "placeholder": "اكتب أمراً أو ابحث في الصفحات...",
     "navigation": "التنقل والصفحات",
     "actions": "إجراءات سريعة",
@@ -311,7 +324,43 @@
       "records": "سجلات",
       "page": "صفحة",
       "all": "الكل",
-      "searchPlaceholder": "بحث في السجلات..."
+      "searchPlaceholder": "بحث في السجلات...",
+      "previousPage": "الصفحة السابقة",
+      "nextPage": "الصفحة التالية",
+      "perPage": "عدد السجلات في الصفحة",
+      "sortColumn": "ترتيب حسب {{column}}",
+      "scrollableRegion": "جدول البيانات"
+    },
+    "viewSwitcher": {
+      "groupLabel": "طريقة العرض",
+      "table": "جدول",
+      "grid": "بطاقات / كانبان",
+      "calendar": "التقويم",
+      "list": "قائمة"
+    },
+    "dateRange": {
+      "placeholder": "اختر نطاق التاريخ",
+      "clearRange": "مسح نطاق التاريخ",
+      "today": "اليوم",
+      "last7Days": "آخر 7 أيام",
+      "last30Days": "آخر 30 يوماً",
+      "thisMonth": "هذا الشهر"
+    },
+    "a11y": {
+      "skipToContent": "انتقل إلى المحتوى الرئيسي",
+      "primaryNavigation": "التنقل الرئيسي",
+      "mobileNavigationTitle": "قائمة التنقل",
+      "mobileNavigationDesc": "أقسام النظام وإعدادات مساحة العمل",
+      "clearFilters": "مسح عوامل التصفية",
+      "metricIncrease": "ارتفاع",
+      "metricDecrease": "انخفاض",
+      "increaseValue": "زيادة القيمة",
+      "decreaseValue": "تقليل القيمة",
+      "countryCode": "رمز الدولة للهاتف",
+      "phoneNumber": "رقم الهاتف",
+      "searchCountry": "ابحث عن الدولة أو رمز الاتصال",
+      "noCountryFound": "لم يتم العثور على دولة.",
+      "syncStatusMenu": "حالة الاتصال والمزامنة دون اتصال"
     },
     "datePicker": {
       "placeholder": "اختر تاريخاً",
@@ -324,6 +373,9 @@
       "loading": "جارٍ التحميل...",
       "clearSelection": "مسح الاختيار",
       "noneOption": "بدون (مسح الاختيار)"
+    },
+    "pos": {
+      "taxableAmount": "المبلغ الخاضع للضريبة"
     },
     "cancel": "إلغاء",
     "close": "إغلاق",

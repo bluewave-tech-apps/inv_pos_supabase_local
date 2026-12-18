@@ -8,6 +8,7 @@ import {
 import { createServerFn } from '@tanstack/react-start'
 import { QueryClient } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
+import { MotionConfig } from 'framer-motion'
 import { Toaster } from 'sonner'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { NotFoundPage } from '@/components/common/NotFoundPage'
@@ -36,7 +37,7 @@ const getPublicRuntimeConfig = createServerFn({ method: 'GET' }).handler(
   async () => getServerPublicRuntimeConfig(),
 )
 
-const THEME_INIT_SCRIPT = `(function(){try{var raw=localStorage.getItem('app_ui_shell_v1');var theme='system';if(raw){var parsed=JSON.parse(raw);if(parsed&&parsed.state&&parsed.state.theme){theme=parsed.state.theme;}}var prefersDark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;var resolved=theme==='system'?(prefersDark?'dark':'light'):theme;var root=document.documentElement;if(resolved==='dark'){root.classList.add('dark');root.setAttribute('data-theme','dark');root.style.colorScheme='dark';}else{root.classList.remove('dark');root.setAttribute('data-theme','light');root.style.colorScheme='light';}var meta=document.querySelector('meta[name="theme-color"]');if(meta){meta.setAttribute('content',resolved==='dark'?'#000000':'#f5f5f7');}}catch(e){}})();`
+const THEME_INIT_SCRIPT = `(function(){try{var raw=localStorage.getItem('app_ui_shell_v1');var theme='system';var density='comfortable';if(raw){var parsed=JSON.parse(raw);if(parsed&&parsed.state){if(parsed.state.theme){theme=parsed.state.theme;}if(parsed.state.layoutDensity==='compact'){density='compact';}}}var prefersDark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;var resolved=theme==='system'?(prefersDark?'dark':'light'):theme;var root=document.documentElement;if(resolved==='dark'){root.classList.add('dark');root.setAttribute('data-theme','dark');root.style.colorScheme='dark';}else{root.classList.remove('dark');root.setAttribute('data-theme','light');root.style.colorScheme='light';}root.setAttribute('data-density',density);var meta=document.querySelector('meta[name="theme-color"]');if(meta){meta.setAttribute('content',resolved==='dark'?'#000000':'#f5f5f7');}}catch(e){}})();`
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
@@ -95,14 +96,17 @@ export const Route = createRootRouteWithContext<{
 })
 
 function RootErrorComponent(props: ErrorComponentProps) {
+  const { language, isRtl } = useLanguage()
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={language} dir={isRtl ? 'rtl' : 'ltr'} suppressHydrationWarning>
       <head>
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-screen bg-background text-foreground font-sans antialiased">
-        <RouteErrorPage {...props} />
+      <body className="min-h-screen min-h-dvh bg-background text-foreground font-sans antialiased">
+        <main id="main-content">
+          <RouteErrorPage {...props} />
+        </main>
         <Scripts />
       </body>
     </html>
@@ -119,6 +123,7 @@ function RootComponent() {
     }
   const initializeTheme = useUIStore((state) => state.initializeTheme)
   const resolvedTheme = useUIStore((state) => state.resolvedTheme)
+  const layoutDensity = useUIStore((state) => state.layoutDensity)
   const { language, isRtl } = useLanguage()
 
   const persister = useMemo(() => createIdbQueryPersister(), [])
@@ -133,6 +138,7 @@ function RootComponent() {
       dir={isRtl ? 'rtl' : 'ltr'}
       className={resolvedTheme === 'dark' ? 'dark' : ''}
       data-theme={resolvedTheme}
+      data-density={layoutDensity}
       suppressHydrationWarning
     >
       <head>
@@ -146,12 +152,14 @@ function RootComponent() {
           }}
         />
       </head>
-      <body className="min-h-screen bg-background text-foreground font-sans antialiased transition-colors duration-200">
-        <PwaRuntimeProvider>
-          <TenantContextProvider>
-            <AppLayout initialAuthenticated={Boolean(authSession?.isAuthenticated)} />
-          </TenantContextProvider>
-        </PwaRuntimeProvider>
+      <body className="min-h-screen min-h-dvh bg-background text-foreground font-sans antialiased transition-colors duration-200">
+        <MotionConfig reducedMotion="user">
+          <PwaRuntimeProvider>
+            <TenantContextProvider>
+              <AppLayout initialAuthenticated={Boolean(authSession?.isAuthenticated)} />
+            </TenantContextProvider>
+          </PwaRuntimeProvider>
+        </MotionConfig>
         <Toaster
           theme={resolvedTheme}
           position={isRtl ? 'bottom-left' : 'bottom-right'}

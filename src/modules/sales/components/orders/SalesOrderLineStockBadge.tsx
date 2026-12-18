@@ -73,7 +73,7 @@ export function SalesOrderLineStockBadge({
   if (isLoading) {
     return (
       <div className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-        <Loader2 className="h-3 w-3 animate-spin" />
+        <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
         {t('orders.stockBadge.checking')}
       </div>
     );
@@ -105,9 +105,9 @@ export function SalesOrderLineStockBadge({
       {status === 'AVAILABLE' && (
         <Badge
           variant="outline"
-          className="gap-1 border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+          className="gap-1 border-[var(--status-emerald-border)] bg-[var(--status-emerald-bg)] text-[var(--status-emerald-text)]"
         >
-          <CheckCircle2 className="h-3 w-3" />
+          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
           {translateSalesEnum(t, 'stockAvailability', 'AVAILABLE')}
         </Badge>
       )}
@@ -115,9 +115,9 @@ export function SalesOrderLineStockBadge({
       {isBackorderAllowed && (
         <Badge
           variant="outline"
-          className="gap-1 border-amber-500/40 bg-amber-500/10 text-amber-400"
+          className="gap-1 border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] text-[var(--status-amber-text)]"
         >
-          <AlertTriangle className="h-3 w-3" />
+          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
           {allowNegativeStock
             ? translateSalesEnum(t, 'stockAvailability', 'INSUFFICIENT_BACKORDER_ALLOWED')
             : translateSalesEnum(t, 'stockAvailability', 'OUT_OF_STOCK_BACKORDER_ALLOWED')}
@@ -156,7 +156,7 @@ export function SalesOrderLineStockBadge({
       </div>
 
       {lineCountForPair > 1 && (
-        <span className="text-[11px] font-medium text-amber-400">
+        <span className="text-[11px] font-medium text-[var(--status-amber-text)]">
           {t('orders.stockBadge.combinedLines', {
             count: lineCountForPair,
             qty: formatQty(requestedTotalForPair),

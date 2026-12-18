@@ -43,7 +43,7 @@ export const PORevisionHistoryModal: React.FC<PORevisionHistoryModalProps> = ({
   const { t, i18n } = useTranslation('purchasing');
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             <History className="h-5 w-5 text-primary" />

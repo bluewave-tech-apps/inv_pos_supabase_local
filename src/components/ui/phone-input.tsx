@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { useTranslation } from 'react-i18next'
 import { Check, ChevronDown, Phone, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -56,6 +57,7 @@ export interface PhoneInputProps {
   onChange: (value: string) => void
   placeholder?: string
   disabled?: boolean
+  invalid?: boolean
   className?: string
   id?: string
   defaultCountryIso?: string
@@ -66,10 +68,12 @@ export const PhoneInput: React.FC<PhoneInputProps> = ({
   onChange,
   placeholder = 'e.g. 1012345678',
   disabled = false,
+  invalid = false,
   className,
   id,
   defaultCountryIso,
 }) => {
+  const { t } = useTranslation()
   const companyCountry = useCompanyCountry()
   const initialIso = defaultCountryIso || companyCountry.iso2 || 'EG'
 
@@ -163,30 +167,36 @@ export const PhoneInput: React.FC<PhoneInputProps> = ({
             type="button"
             variant="outline"
             disabled={disabled}
-            className="h-9 px-2.5 rounded-[8px] flex items-center gap-1.5 shrink-0 bg-card border-input hover:bg-surface-subtle text-xs font-mono font-medium focus:ring-2 focus:ring-ring"
+            aria-label={`${t('common.a11y.countryCode', 'Country calling code')}: ${selectedCountry.name} ${selectedCountry.dialCode}`}
+            className="h-(--control-h) px-2.5 rounded-[8px] flex items-center gap-1.5 shrink-0 bg-card border-input hover:bg-surface-subtle text-xs font-mono font-medium focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className="text-sm leading-none">{selectedCountry.flag}</span>
+            <span className="text-sm leading-none" aria-hidden="true">{selectedCountry.flag}</span>
             <span className="text-foreground text-xs">{selectedCountry.dialCode}</span>
-            <ChevronDown className="h-3 w-3 text-muted-foreground opacity-60" />
+            <ChevronDown className="h-3 w-3 text-muted-foreground opacity-60" aria-hidden="true" />
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-64 p-0" align="start">
-          <div className="p-2 border-b">
+          <div className="p-2 border-b border-border">
             <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
               <Input
-                placeholder="Search country or code..."
+                aria-label={t('common.a11y.searchCountry', 'Search country or calling code')}
+                placeholder={t('common.a11y.searchCountry', 'Search country or code...')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-8 h-8 text-xs"
+                className="ps-8 h-8 text-sm sm:text-xs"
                 autoFocus
               />
             </div>
           </div>
-          <div className="max-h-56 overflow-y-auto divide-y divide-border/40 p-1">
+          <div
+            role="listbox"
+            aria-label={t('common.a11y.countryCode', 'Country calling code')}
+            className="max-h-56 overflow-y-auto divide-y divide-border/40 p-1"
+          >
             {filteredCountries.length === 0 ? (
               <div className="p-3 text-center text-xs text-muted-foreground">
-                No country found.
+                {t('common.a11y.noCountryFound', 'No country found.')}
               </div>
             ) : (
               filteredCountries.map((c) => {
@@ -195,19 +205,21 @@ export const PhoneInput: React.FC<PhoneInputProps> = ({
                   <button
                     key={c.iso2}
                     type="button"
+                    role="option"
+                    aria-selected={isSelected}
                     onClick={() => handleCountrySelect(c)}
                     className={cn(
-                      'w-full flex items-center justify-between p-2 rounded-sm text-left text-xs transition-colors hover:bg-muted/80',
-                      isSelected && 'bg-primary/10 text-primary font-medium'
+                      'w-full flex items-center justify-between p-2 rounded-[8px] text-start text-xs transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer',
+                      isSelected && 'bg-accent text-primary-text font-medium'
                     )}
                   >
                     <div className="flex items-center gap-2 truncate">
-                      <span className="text-sm leading-none">{c.flag}</span>
+                      <span className="text-sm leading-none" aria-hidden="true">{c.flag}</span>
                       <span className="truncate">{c.name}</span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11px] text-muted-foreground">
                       <span>{c.dialCode}</span>
-                      {isSelected && <Check className="h-3 w-3 text-primary ml-1" />}
+                      {isSelected && <Check className="h-3 w-3 text-primary-text ms-1" aria-hidden="true" />}
                     </div>
                   </button>
                 )
@@ -222,13 +234,16 @@ export const PhoneInput: React.FC<PhoneInputProps> = ({
         <Input
           id={id}
           type="tel"
+          dir="ltr"
           disabled={disabled}
+          aria-invalid={invalid || undefined}
+          aria-label={!id ? t('common.a11y.phoneNumber', 'Phone number') : undefined}
           value={nationalNumber}
           onChange={handleNumberChange}
           placeholder={placeholder}
-          className="h-8 text-xs font-mono tracking-wider pl-2 pr-7"
+          className="h-(--control-h) text-base sm:text-sm font-mono tracking-wider ps-2.5 pe-8"
         />
-        <Phone className="absolute right-2.5 top-2.5 h-3 w-3 text-muted-foreground opacity-50 pointer-events-none" />
+        <Phone className="absolute end-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground opacity-60 pointer-events-none" aria-hidden="true" />
       </div>
     </div>
   )

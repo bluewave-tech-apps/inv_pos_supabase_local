@@ -1,5 +1,5 @@
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { Loader2, LogIn, ShieldAlert } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -82,7 +82,11 @@ export function AppLayout({ initialAuthenticated = false }: AppLayoutProps = {})
   const redirectTarget = buildSafeRedirectTarget(pathname, location.searchStr)
 
   return (
-    <div className="flex min-h-screen w-full bg-background text-foreground font-sans antialiased transition-colors duration-200 print:block print:min-h-0 print:bg-white print:text-slate-950">
+    <div className="flex min-h-screen min-h-dvh w-full bg-background text-foreground font-sans antialiased transition-colors duration-200 print:block print:min-h-0 print:bg-white print:text-slate-950">
+      <a href="#main-content" className="skip-link print:hidden">
+        {t('translation:common.a11y.skipToContent', 'Skip to main content')}
+      </a>
+
       {/* Collapsible Sidebar - Only displayed when user is authenticated on app routes */}
       {showAppChrome && (
         <div className="print:hidden">
@@ -136,7 +140,11 @@ export function AppLayout({ initialAuthenticated = false }: AppLayoutProps = {})
         {showAppChrome && <TenantSubscriptionBanner />}
 
         {/* Main Routed Page Content with Framer Motion transitions + Blur-and-Lock Safety Net */}
-        <main className="relative flex-1 overflow-x-hidden print:overflow-visible">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="relative flex-1 overflow-x-hidden focus:outline-none print:overflow-visible"
+        >
           <div
             aria-hidden={shouldBlurAndLock ? true : undefined}
             inert={shouldBlurAndLock ? true : undefined}
@@ -145,23 +153,21 @@ export function AppLayout({ initialAuthenticated = false }: AppLayoutProps = {})
               shouldBlurAndLock && 'pointer-events-none select-none blur-md opacity-40',
             )}
           >
-            <AnimatePresence mode="wait">
-              <motion.div
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.15, ease: 'easeOut' }}
-                className={cn(
-                  'w-full transition-all duration-200 print:max-w-none print:p-0 print:m-0 print:transform-none',
-                  contentWidth === 'full'
-                    ? 'max-w-none w-full px-3 sm:px-6'
-                    : 'mx-auto max-w-7xl px-4 sm:px-6',
-                  layoutDensity === 'compact' ? 'py-3 sm:py-4' : 'py-6',
-                )}
-              >
-                <Outlet />
-              </motion.div>
-            </AnimatePresence>
+            <motion.div
+              key={pathname}
+              initial={{ opacity: 0, y: 3 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.14, ease: 'easeOut' }}
+              className={cn(
+                'w-full transition-all duration-200 print:max-w-none print:p-0 print:m-0 print:transform-none',
+                contentWidth === 'full'
+                  ? 'max-w-none w-full px-3 sm:px-6'
+                  : 'mx-auto max-w-7xl px-4 sm:px-6',
+                layoutDensity === 'compact' ? 'py-3 sm:py-4' : 'py-6',
+              )}
+            >
+              <Outlet />
+            </motion.div>
           </div>
 
           {shouldBlurAndLock && (
@@ -172,14 +178,14 @@ export function AppLayout({ initialAuthenticated = false }: AppLayoutProps = {})
             >
               <div className="w-full max-w-sm rounded-[18px] border border-border bg-card/95 p-6 text-center space-y-4">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-primary/25 bg-accent text-primary-text">
-                  <ShieldAlert className="h-6 w-6" />
+                  <ShieldAlert className="h-6 w-6" aria-hidden="true" />
                 </div>
                 <div className="space-y-1.5">
                   <h2 className="apple-display text-base font-semibold text-foreground">
                     {t('auth:guard.lockedTitle', 'Authentication Required')}
                   </h2>
                   <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-primary-text" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-primary-text" aria-hidden="true" />
                     <span>
                       {isLoading || !isHydrated
                         ? t('auth:guard.verifyingSession', 'Verifying your active session...')

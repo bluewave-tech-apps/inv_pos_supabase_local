@@ -54,7 +54,7 @@ export function LookupFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`${maxWidthMap[maxWidth]} max-h-[90vh] overflow-y-auto`}>
+      <DialogContent className={`${maxWidthMap[maxWidth]} max-h-[90dvh] overflow-y-auto`}>
         <form onSubmit={handleSubmit} className="space-y-4">
           <DialogHeader>
             <DialogTitle className="apple-display text-base sm:text-lg font-semibold text-popover-foreground">

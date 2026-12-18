@@ -100,7 +100,7 @@ export function PwaInstallButton() {
               )}
             </DialogDescription>
           </DialogHeader>
-          <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+          <ol className="list-decimal space-y-2 ps-5 text-sm text-muted-foreground">
             <li className="flex items-center gap-1.5">
               <span>{t('install.iosStep1', 'Tap the Share button in Safari')}</span>
               <Share className="inline h-4 w-4 text-foreground" />

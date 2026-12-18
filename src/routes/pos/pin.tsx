@@ -108,7 +108,7 @@ function PosPinOperationsPage() {
             </Button>
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold">
-                <KeyRound className="h-5 w-5 text-amber-400" />
+                <KeyRound className="h-5 w-5 text-[var(--status-amber-text)]" aria-hidden="true" />
                 {t('opsRoutes.pin.title')}
               </h1>
               <p className="text-sm text-muted-foreground">
@@ -119,7 +119,7 @@ function PosPinOperationsPage() {
           {isLocked ? (
             <Badge variant="destructive">{t('opsRoutes.pin.terminalLockedBadge')}</Badge>
           ) : (
-            <Badge variant="outline" className="border-emerald-500/40 text-emerald-300">
+            <Badge variant="outline" className="border-[var(--status-emerald-border)] bg-[var(--status-emerald-bg)] text-[var(--status-emerald-text)]">
               {t('opsRoutes.pin.unlockedBadge')}
             </Badge>
           )}
@@ -190,13 +190,20 @@ function PosPinOperationsPage() {
               </p>
 
               {pinNotice && (
-                <div className="flex items-center gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  {pinNotice}
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex items-center gap-2 rounded-md border border-[var(--status-emerald-border)] bg-[var(--status-emerald-bg)] px-3 py-2 text-xs text-[var(--status-emerald-text)]"
+                >
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{pinNotice}</span>
                 </div>
               )}
               {pinError && (
-                <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                <div
+                  role="alert"
+                  className="rounded-md border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] px-3 py-2 text-xs text-[var(--status-rose-text)]"
+                >
                   {pinError}
                 </div>
               )}

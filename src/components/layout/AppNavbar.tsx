@@ -297,9 +297,11 @@ export function AppNavbar({
                 size="icon"
                 onClick={onToggleMobileSidebar}
                 className="md:hidden text-foreground hover:bg-secondary/80"
-                aria-label="Toggle mobile menu"
+                aria-label={t("navbar.toggleMobileMenu", "Toggle navigation menu")}
+                aria-expanded={isMobileSidebarOpen}
+                aria-controls="mobile-navigation-drawer"
               >
-                <Menu className="h-5 w-5" />
+                <Menu className="h-5 w-5" aria-hidden="true" />
               </Button>
 
               {/* Desktop sidebar collapse/expand trigger */}
@@ -310,35 +312,43 @@ export function AppNavbar({
                     size="icon"
                     onClick={onToggleSidebarCollapse}
                     className="hidden md:flex text-muted-foreground hover:text-primary-text hover:bg-accent"
-                    aria-label={t("navbar.toggleSidebar")}
+                    aria-label={
+                      isSidebarCollapsed
+                        ? t("navbar.expandSidebar", "Expand navigation sidebar")
+                        : t("navbar.collapseSidebar", "Collapse navigation sidebar")
+                    }
+                    aria-expanded={!isSidebarCollapsed}
                   >
                     {isSidebarCollapsed ? (
-                      <PanelLeftOpen className="h-4 w-4" />
+                      <PanelLeftOpen className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                     ) : (
-                      <PanelLeftClose className="h-4 w-4" />
+                      <PanelLeftClose className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                     )}
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side={isRtl ? "left" : "right"}>
                   {isSidebarCollapsed
-                    ? t("navbar.toggleSidebar")
-                    : t("navbar.toggleSidebar")}
+                    ? t("navbar.expandSidebar", "Expand navigation sidebar")
+                    : t("navbar.collapseSidebar", "Collapse navigation sidebar")}
                 </TooltipContent>
               </Tooltip>
             </>
           )}
 
           {/* Page section indicator */}
-          <div className="flex items-center gap-2">
-            <span className="hidden sm:inline-block font-mono text-[11px] text-muted-foreground uppercase tracking-wider">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="hidden sm:inline-block font-mono text-[11px] text-muted-foreground uppercase tracking-wider shrink-0">
               {t("app.name")}
             </span>
-            <span className="hidden sm:inline-block text-border-strong">
+            <span className="hidden sm:inline-block text-border-strong shrink-0" aria-hidden="true">
               /
             </span>
-            <h1 className="apple-display text-xs sm:text-sm font-semibold text-foreground">
+            <p
+              aria-current="location"
+              className="apple-display text-xs sm:text-sm font-semibold text-foreground truncate"
+            >
               {getSectionTitle()}
-            </h1>
+            </p>
           </div>
         </div>
 
@@ -348,10 +358,12 @@ export function AppNavbar({
             <button
               type="button"
               onClick={onOpenCommandSearch}
-              className="group flex w-full items-center justify-between rounded-full border border-border bg-card/85 dark:bg-surface-elevated/80 px-3.5 py-1.5 text-xs text-muted-foreground transition-all hover:border-border-strong hover:text-foreground active:scale-[0.99] cursor-pointer"
+              aria-label={t("navbar.searchPlaceholder")}
+              aria-keyshortcuts="Meta+K Control+K"
+              className="group flex min-h-9 w-full items-center justify-between rounded-full border border-border bg-card/85 dark:bg-surface-elevated/80 px-3.5 py-1.5 text-xs text-muted-foreground transition-all hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.99] motion-reduce:active:scale-100 cursor-pointer"
             >
-              <div className="flex items-center gap-2">
-                <Search className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary-text transition-colors" />
+              <div className="flex items-center gap-2 min-w-0">
+                <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-primary-text transition-colors" aria-hidden="true" />
                 <span className="truncate">{t("navbar.searchPlaceholder")}</span>
               </div>
               <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded-full border border-border bg-secondary px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground group-hover:text-primary-text">
@@ -515,55 +527,61 @@ export function AppNavbar({
                     variant="ghost"
                     size="icon"
                     className="text-foreground hover:text-primary-text hover:bg-accent"
-                    aria-label="Layout Options"
+                    aria-label={t("navbar.layoutOptions", "Layout options")}
                   >
-                    <SlidersHorizontal className="h-4 w-4" />
+                    <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
               </TooltipTrigger>
-              <TooltipContent>Layout Options</TooltipContent>
+              <TooltipContent>
+                {t("navbar.layoutOptions", "Layout options")}
+              </TooltipContent>
             </Tooltip>
 
             <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuLabel>Layout Density</DropdownMenuLabel>
+              <DropdownMenuLabel>
+                {t("navbar.layoutDensity", "Layout Density")}
+              </DropdownMenuLabel>
               <DropdownMenuItem
                 onClick={() => setLayoutDensity("comfortable")}
                 className="flex items-center justify-between text-xs"
               >
-                <span>Comfortable</span>
+                <span>{t("navbar.comfortable", "Comfortable")}</span>
                 {layoutDensity === "comfortable" && (
-                  <Check className="h-3.5 w-3.5 text-primary-text" />
+                  <Check className="h-3.5 w-3.5 text-primary-text" aria-hidden="true" />
                 )}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setLayoutDensity("compact")}
                 className="flex items-center justify-between text-xs"
               >
-                <span>Compact</span>
+                <span>{t("navbar.compact", "Compact")}</span>
                 {layoutDensity === "compact" && (
-                  <Check className="h-3.5 w-3.5 text-primary-text" />
+                  <Check className="h-3.5 w-3.5 text-primary-text" aria-hidden="true" />
                 )}
               </DropdownMenuItem>
 
               <DropdownMenuSeparator />
 
-              <DropdownMenuLabel>Content Width</DropdownMenuLabel>
+              <DropdownMenuLabel>
+                {t("navbar.contentWidth", "Content Width")}
+              </DropdownMenuLabel>
               <DropdownMenuItem
                 onClick={() => setContentWidth("contained")}
                 className="flex items-center justify-between text-xs"
               >
-                <span>Contained (Max 7XL)</span>
+                <span>{t("navbar.containedWidth", "Contained (Max 7XL)")}</span>
                 {contentWidth === "contained" && (
-                  <Check className="h-3.5 w-3.5 text-primary-text" />
+                  <Check className="h-3.5 w-3.5 text-primary-text" aria-hidden="true" />
                 )}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setContentWidth("full")}
                 className="flex items-center justify-between text-xs"
               >
-                <span>Full Width</span>
+                <span>{t("navbar.fullWidth", "Full Width")}</span>
                 {contentWidth === "full" && (
-                  <Check className="h-3.5 w-3.5 text-primary-text" />
+                  <Check className="h-3.5 w-3.5 text-primary-text" aria-hidden="true" />
                 )}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -578,8 +596,8 @@ export function AppNavbar({
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="flex items-center gap-2 rounded-full p-0.5 outline-none ring-offset-background transition-all hover:ring-2 hover:ring-ring/50 focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
-                  aria-label="User Account Menu"
+                  className="flex h-9 w-9 items-center justify-center rounded-full p-0.5 outline-none ring-offset-background transition-all hover:ring-2 hover:ring-ring/50 focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                  aria-label={t("navbar.userAccountMenu", "User account menu")}
                 >
                   <div className="relative">
                     <Avatar className="h-8 w-8 cursor-pointer border border-primary/35">
@@ -589,7 +607,10 @@ export function AppNavbar({
                           : user?.email?.slice(0, 2).toUpperCase() || "OP"}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-[var(--status-emerald-dot)] ring-2 ring-card" />
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0 end-0 h-2 w-2 rounded-full bg-[var(--status-emerald-dot)] ring-2 ring-card"
+                    />
                   </div>
                 </button>
               </DropdownMenuTrigger>

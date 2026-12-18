@@ -570,7 +570,7 @@ export function InventoryTab({ authMeta }: { authMeta: DashboardAuthorizationMet
       {resolvedSubView.key === 'by-warehouse' && Array.isArray(rawData) && rawData.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground">
+            <CardTitle as="h2" className="text-xs font-semibold text-muted-foreground">
               {isRtl ? 'توزيع المخزون المتاح عبر المخازن' : 'Available Stock by Warehouse'}
             </CardTitle>
           </CardHeader>

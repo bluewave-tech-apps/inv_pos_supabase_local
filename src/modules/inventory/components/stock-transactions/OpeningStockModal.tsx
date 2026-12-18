@@ -143,7 +143,7 @@ export function OpeningStockModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-4xl max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2">
             <PackagePlus className="w-6 h-6 text-primary" />
@@ -212,7 +212,7 @@ export function OpeningStockModal({
             </div>
 
             <div className="border rounded-md overflow-hidden">
-              <table className="w-full text-left text-sm">
+              <table className="w-full text-start text-sm">
                 <thead className="bg-muted text-muted-foreground text-xs uppercase font-medium">
                   <tr>
                     <th className="p-2.5">Item ID *</th>

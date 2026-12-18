@@ -71,10 +71,10 @@ export function ForgotPasswordForm() {
       <CardHeader className="space-y-1.5 pb-4">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-primary-text border border-primary/20">
-            <KeyRound className="h-4 w-4" />
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
-            <CardTitle className="apple-display text-lg font-semibold text-foreground">
+            <CardTitle as="h1" className="apple-display text-lg font-semibold text-foreground">
               {t('auth:recovery.pageTitle')}
             </CardTitle>
           </div>
@@ -87,26 +87,34 @@ export function ForgotPasswordForm() {
       <CardContent>
         {submitted ? (
           <div className="space-y-4">
-            <div className="flex items-start gap-3 rounded-[11px] border border-[var(--status-emerald-border)] bg-[var(--status-emerald-bg)] p-3.5 text-xs text-[var(--status-emerald-text)]">
-              <CheckCircle2 className="h-5 w-5 shrink-0" />
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-start gap-3 rounded-[11px] border border-[var(--status-emerald-border)] bg-[var(--status-emerald-bg)] p-3.5 text-xs text-[var(--status-emerald-text)]"
+            >
+              <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
               <div>
                 <p className="font-semibold">{t('auth:recovery.dispatchedTitle')}</p>
                 <p className="mt-1 text-foreground/85 leading-relaxed">{serverMessage}</p>
               </div>
             </div>
 
-            <Link to="/auth/login" className="block w-full">
-              <Button variant="outline" className="w-full">
-                <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" />
+            <Button asChild variant="outline" className="w-full">
+              <Link to="/auth/login">
+                <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                 {t('auth:recovery.returnToLogin')}
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
             {cooldown.isLimited && (
-              <div className="flex items-start gap-2.5 rounded-[11px] border border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] p-3 text-xs text-[var(--status-amber-text)]">
-                <Timer className="h-4 w-4 shrink-0 mt-0.5" />
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-start gap-2.5 rounded-[11px] border border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] p-3 text-xs text-[var(--status-amber-text)]"
+              >
+                <Timer className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">{t('translation:rateLimit.authLockedTitle')}</p>
                   <p className="mt-0.5 opacity-90">
@@ -119,25 +127,31 @@ export function ForgotPasswordForm() {
             )}
 
             {serverError && !cooldown.isLimited && (
-              <div className="flex items-start gap-2 rounded-[11px] border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-3 text-xs text-[var(--status-rose-text)]">
-                <AlertCircle className="h-4 w-4 shrink-0" />
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-[11px] border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-3 text-xs text-[var(--status-rose-text)]"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <div>{serverError}</div>
               </div>
             )}
 
             <div className="space-y-1.5">
-              <label htmlFor="recovery-email" className="text-xs font-semibold text-foreground">
+              <label htmlFor="recovery-email" className="text-xs sm:text-sm font-semibold text-foreground">
                 {t('auth:recovery.emailLabel')}
               </label>
               <Input
                 id="recovery-email"
                 type="email"
                 dir="ltr"
+                autoComplete="email"
+                aria-invalid={Boolean(errors.email) || undefined}
+                aria-describedby={errors.email ? 'recovery-email-error' : undefined}
                 placeholder={t('auth:recovery.emailPlaceholder')}
                 {...register('email')}
               />
               {errors.email && (
-                <p className="text-[11px] text-[var(--status-rose-text)] font-medium">
+                <p id="recovery-email-error" role="alert" className="text-[11px] text-[var(--status-rose-text)] font-medium">
                   {errors.email.message}
                 </p>
               )}
@@ -150,14 +164,14 @@ export function ForgotPasswordForm() {
             >
               {cooldown.isLimited ? (
                 <>
-                  <Timer className="me-2 h-4 w-4" />
+                  <Timer className="me-2 h-4 w-4" aria-hidden="true" />
                   {t('translation:rateLimit.waitButtonLabel', {
                     countdown: cooldown.formattedCountdown,
                   })}
                 </>
               ) : isSubmitting ? (
                 <>
-                  <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                  <Loader2 className="me-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   {t('auth:recovery.sending')}
                 </>
               ) : (
@@ -167,7 +181,7 @@ export function ForgotPasswordForm() {
 
             <div className="pt-2 text-center text-xs text-muted-foreground">
               {t('auth:recovery.rememberedPrompt')}{' '}
-              <Link to="/auth/login" className="font-medium text-primary-text hover:underline">
+              <Link to="/auth/login" className="font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded">
                 {t('auth:recovery.backToLogin')}
               </Link>
             </div>

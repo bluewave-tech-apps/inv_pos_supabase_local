@@ -13,10 +13,10 @@ export function DashboardDeniedCard({
 }) {
   const { isRtl } = useLanguage()
   return (
-    <Card className="border-amber-500/30 bg-amber-500/5">
+    <Card className="border-[var(--status-amber-border)] bg-[var(--status-amber-bg)]">
       <CardContent className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-        <ShieldAlert className="h-8 w-8 text-amber-400" />
-        <h3 className="text-sm font-semibold text-foreground">{isRtl ? titleAr : titleEn}</h3>
+        <ShieldAlert className="h-8 w-8 text-[var(--status-amber-text)]" aria-hidden="true" />
+        <h2 className="text-sm font-semibold text-foreground">{isRtl ? titleAr : titleEn}</h2>
         <p className="max-w-md text-xs text-muted-foreground">
           {isRtl
             ? 'لا تملك الصلاحية المطلوبة لعرض هذا القسم.'

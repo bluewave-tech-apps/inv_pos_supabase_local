@@ -157,10 +157,10 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Truck className="w-5 h-5 text-primary" />
+            <Truck className="w-5 h-5 text-primary-text" aria-hidden="true" />
             {t('checkout.deliveryOptions.title')}
           </DialogTitle>
           <DialogDescription>
@@ -170,8 +170,8 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
 
         <div className="space-y-4 py-2">
           {error && (
-            <div className="p-3 bg-destructive/10 text-destructive text-xs rounded-md flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <div role="alert" className="p-3 bg-[var(--status-rose-bg)] border border-[var(--status-rose-border)] text-[var(--status-rose-text)] text-xs rounded-md flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
@@ -181,17 +181,18 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
             <Label className="text-xs font-semibold">
               {t('checkout.deliveryOptions.fulfillmentMethodLabel')}
             </Label>
-            <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               <button
                 type="button"
+                aria-pressed={deliveryMethod === 'IMMEDIATE_SALE'}
                 onClick={() => setDeliveryMethod('IMMEDIATE_SALE')}
-                className={`p-3 rounded-lg border text-start flex items-start gap-2.5 transition-colors ${
+                className={`p-3 rounded-lg border text-start flex items-start gap-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
                   deliveryMethod === 'IMMEDIATE_SALE'
-                    ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                    : 'hover:bg-muted/50'
+                    ? 'border-primary bg-accent ring-1 ring-primary'
+                    : 'border-border hover:bg-muted/50'
                 }`}
               >
-                <ShoppingBag className="w-4 h-4 text-primary mt-0.5" />
+                <ShoppingBag className="w-4 h-4 text-primary-text mt-0.5 shrink-0" aria-hidden="true" />
                 <div>
                   <div className="font-semibold">{t('checkout.deliveryOptions.immediateSaleTitle')}</div>
                   <div className="text-muted-foreground text-[11px]">
@@ -202,14 +203,15 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
 
               <button
                 type="button"
+                aria-pressed={deliveryMethod === 'CUSTOMER_PICKUP'}
                 onClick={() => setDeliveryMethod('CUSTOMER_PICKUP')}
-                className={`p-3 rounded-lg border text-start flex items-start gap-2.5 transition-colors ${
+                className={`p-3 rounded-lg border text-start flex items-start gap-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
                   deliveryMethod === 'CUSTOMER_PICKUP'
-                    ? 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600'
-                    : 'hover:bg-muted/50'
+                    ? 'border-[var(--status-emerald-border)] bg-[var(--status-emerald-bg)] ring-1 ring-[var(--status-emerald-border)]'
+                    : 'border-border hover:bg-muted/50'
                 }`}
               >
-                <Store className="w-4 h-4 text-emerald-600 mt-0.5" />
+                <Store className="w-4 h-4 text-[var(--status-emerald-text)] mt-0.5 shrink-0" aria-hidden="true" />
                 <div>
                   <div className="font-semibold">{t('checkout.deliveryOptions.customerPickupTitle')}</div>
                   <div className="text-muted-foreground text-[11px]">
@@ -220,14 +222,15 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
 
               <button
                 type="button"
+                aria-pressed={deliveryMethod === 'STORE_DELIVERY'}
                 onClick={() => setDeliveryMethod('STORE_DELIVERY')}
-                className={`p-3 rounded-lg border text-start flex items-start gap-2.5 transition-colors ${
+                className={`p-3 rounded-lg border text-start flex items-start gap-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
                   deliveryMethod === 'STORE_DELIVERY'
-                    ? 'border-blue-600 bg-blue-50/50 ring-1 ring-blue-600'
-                    : 'hover:bg-muted/50'
+                    ? 'border-[var(--status-blue-border)] bg-[var(--status-blue-bg)] ring-1 ring-[var(--status-blue-border)]'
+                    : 'border-border hover:bg-muted/50'
                 }`}
               >
-                <Truck className="w-4 h-4 text-blue-600 mt-0.5" />
+                <Truck className="w-4 h-4 text-[var(--status-blue-text)] mt-0.5 shrink-0" aria-hidden="true" />
                 <div>
                   <div className="font-semibold">{t('checkout.deliveryOptions.storeDeliveryTitle')}</div>
                   <div className="text-muted-foreground text-[11px]">
@@ -238,14 +241,15 @@ export const PosDeliveryOptionsModal: React.FC<PosDeliveryOptionsModalProps> = (
 
               <button
                 type="button"
+                aria-pressed={deliveryMethod === 'COMPANY_DELIVERY'}
                 onClick={() => setDeliveryMethod('COMPANY_DELIVERY')}
-                className={`p-3 rounded-lg border text-start flex items-start gap-2.5 transition-colors ${
+                className={`p-3 rounded-lg border text-start flex items-start gap-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
                   deliveryMethod === 'COMPANY_DELIVERY'
-                    ? 'border-amber-600 bg-amber-50/50 ring-1 ring-amber-600'
-                    : 'hover:bg-muted/50'
+                    ? 'border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] ring-1 ring-[var(--status-amber-border)]'
+                    : 'border-border hover:bg-muted/50'
                 }`}
               >
-                <Package className="w-4 h-4 text-amber-600 mt-0.5" />
+                <Package className="w-4 h-4 text-[var(--status-amber-text)] mt-0.5 shrink-0" aria-hidden="true" />
                 <div>
                   <div className="font-semibold">{t('checkout.deliveryOptions.companyFleetTitle')}</div>
                   <div className="text-muted-foreground text-[11px]">

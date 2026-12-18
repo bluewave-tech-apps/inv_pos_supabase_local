@@ -100,7 +100,7 @@ export function CreditProfileTab({
                 onClick={() => approveMutation.mutate('APPROVE')}
                 disabled={approveMutation.isPending}
               >
-                <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Approve
+                <CheckCircle2 className="h-3.5 w-3.5 me-1" aria-hidden="true" /> Approve
               </Button>
               <Button
                 size="sm"
@@ -108,7 +108,7 @@ export function CreditProfileTab({
                 onClick={() => approveMutation.mutate('REJECT')}
                 disabled={approveMutation.isPending}
               >
-                <XCircle className="h-3.5 w-3.5 mr-1" /> Reject
+                <XCircle className="h-3.5 w-3.5 me-1" aria-hidden="true" /> Reject
               </Button>
             </div>
           </PermissionGate>
@@ -171,7 +171,7 @@ export function CreditProfileTab({
           {!isWalkin && (
             <PermissionGate permission="customers.credit.update">
               <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
-                <Pencil className="h-3.5 w-3.5 mr-1" /> Edit Credit Profile
+                <Pencil className="h-3.5 w-3.5 me-1" aria-hidden="true" /> Edit Credit Profile
               </Button>
             </PermissionGate>
           )}
@@ -214,7 +214,7 @@ export function CreditProfileTab({
                     disabled={holdReason.trim().length < 3 || holdMutation.isPending}
                     onClick={() => holdMutation.mutate(holdReason.trim())}
                   >
-                    <Lock className="h-3.5 w-3.5 mr-1" /> Place Credit Hold
+                    <Lock className="h-3.5 w-3.5 me-1" aria-hidden="true" /> Place Credit Hold
                   </Button>
                 </PermissionGate>
               ) : (
@@ -224,7 +224,7 @@ export function CreditProfileTab({
                     disabled={holdReason.trim().length < 3 || releaseMutation.isPending}
                     onClick={() => releaseMutation.mutate(holdReason.trim())}
                   >
-                    <Unlock className="h-3.5 w-3.5 mr-1" /> Release Credit Hold
+                    <Unlock className="h-3.5 w-3.5 me-1" aria-hidden="true" /> Release Credit Hold
                   </Button>
                 </PermissionGate>
               )}
@@ -245,14 +245,14 @@ export function CreditProfileTab({
               {history.map((h) => (
                 <div key={h.id} className="flex items-center justify-between border-b pb-2">
                   <div>
-                    <Badge variant="outline" className="mr-2">
+                    <Badge variant="outline" className="me-2">
                       {h.action}
                     </Badge>
                     <span className="font-mono">
                       {Number(h.previousLimit).toLocaleString()} →{' '}
                       {Number(h.newLimit).toLocaleString()}
                     </span>
-                    {h.reason && <span className="text-muted-foreground ml-2">({h.reason})</span>}
+                    {h.reason && <span className="text-muted-foreground ms-2">({h.reason})</span>}
                   </div>
                   <div className="text-muted-foreground">
                     {new Date(h.createdAt).toLocaleString()}

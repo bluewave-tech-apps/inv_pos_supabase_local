@@ -26,7 +26,7 @@ export const Route = createFileRoute('/auth/accept-invitation')({
 function AcceptInvitationPage() {
   const { token, email } = Route.useSearch()
   return (
-    <div className="flex min-h-[75vh] items-center justify-center p-4">
+    <div className="flex min-h-[75dvh] items-center justify-center p-4">
       <AcceptInvitationForm initialToken={token} invitedEmail={email} />
     </div>
   )

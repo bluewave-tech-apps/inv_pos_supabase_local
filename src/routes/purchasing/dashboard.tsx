@@ -19,6 +19,7 @@ import {
   ArrowRight,
   DollarSign,
   Boxes,
+  AlertCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -38,6 +39,8 @@ function PurchasingDashboardPage() {
   const {
     data: kpis,
     isLoading: isLoadingKPIs,
+    isError: isErrorKPIs,
+    error: kpisError,
     refetch: refetchKPIs,
     isFetching: isFetchingKPIs,
   } = useQuery({
@@ -48,6 +51,7 @@ function PurchasingDashboardPage() {
   const {
     data: scorecards = [],
     isLoading: isLoadingScorecards,
+    isError: isErrorScorecards,
     refetch: refetchScorecards,
   } = useQuery({
     queryKey: ['supplier-scorecards'],
@@ -73,30 +77,53 @@ function PurchasingDashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
+            type="button"
             variant="outline"
             size="icon"
+            aria-label={t('common.refresh', 'Refresh purchasing metrics')}
             onClick={handleRefreshAll}
             disabled={isFetchingKPIs}
             className="h-9 w-9"
           >
-            <RefreshCw className={`h-4 w-4 ${isFetchingKPIs ? 'animate-spin' : ''}`} />
+            <RefreshCw
+              className={`h-4 w-4 ${isFetchingKPIs ? 'animate-spin motion-reduce:animate-none' : ''}`}
+              aria-hidden="true"
+            />
           </Button>
 
-          <Link to="/purchasing/orders/create">
-            <Button variant="outline" className="gap-1.5">
-              <ShoppingBag className="h-4 w-4" /> {t('dashboard.newPo')}
-            </Button>
-          </Link>
+          <Button asChild variant="outline" className="gap-1.5">
+            <Link to="/purchasing/orders/create">
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" /> {t('dashboard.newPo')}
+            </Link>
+          </Button>
 
-          <Link to="/purchasing/receipts/create">
-            <Button className="gap-1.5">
-              <Truck className="h-4 w-4" /> {t('dashboard.receiveGoods')}
-            </Button>
-          </Link>
+          <Button asChild className="gap-1.5">
+            <Link to="/purchasing/receipts/create">
+              <Truck className="h-4 w-4" aria-hidden="true" /> {t('dashboard.receiveGoods')}
+            </Link>
+          </Button>
         </div>
       </div>
+
+      {(isErrorKPIs || isErrorScorecards) && (
+        <Card className="border-destructive/40 bg-destructive/5">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
+            <div className="flex items-center gap-2 text-sm text-destructive" role="alert">
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {kpisError instanceof Error
+                  ? kpisError.message
+                  : t('common.loadFailed', 'Failed to load purchasing metrics')}
+              </span>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={handleRefreshAll}>
+              {t('common.refresh', 'Retry')}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* KPI Cards */}
       <PurchasingDashboardKPICards kpis={kpis || null} isLoading={isLoadingKPIs} />
@@ -159,7 +186,7 @@ function PurchasingDashboardPage() {
       <Card className="shadow-sm">
         <CardHeader className="pb-3 flex flex-row items-center justify-between">
           <div>
-            <CardTitle className="text-base font-semibold">{t('dashboard.scorecardsTitle')}</CardTitle>
+            <CardTitle as="h2" className="text-base font-semibold">{t('dashboard.scorecardsTitle')}</CardTitle>
             <p className="text-xs text-muted-foreground">
               {t('dashboard.scorecardsSubtitle')}
             </p>

@@ -1,5 +1,7 @@
 import * as React from 'react'
 import { format, parse, isValid, subDays, startOfMonth, endOfMonth } from 'date-fns'
+import { arEG } from 'date-fns/locale'
+import { useTranslation } from 'react-i18next'
 import { Calendar as CalendarIcon, X } from 'lucide-react'
 import type { DateRange } from 'react-day-picker'
 import { cn } from '@/lib/utils'
@@ -29,18 +31,31 @@ export interface DateRangePickerProps {
 export function DateRangePicker({
   value,
   onChange,
-  placeholder = 'Select date range',
+  placeholder,
   disabled = false,
   allowClear = true,
   className,
   id,
 }: DateRangePickerProps) {
+  const { t, i18n } = useTranslation()
+  const resolvedPlaceholder = placeholder ?? t('common.dateRange.placeholder', 'Select date range')
+  const dateLocale = i18n.language?.startsWith('ar') ? arEG : undefined
   const [open, setOpen] = React.useState(false)
+  const [isMobile, setIsMobile] = React.useState(false)
   const containerRef = React.useRef<HTMLDivElement>(null)
   const [isInDialog, setIsInDialog] = React.useState(false)
 
   React.useEffect(() => {
     setIsInDialog(Boolean(containerRef.current?.closest('[role="dialog"]')))
+  }, [])
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(max-width: 639px)')
+    setIsMobile(mq.matches)
+    const onChangeMq = (e: MediaQueryListEvent) => setIsMobile(e.matches)
+    mq.addEventListener('change', onChangeMq)
+    return () => mq.removeEventListener('change', onChangeMq)
   }, [])
 
   const selectedRange: DateRange | undefined = React.useMemo(() => {
@@ -97,94 +112,97 @@ export function DateRangePicker({
     setOpen(false)
   }
 
+  const showClear = allowClear && Boolean(selectedRange?.from) && !disabled
+
   return (
     <div ref={containerRef} className="relative w-full">
       <Popover open={open} onOpenChange={setOpen} modal={isInDialog}>
-        <PopoverTrigger asChild>
-          <Button
-            id={id}
-            type="button"
-            variant="outline"
-            disabled={disabled}
-            className={cn(
-              'w-full justify-between text-start font-normal h-9 px-3 text-xs rounded-[8px] bg-card border border-input hover:border-border-strong',
-              !selectedRange?.from && 'text-muted-foreground',
-              disabled && 'opacity-50 cursor-not-allowed',
-              className
-            )}
-          >
-            <div className="flex items-center gap-2 truncate">
-              <CalendarIcon className="h-3.5 w-3.5 shrink-0 opacity-60" />
-              <span className="truncate">
-                {selectedRange?.from ? (
-                  selectedRange.to ? (
-                    <>
-                      {format(selectedRange.from, 'LLL dd, y')} -{' '}
-                      {format(selectedRange.to, 'LLL dd, y')}
-                    </>
-                  ) : (
-                    format(selectedRange.from, 'LLL dd, y')
-                  )
-                ) : (
-                  placeholder
-                )}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1 shrink-0 text-muted-foreground">
-              {allowClear && selectedRange?.from && !disabled && (
-                <span
-                  role="button"
-                  tabIndex={0}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={handleClear}
-                  className="p-0.5 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
-                  title="Clear date range"
-                >
-                  <X className="h-3 w-3" />
-                </span>
+        <div className="relative w-full">
+          <PopoverTrigger asChild>
+            <Button
+              id={id}
+              type="button"
+              variant="outline"
+              disabled={disabled}
+              className={cn(
+                'w-full justify-start text-start font-normal h-(--control-h) px-3 text-base sm:text-sm rounded-[8px] bg-card border border-input hover:border-border-strong',
+                showClear && 'pe-9',
+                !selectedRange?.from && 'text-muted-foreground',
+                disabled && 'opacity-50 cursor-not-allowed',
+                className
               )}
-            </div>
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
+            >
+              <div className="flex items-center gap-2 truncate">
+                <CalendarIcon className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
+                <span className="truncate">
+                  {selectedRange?.from ? (
+                    selectedRange.to ? (
+                      <>
+                        {format(selectedRange.from, 'LLL dd, y', { locale: dateLocale })} -{' '}
+                        {format(selectedRange.to, 'LLL dd, y', { locale: dateLocale })}
+                      </>
+                    ) : (
+                      format(selectedRange.from, 'LLL dd, y', { locale: dateLocale })
+                    )
+                  ) : (
+                    resolvedPlaceholder
+                  )}
+                </span>
+              </div>
+            </Button>
+          </PopoverTrigger>
+
+          {showClear && (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={handleClear}
+              className="absolute end-1.5 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
+              title={t('common.dateRange.clearRange', 'Clear date range')}
+              aria-label={t('common.dateRange.clearRange', 'Clear date range')}
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <PopoverContent className="w-auto max-w-[calc(100vw-1rem)] p-0" align="start">
           {/* Preset Buttons */}
-          <div className="flex items-center gap-1.5 p-2 border-b bg-muted/30 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 p-2 border-b border-border bg-muted/30 text-xs">
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="h-6 text-[11px] px-2"
+              className="h-8 text-xs px-2.5"
               onClick={() => applyPreset('today')}
             >
-              Today
+              {t('common.dateRange.today', 'Today')}
             </Button>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="h-6 text-[11px] px-2"
+              className="h-8 text-xs px-2.5"
               onClick={() => applyPreset('last7')}
             >
-              Last 7 Days
+              {t('common.dateRange.last7Days', 'Last 7 Days')}
             </Button>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="h-6 text-[11px] px-2"
+              className="h-8 text-xs px-2.5"
               onClick={() => applyPreset('last30')}
             >
-              Last 30 Days
+              {t('common.dateRange.last30Days', 'Last 30 Days')}
             </Button>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="h-6 text-[11px] px-2"
+              className="h-8 text-xs px-2.5"
               onClick={() => applyPreset('thisMonth')}
             >
-              This Month
+              {t('common.dateRange.thisMonth', 'This Month')}
             </Button>
           </div>
 
@@ -192,7 +210,7 @@ export function DateRangePicker({
             mode="range"
             selected={selectedRange}
             onSelect={handleSelect}
-            numberOfMonths={2}
+            numberOfMonths={isMobile ? 1 : 2}
             autoFocus
           />
         </PopoverContent>

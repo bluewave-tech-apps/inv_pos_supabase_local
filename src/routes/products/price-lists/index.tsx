@@ -155,28 +155,28 @@ function PriceListsPageContent() {
     <div className="p-6 max-w-7xl mx-auto space-y-4">
       <div className="flex flex-wrap items-center justify-end gap-2">
         <PermissionGate permission="products.price_list.assignment.view">
-          <Link to="/products/price-lists/assignments">
-            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
-              <Layers className="h-3.5 w-3.5" />
+          <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+            <Link to="/products/price-lists/assignments">
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
               {t('routes.index.scopeAssignmentsBtn')}
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </PermissionGate>
         <PermissionGate permission="products.pricing.preview">
-          <Link to="/products/price-lists/preview">
-            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
-              <Sliders className="h-3.5 w-3.5" />
+          <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+            <Link to="/products/price-lists/preview">
+              <Sliders className="h-3.5 w-3.5" aria-hidden="true" />
               {t('routes.index.pricingSimulatorBtn')}
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </PermissionGate>
         <PermissionGate permission="products.pricing.settings.view">
-          <Link to="/products/price-lists/settings">
-            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
-              <Settings className="h-3.5 w-3.5" />
+          <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+            <Link to="/products/price-lists/settings">
+              <Settings className="h-3.5 w-3.5" aria-hidden="true" />
               {t('routes.index.pricingSettingsBtn')}
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </PermissionGate>
       </div>
 

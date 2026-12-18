@@ -21,11 +21,11 @@ import {
   type ResetPasswordInput,
 } from '../schemas/auth.schema'
 
-export function ResetPasswordForm() {
-  const { t, i18n } = useTranslation(['auth', 'translation'])
+export function ResetPasswordForm({ initialError = null }: { initialError?: string | null } = {}) {
+  const { t } = useTranslation(['auth', 'translation'])
   const [showPassword, setShowPassword] = useState(false)
   const [success, setSuccess] = useState(false)
-  const [serverError, setServerError] = useState<string | null>(null)
+  const [serverError, setServerError] = useState<string | null>(initialError)
   const { resetPassword } = useAuth()
   const navigate = useNavigate()
   const cooldown = useRateLimitCooldown('auth:reset-password')
@@ -92,10 +92,10 @@ export function ResetPasswordForm() {
       <CardHeader className="space-y-1.5 pb-4">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-primary-text border border-primary/20">
-            <Lock className="h-4 w-4" />
+            <Lock className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
-            <CardTitle className="apple-display text-lg font-semibold text-foreground">
+            <CardTitle as="h1" className="apple-display text-lg font-semibold text-foreground">
               {t('auth:resetPassword.title')}
             </CardTitle>
           </div>
@@ -108,23 +108,31 @@ export function ResetPasswordForm() {
       <CardContent>
         {success ? (
           <div className="space-y-4">
-            <div className="flex items-start gap-3 rounded-[11px] border border-[var(--status-emerald-border)] bg-[var(--status-emerald-bg)] p-3.5 text-xs text-[var(--status-emerald-text)]">
-              <CheckCircle2 className="h-5 w-5 shrink-0" />
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-start gap-3 rounded-[11px] border border-[var(--status-emerald-border)] bg-[var(--status-emerald-bg)] p-3.5 text-xs text-[var(--status-emerald-text)]"
+            >
+              <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
               <div>
                 <p className="font-semibold">{t('auth:resetPassword.successTitle')}</p>
                 <p className="mt-1 text-foreground/85">{t('auth:resetPassword.successDesc')}</p>
               </div>
             </div>
 
-            <Link to="/auth/login" className="block w-full">
-              <Button className="w-full">{t('auth:resetPassword.proceedToSignIn')}</Button>
-            </Link>
+            <Button asChild className="w-full">
+              <Link to="/auth/login">{t('auth:resetPassword.proceedToSignIn')}</Link>
+            </Button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
             {cooldown.isLimited && (
-              <div className="flex items-start gap-2.5 rounded-[11px] border border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] p-3 text-xs text-[var(--status-amber-text)]">
-                <Timer className="h-4 w-4 shrink-0 mt-0.5" />
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-start gap-2.5 rounded-[11px] border border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] p-3 text-xs text-[var(--status-amber-text)]"
+              >
+                <Timer className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">{t('translation:rateLimit.authLockedTitle')}</p>
                   <p className="mt-0.5 opacity-90">
@@ -137,14 +145,17 @@ export function ResetPasswordForm() {
             )}
 
             {serverError && !cooldown.isLimited && (
-              <div className="flex items-start gap-2.5 rounded-[11px] border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-3 text-xs text-[var(--status-rose-text)]">
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-[11px] border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-3 text-xs text-[var(--status-rose-text)]"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <div>{serverError}</div>
               </div>
             )}
 
             <div className="space-y-1.5">
-              <label htmlFor="reset-new-password" className="text-xs font-semibold text-foreground">
+              <label htmlFor="reset-new-password" className="text-xs sm:text-sm font-semibold text-foreground">
                 {t('auth:resetPassword.newPasswordLabel')}
               </label>
               <div className="relative">
@@ -152,32 +163,35 @@ export function ResetPasswordForm() {
                   id="reset-new-password"
                   type={showPassword ? 'text' : 'password'}
                   dir="ltr"
+                  autoComplete="new-password"
+                  aria-invalid={Boolean(errors.newPassword) || undefined}
+                  aria-describedby={errors.newPassword ? 'reset-new-password-error' : 'reset-password-reqs'}
                   placeholder={t('auth:resetPassword.passwordPlaceholder')}
-                  className="pe-10"
+                  className="pe-11"
                   {...register('newPassword')}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-pressed={showPassword}
                   aria-label={
                     showPassword
                       ? t('auth:resetPassword.hidePassword')
                       : t('auth:resetPassword.showPassword')
                   }
-                  className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                  tabIndex={-1}
+                  className="absolute end-1.5 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                 </button>
               </div>
               {errors.newPassword && (
-                <p className="text-[11px] text-[var(--status-rose-text)] font-medium">
+                <p id="reset-new-password-error" role="alert" className="text-[11px] text-[var(--status-rose-text)] font-medium">
                   {errors.newPassword.message}
                 </p>
               )}
             </div>
 
-            <div className="rounded-[11px] border border-border bg-surface-subtle p-3 space-y-1.5">
+            <div id="reset-password-reqs" className="rounded-[11px] border border-border bg-surface-subtle p-3 space-y-1.5">
               <p className="text-[11px] font-semibold text-foreground">
                 {t('auth:firstLogin.strengthRequirements')}
               </p>
@@ -189,7 +203,8 @@ export function ResetPasswordForm() {
                       check.met ? 'text-[var(--status-emerald-text)]' : 'text-muted-foreground'
                     }`}
                   >
-                    <Check className={`h-3 w-3 ${check.met ? 'opacity-100' : 'opacity-30'}`} />
+                    <Check className={`h-3 w-3 shrink-0 ${check.met ? 'opacity-100' : 'opacity-30'}`} aria-hidden="true" />
+                    <span className="sr-only">{check.met ? '✓ ' : '✗ '}</span>
                     <span>{t(check.key)}</span>
                   </li>
                 ))}
@@ -199,7 +214,7 @@ export function ResetPasswordForm() {
             <div className="space-y-1.5">
               <label
                 htmlFor="reset-confirm-password"
-                className="text-xs font-semibold text-foreground"
+                className="text-xs sm:text-sm font-semibold text-foreground"
               >
                 {t('auth:resetPassword.confirmPasswordLabel')}
               </label>
@@ -207,11 +222,14 @@ export function ResetPasswordForm() {
                 id="reset-confirm-password"
                 type={showPassword ? 'text' : 'password'}
                 dir="ltr"
+                autoComplete="new-password"
+                aria-invalid={Boolean(errors.confirmPassword) || undefined}
+                aria-describedby={errors.confirmPassword ? 'reset-confirm-password-error' : undefined}
                 placeholder={t('auth:resetPassword.passwordPlaceholder')}
                 {...register('confirmPassword')}
               />
               {errors.confirmPassword && (
-                <p className="text-[11px] text-[var(--status-rose-text)] font-medium">
+                <p id="reset-confirm-password-error" role="alert" className="text-[11px] text-[var(--status-rose-text)] font-medium">
                   {errors.confirmPassword.message}
                 </p>
               )}
@@ -224,14 +242,14 @@ export function ResetPasswordForm() {
             >
               {cooldown.isLimited ? (
                 <>
-                  <Timer className="me-2 h-4 w-4" />
+                  <Timer className="me-2 h-4 w-4" aria-hidden="true" />
                   {t('translation:rateLimit.waitButtonLabel', {
                     countdown: cooldown.formattedCountdown,
                   })}
                 </>
               ) : isSubmitting ? (
                 <>
-                  <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                  <Loader2 className="me-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   {t('auth:resetPassword.updating')}
                 </>
               ) : (

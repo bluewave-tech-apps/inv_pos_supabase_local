@@ -259,7 +259,7 @@ const XZReportSlip: React.FC<{
           </div>
           {data.cashMovements.map((m) => (
             <div key={m.id} className="flex justify-between text-[10.5px]">
-              <span className="truncate pr-2">
+              <span className="truncate pe-2">
                 {m.movementType}
                 {m.reason ? ` · ${m.reason}` : ''}
               </span>
@@ -322,7 +322,7 @@ export const RegisterXZReportDialog: React.FC<RegisterXZReportDialogProps> = ({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto print:hidden">
+        <DialogContent className="max-w-4xl max-h-[92dvh] overflow-y-auto print:hidden">
           <DialogHeader>
             <div className="flex flex-wrap items-center justify-between gap-3 pe-6">
               <div>

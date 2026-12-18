@@ -79,7 +79,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
           {error instanceof Error ? error.message : 'Customer not found.'}
         </p>
         <Button variant="outline" onClick={() => navigate({ to: '/customers' })}>
-          <ArrowLeft className="h-4 w-4 mr-1" /> Back to Customers
+          <ArrowLeft className="h-4 w-4 me-1 rtl:rotate-180" aria-hidden="true" /> Back to Customers
         </Button>
       </div>
     );
@@ -91,21 +91,21 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="icon" asChild>
-              <Link to="/customers">
-                <ArrowLeft className="h-4 w-4" />
+              <Link to="/customers" aria-label={t('actions.backToCustomers', 'Back to customers')}>
+                <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
               </Link>
             </Button>
             {customer.customerType === 'BUSINESS' ? (
-              <Building2 className="h-5 w-5 text-primary" />
+              <Building2 className="h-5 w-5 text-primary" aria-hidden="true" />
             ) : (
-              <User className="h-5 w-5 text-primary" />
+              <User className="h-5 w-5 text-primary" aria-hidden="true" />
             )}
             <h1 className="text-2xl font-bold">{customer.displayName}</h1>
             <span className="font-mono text-sm text-muted-foreground">
               {customer.customerCode}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-2 pl-10">
+          <div className="flex flex-wrap items-center gap-2 ps-10">
             <CustomerTypeBadge customerType={customer.customerType} />
             <CustomerStatusBadge status={customer.status} />
             <CustomerApprovalBadge approvalStatus={customer.approvalStatus} />
@@ -123,7 +123,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
               <PermissionGate permission="customers.update">
                 <Button variant="outline" size="sm" asChild>
                   <Link to="/customers/$customerId/edit" params={{ customerId: customer.id }}>
-                    <Pencil className="h-3.5 w-3.5 mr-1" /> {t('actions.edit', 'Edit')}
+                    <Pencil className="h-3.5 w-3.5 me-1" aria-hidden="true" /> {t('actions.edit', 'Edit')}
                   </Link>
                 </Button>
               </PermissionGate>
@@ -144,7 +144,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
                       size="sm"
                       onClick={() => setStatusAction('BLOCK')}
                     >
-                      <Ban className="h-3.5 w-3.5 mr-1" /> {t('actions.block', 'Block')}
+                      <Ban className="h-3.5 w-3.5 me-1" aria-hidden="true" /> {t('actions.block', 'Block')}
                     </Button>
                   </PermissionGate>
                 </>
@@ -152,20 +152,20 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
               {customer.status === 'INACTIVE' && (
                 <PermissionGate permission="customers.activate">
                   <Button size="sm" onClick={() => setStatusAction('ACTIVATE')}>
-                    <CheckCircle className="h-3.5 w-3.5 mr-1" /> {t('actions.activate', 'Activate')}
+                    <CheckCircle className="h-3.5 w-3.5 me-1" aria-hidden="true" /> {t('actions.activate', 'Activate')}
                   </Button>
                 </PermissionGate>
               )}
               {customer.status === 'BLOCKED' && (
                 <PermissionGate permission="customers.unblock">
                   <Button size="sm" onClick={() => setStatusAction('UNBLOCK')}>
-                    <CheckCircle className="h-3.5 w-3.5 mr-1" /> {t('actions.unblock', 'Unblock')}
+                    <CheckCircle className="h-3.5 w-3.5 me-1" aria-hidden="true" /> {t('actions.unblock', 'Unblock')}
                   </Button>
                 </PermissionGate>
               )}
               <PermissionGate permission="customers.archive">
                 <Button variant="ghost" size="sm" onClick={() => setStatusAction('ARCHIVE')}>
-                  <Archive className="h-3.5 w-3.5 mr-1" /> {t('actions.archive', 'Archive')}
+                  <Archive className="h-3.5 w-3.5 me-1" aria-hidden="true" /> {t('actions.archive', 'Archive')}
                 </Button>
               </PermissionGate>
             </>
@@ -194,7 +194,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm">Profile Information</CardTitle>
+                <CardTitle as="h2" className="text-sm">Profile Information</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
                 <div className="flex justify-between">
@@ -222,7 +222,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm">
+                <CardTitle as="h2" className="text-sm">
                   {customer.customerType === 'BUSINESS' ? 'Business Details' : 'Individual Details'}
                 </CardTitle>
               </CardHeader>

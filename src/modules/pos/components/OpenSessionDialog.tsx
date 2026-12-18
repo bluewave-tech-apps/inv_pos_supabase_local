@@ -10,8 +10,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { getPreviousClosedPOSSessionServerFn } from '../api/pos-sessions.api'
 import {
@@ -121,8 +128,6 @@ export function OpenSessionDialog({
     }
   }, [evaluation.isOverridden, overrideAcknowledged])
 
-  if (!isOpen) return null
-
   const selectedTerminal = terminals.find((term) => term.id === terminalId)
   const effectiveCurrency =
     (selectedTerminal?.defaultCurrencySymbol || currencySymbol || '$').trim() || '$'
@@ -144,23 +149,24 @@ export function OpenSessionDialog({
       : t('registerOps.openSession.differenceShortage')
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="open-pos-session-title"
-    >
-      <Card className="w-full max-w-md shadow-xl max-h-[90vh] overflow-y-auto">
-        <CardHeader className="border-b">
-          <CardTitle id="open-pos-session-title" className="text-base flex items-center gap-2">
-            <Banknote className="w-5 h-5 text-primary" />
-            {t('registerOps.openSession.title')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-4 space-y-4">
+    <Dialog open={isOpen} onOpenChange={(nextOpen) => { if (!nextOpen && !isSubmitting) onClose() }}>
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md max-h-[90dvh] overflow-y-auto p-5">
+        <DialogHeader className="border-b border-border pb-3">
+          <DialogTitle id="open-pos-session-title" className="text-base flex items-center gap-2">
+            <Banknote className="w-5 h-5 text-primary-text" aria-hidden="true" />
+            <span>{t('registerOps.openSession.title')}</span>
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            {t('registerOps.openSession.terminalLabel')}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
           {errorMessage && (
-            <div className="p-2.5 rounded-md border border-destructive/40 bg-destructive/10 text-destructive text-xs flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div
+              role="alert"
+              className="p-2.5 rounded-md border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] text-[var(--status-rose-text)] text-xs flex items-start gap-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{errorMessage}</span>
             </div>
           )}
@@ -368,7 +374,7 @@ export function OpenSessionDialog({
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-2 border-t">
+          <DialogFooter className="pt-3 border-t border-border">
             <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
               {t('registerOps.openSession.cancel')}
             </Button>
@@ -383,14 +389,14 @@ export function OpenSessionDialog({
                 })
               }
             >
-              <Play className="w-4 h-4 me-1.5" />
+              <Play className="w-4 h-4 me-1.5" aria-hidden="true" />
               {isSubmitting
                 ? t('registerOps.openSession.openingButton')
                 : t('registerOps.openSession.openButton')}
             </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+          </DialogFooter>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }

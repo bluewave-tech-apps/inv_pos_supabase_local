@@ -631,11 +631,12 @@ export function POSCart({
                           variant="ghost"
                           size="sm"
                           disabled={disabled}
+                          aria-label={`${t('cartOps.cart.priceOverrideTitle')} (${item.name})`}
                           title={t('cartOps.cart.priceOverrideTitle')}
                           onClick={() => handleOpenOverride(item)}
-                          className="h-6 w-6 p-0 text-muted-foreground hover:text-primary"
+                          className="h-7 w-7 p-0 text-muted-foreground hover:text-primary-text"
                         >
-                          <Tag className="w-3.5 h-3.5" />
+                          <Tag className="w-3.5 h-3.5" aria-hidden="true" />
                         </Button>
                       </PermissionGate>
                     )}
@@ -648,9 +649,9 @@ export function POSCart({
                       onClick={() => {
                         if (!disabled) removeItem(item.inventoryItemId);
                       }}
-                      className="h-6 w-6 p-0 text-destructive"
+                      className="h-7 w-7 p-0 text-destructive"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     </Button>
                   </div>
                 </div>
@@ -718,7 +719,7 @@ export function POSCart({
           storeId={storeId}
         />
 
-        <div className="space-y-1 text-xs">
+        <div aria-live="polite" className="space-y-1 text-xs">
           <div className="flex justify-between">
             <span className="text-muted-foreground">{t('cartOps.cart.subtotal')}</span>
             <span>
@@ -727,7 +728,7 @@ export function POSCart({
             </span>
           </div>
           {Number(totals.manualDiscountTotal) > 0 && (
-            <div className="flex justify-between text-amber-600">
+            <div className="flex justify-between text-[var(--status-amber-text)]">
               <span>{t('cartOps.cart.manualDiscounts')}</span>
               <span>
                 -{currencySymbol}
@@ -736,7 +737,7 @@ export function POSCart({
             </div>
           )}
           {Number(totals.promotionDiscountTotal) > 0 && (
-            <div className="flex justify-between text-emerald-600">
+            <div className="flex justify-between text-[var(--status-emerald-text)]">
               <span>{t('cartOps.cart.promoDiscounts')}</span>
               <span>
                 -{currencySymbol}
@@ -746,7 +747,9 @@ export function POSCart({
           )}
           {effectiveTaxableSubtotal !== null && (
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Taxable Amount</span>
+              <span className="text-muted-foreground">
+                {t('translation:common.pos.taxableAmount', 'Taxable Amount')}
+              </span>
               <span>
                 {currencySymbol}
                 {Number(effectiveTaxableSubtotal).toFixed(2)}

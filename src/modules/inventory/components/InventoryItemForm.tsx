@@ -90,7 +90,7 @@ export function InventoryItemForm({ open, onOpenChange, onCreated }: InventoryIt
       <DialogContent className="max-w-xl bg-card border-border text-foreground">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-bold text-foreground">
-            <PackagePlus className="h-4 w-4 text-amber-400" />
+            <PackagePlus className="h-4 w-4 text-[var(--status-amber-text)]" aria-hidden="true" />
             Onboard Master Inventory Item
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
@@ -99,23 +99,26 @@ export function InventoryItemForm({ open, onOpenChange, onCreated }: InventoryIt
         </DialogHeader>
 
         {serverError && (
-          <div className="flex items-center gap-2 rounded-md border border-rose-500/40 bg-rose-500/10 p-2.5 text-xs text-rose-300">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+          <div role="alert" className="flex items-center gap-2 rounded-md border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] p-2.5 text-xs text-[var(--status-rose-text)]">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{serverError}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 text-xs">
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4 text-xs">
           {/* Product Variant Selector */}
           <div className="space-y-1.5">
-            <label className="font-semibold text-foreground/85">
-              Stockable Product Variant <span className="text-rose-400">*</span>
+            <label htmlFor="inv-item-variant" className="font-semibold text-foreground/85">
+              Stockable Product Variant <span className="text-[var(--status-rose-text)]" aria-hidden="true">*</span>
             </label>
             <select
+              id="inv-item-variant"
+              aria-invalid={Boolean(errors.productVariantId) || undefined}
+              aria-describedby={errors.productVariantId ? 'inv-item-variant-err' : undefined}
               {...register('productVariantId')}
               onChange={(e) => handleVariantSelect(e.target.value)}
               disabled={lookupsLoading}
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
+              className="w-full h-(--control-h) rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">Select stockable product variant...</option>
               {(lookups?.variants ?? []).map((v) => (
@@ -126,34 +129,44 @@ export function InventoryItemForm({ open, onOpenChange, onCreated }: InventoryIt
               ))}
             </select>
             {errors.productVariantId && (
-              <p className="text-rose-400 text-[11px]">{errors.productVariantId.message}</p>
+              <p id="inv-item-variant-err" role="alert" className="text-[var(--status-rose-text)] text-[11px]">
+                {errors.productVariantId.message}
+              </p>
             )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Inventory Code */}
             <div className="space-y-1.5">
-              <label className="font-semibold text-foreground/85">
-                Inventory Code <span className="text-rose-400">*</span>
+              <label htmlFor="inv-item-code" className="font-semibold text-foreground/85">
+                Inventory Code <span className="text-[var(--status-rose-text)]" aria-hidden="true">*</span>
               </label>
               <Input
+                id="inv-item-code"
+                aria-invalid={Boolean(errors.inventoryCode) || undefined}
+                aria-describedby={errors.inventoryCode ? 'inv-item-code-err' : undefined}
                 {...register('inventoryCode')}
                 placeholder="INV-ESP-001"
-                className="h-8 text-xs font-mono bg-background border-border"
+                className="h-8 text-xs font-mono bg-background border-input"
               />
               {errors.inventoryCode && (
-                <p className="text-rose-400 text-[11px]">{errors.inventoryCode.message}</p>
+                <p id="inv-item-code-err" role="alert" className="text-[var(--status-rose-text)] text-[11px]">
+                  {errors.inventoryCode.message}
+                </p>
               )}
             </div>
 
             {/* Stock UOM */}
             <div className="space-y-1.5">
-              <label className="font-semibold text-foreground/85">
-                Stock Unit of Measure <span className="text-rose-400">*</span>
+              <label htmlFor="inv-item-uom" className="font-semibold text-foreground/85">
+                Stock Unit of Measure <span className="text-[var(--status-rose-text)]" aria-hidden="true">*</span>
               </label>
               <select
+                id="inv-item-uom"
+                aria-invalid={Boolean(errors.stockUomId) || undefined}
+                aria-describedby={errors.stockUomId ? 'inv-item-uom-err' : undefined}
                 {...register('stockUomId')}
-                className="w-full h-8 rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus:border-primary focus:outline-none"
+                className="w-full h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="">Select Stock UOM...</option>
                 {(lookups?.uoms ?? []).map((u) => (
@@ -163,30 +176,33 @@ export function InventoryItemForm({ open, onOpenChange, onCreated }: InventoryIt
                 ))}
               </select>
               {errors.stockUomId && (
-                <p className="text-rose-400 text-[11px]">{errors.stockUomId.message}</p>
+                <p id="inv-item-uom-err" role="alert" className="text-[var(--status-rose-text)] text-[11px]">
+                  {errors.stockUomId.message}
+                </p>
               )}
             </div>
           </div>
 
           {/* Description */}
           <div className="space-y-1.5">
-            <label className="font-semibold text-foreground/85">Operational Description / Notes</label>
+            <label htmlFor="inv-item-desc" className="font-semibold text-foreground/85">Operational Description / Notes</label>
             <Input
+              id="inv-item-desc"
               {...register('description')}
               placeholder="Handling instructions, packaging notes, or internal reference..."
-              className="h-8 text-xs bg-background border-border"
+              className="h-8 text-xs bg-background border-input"
             />
           </div>
 
           {/* Initial Tracking Policy Section */}
           <div className="rounded-md border border-border bg-card p-3 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-amber-400 uppercase tracking-wider font-mono text-[10px]">
+              <span className="font-semibold text-[var(--status-amber-text)] uppercase tracking-wider font-mono text-[10px]">
                 Tracking &amp; Issue Policy
               </span>
               {issueStrategy === 'FEFO' && (
-                <span className="text-[10px] text-amber-300 flex items-center gap-1">
-                  <CheckCircle2 className="h-3 w-3" /> FEFO requires Batch + Expiry
+                <span className="text-[10px] text-[var(--status-amber-text)] flex items-center gap-1">
+                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> FEFO requires Batch + Expiry
                 </span>
               )}
             </div>
@@ -196,7 +212,7 @@ export function InventoryItemForm({ open, onOpenChange, onCreated }: InventoryIt
                 <input
                   type="checkbox"
                   {...register('trackingPolicy.isBatchTracked')}
-                  className="rounded border-slate-600"
+                  className="rounded border-input accent-primary"
                 />
                 <span>Batch / Lot</span>
               </label>
@@ -204,7 +220,7 @@ export function InventoryItemForm({ open, onOpenChange, onCreated }: InventoryIt
                 <input
                   type="checkbox"
                   {...register('trackingPolicy.isExpiryTracked')}
-                  className="rounded border-slate-600"
+                  className="rounded border-input accent-primary"
                 />
                 <span>Expiry Date</span>
               </label>
@@ -212,7 +228,7 @@ export function InventoryItemForm({ open, onOpenChange, onCreated }: InventoryIt
                 <input
                   type="checkbox"
                   {...register('trackingPolicy.isSerialTracked')}
-                  className="rounded border-slate-600"
+                  className="rounded border-input accent-primary"
                 />
                 <span>Serial Number</span>
               </label>
@@ -220,7 +236,7 @@ export function InventoryItemForm({ open, onOpenChange, onCreated }: InventoryIt
                 <input
                   type="checkbox"
                   {...register('trackingPolicy.isMfgDateTracked')}
-                  className="rounded border-slate-600"
+                  className="rounded border-input accent-primary"
                 />
                 <span>Mfg Date</span>
               </label>
@@ -228,8 +244,11 @@ export function InventoryItemForm({ open, onOpenChange, onCreated }: InventoryIt
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-foreground/85">Issue Strategy</label>
+                <label htmlFor="inv-item-issue-strategy" className="text-foreground/85">Issue Strategy</label>
                 <select
+                  id="inv-item-issue-strategy"
+                  aria-invalid={Boolean(errors.trackingPolicy?.issueStrategy) || undefined}
+                  aria-describedby={errors.trackingPolicy?.issueStrategy ? 'inv-item-strategy-err' : undefined}
                   {...register('trackingPolicy.issueStrategy')}
                   onChange={(e) => {
                     const val = e.target.value as 'FIFO' | 'FEFO' | 'LIFO' | 'MANUAL'
@@ -239,7 +258,7 @@ export function InventoryItemForm({ open, onOpenChange, onCreated }: InventoryIt
                       setValue('trackingPolicy.isExpiryTracked', true)
                     }
                   }}
-                  className="w-full h-8 rounded border border-border bg-background px-2 text-xs text-foreground"
+                  className="w-full h-8 rounded border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="FIFO">FIFO (First-In, First-Out)</option>
                   <option value="FEFO">FEFO (First-Expired, First-Out)</option>
@@ -247,19 +266,20 @@ export function InventoryItemForm({ open, onOpenChange, onCreated }: InventoryIt
                   <option value="MANUAL">MANUAL Selection</option>
                 </select>
                 {errors.trackingPolicy?.issueStrategy && (
-                  <p className="text-rose-400 text-[11px]">
+                  <p id="inv-item-strategy-err" role="alert" className="text-[var(--status-rose-text)] text-[11px]">
                     {errors.trackingPolicy.issueStrategy.message}
                   </p>
                 )}
               </div>
 
               <div className="space-y-1">
-                <label className="text-foreground/85">Min Shelf-Life on Receipt (Days)</label>
+                <label htmlFor="inv-item-shelf-life" className="text-foreground/85">Min Shelf-Life on Receipt (Days)</label>
                 <Input
+                  id="inv-item-shelf-life"
                   type="number"
                   min={0}
                   {...register('trackingPolicy.minShelfLifeDays', { valueAsNumber: true })}
-                  className="h-8 text-xs font-mono bg-background border-border"
+                  className="h-8 text-xs font-mono bg-background border-input"
                 />
               </div>
             </div>

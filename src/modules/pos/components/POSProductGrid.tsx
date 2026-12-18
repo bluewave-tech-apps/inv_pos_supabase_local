@@ -433,11 +433,12 @@ export function POSProductGrid({
             type="button"
             variant={effectiveInStockOnly ? 'default' : 'outline'}
             size="sm"
+            aria-pressed={effectiveInStockOnly}
             disabled={disabled}
             onClick={toggleInStockOnly}
             className="h-9 text-xs gap-1.5 flex-1 sm:flex-none"
           >
-            <Filter className="w-3.5 h-3.5" />
+            <Filter className="w-3.5 h-3.5" aria-hidden="true" />
             <span>
               {effectiveInStockOnly
                 ? t('cartOps.productGrid.inStockOnly')
@@ -449,11 +450,12 @@ export function POSProductGrid({
             type="button"
             variant={pricedOnly ? 'default' : 'outline'}
             size="sm"
+            aria-pressed={pricedOnly}
             disabled={disabled}
             onClick={() => setPricedOnly((prev) => !prev)}
             className="h-9 text-xs gap-1.5 flex-1 sm:flex-none"
           >
-            <Tag className="w-3.5 h-3.5" />
+            <Tag className="w-3.5 h-3.5" aria-hidden="true" />
             <span>
               {pricedOnly
                 ? t('cartOps.productGrid.pricedOnly')
@@ -499,19 +501,21 @@ export function POSProductGrid({
 
       {scanNotice && (
         <div
+          role="status"
+          aria-live="polite"
           className={`p-2.5 rounded-lg border text-xs flex items-center justify-between gap-2 ${
             scanNotice.type === 'success'
-              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              ? 'border-[var(--status-emerald-border)] bg-[var(--status-emerald-bg)] text-[var(--status-emerald-text)]'
               : scanNotice.type === 'warning'
-                ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                : 'border-destructive/40 bg-destructive/10 text-destructive'
+                ? 'border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] text-[var(--status-amber-text)]'
+                : 'border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] text-[var(--status-rose-text)]'
           }`}
         >
           <div className="flex items-center gap-2">
             {scanNotice.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             ) : (
-              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
             )}
             <span>{scanNotice.message}</span>
           </div>
@@ -519,7 +523,7 @@ export function POSProductGrid({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-6 px-2 text-[11px]"
+            className="h-7 px-2 text-[11px]"
             onClick={() => setScanNotice(null)}
           >
             {t('cartOps.productGrid.dismiss')}
@@ -528,9 +532,9 @@ export function POSProductGrid({
       )}
 
       {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
+        <div aria-busy="true" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
           {Array.from({ length: 8 }).map((_, idx) => (
-            <Card key={idx} className="animate-pulse h-40 bg-muted/30" />
+            <Card key={idx} className="animate-pulse motion-reduce:animate-none h-40 bg-muted/30" />
           ))}
         </div>
       ) : displayedProducts.length === 0 ? (
@@ -570,16 +574,11 @@ export function POSProductGrid({
             return (
               <Card
                 key={product.inventoryItemId}
-                className={`transition-all hover:shadow-md ${
+                className={`transition-colors ${
                   disabled || isCardBlocked
                     ? 'opacity-65'
-                    : 'cursor-pointer hover:border-primary'
+                    : 'hover:border-primary'
                 }`}
-                onClick={() => {
-                  if (!disabled && !isCardBlocked) {
-                    handleAddProductToCart(product);
-                  }
-                }}
               >
                 <CardContent className="p-3 flex flex-col justify-between h-full space-y-2">
                   <div className="space-y-1">
@@ -601,17 +600,17 @@ export function POSProductGrid({
                         <button
                           type="button"
                           disabled={disabled}
+                          aria-label={`${t('cartOps.productGrid.showQrTitle')} (${product.name})`}
                           title={t('cartOps.productGrid.showQrTitle')}
-                          onClick={(e) => {
-                            e.stopPropagation();
+                          onClick={() => {
                             if (disabled) return;
                             setPreviewItem(product);
                             setScannerMode('show');
                             setScannerOpen(true);
                           }}
-                          className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-primary transition-colors disabled:opacity-50"
+                          className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors disabled:opacity-50 cursor-pointer"
                         >
-                          <QrCode className="w-3.5 h-3.5" />
+                          <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                         <Badge
                           variant={
@@ -628,9 +627,9 @@ export function POSProductGrid({
                       </div>
                     </div>
 
-                    <h4 className="font-medium text-sm line-clamp-1 text-foreground">
+                    <h3 className="font-medium text-sm line-clamp-1 text-foreground">
                       {product.name}
-                    </h4>
+                    </h3>
 
                     {/* Real Product Variant Name & Attributes */}
                     <p
@@ -747,13 +746,11 @@ export function POSProductGrid({
                       size="sm"
                       variant="secondary"
                       disabled={disabled || isCardBlocked}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleAddProductToCart(product);
-                      }}
-                      className="h-7 px-2 shrink-0"
+                      aria-label={`${t('cartOps.productGrid.addBtn')} ${product.name}`}
+                      onClick={() => handleAddProductToCart(product)}
+                      className="h-8 px-2.5 shrink-0"
                     >
-                      <Plus className="w-3.5 h-3.5 me-1" />
+                      <Plus className="w-3.5 h-3.5 me-1" aria-hidden="true" />
                       {t('cartOps.productGrid.addBtn')}
                     </Button>
                   </div>

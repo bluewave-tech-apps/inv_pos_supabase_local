@@ -206,6 +206,17 @@
     "searchPlaceholder": "Search pages, commands... (Ctrl+K)",
     "searchShortcut": "⌘K",
     "toggleSidebar": "Toggle navigation sidebar",
+    "collapseSidebar": "Collapse navigation sidebar",
+    "expandSidebar": "Expand navigation sidebar",
+    "toggleMobileMenu": "Toggle navigation menu",
+    "layoutOptions": "Layout options",
+    "layoutDensity": "Layout Density",
+    "comfortable": "Comfortable",
+    "compact": "Compact",
+    "contentWidth": "Content Width",
+    "containedWidth": "Contained (Max 7XL)",
+    "fullWidth": "Full Width",
+    "userAccountMenu": "User account menu",
     "fullscreen": "Fullscreen",
     "exitFullscreen": "Exit Fullscreen",
     "theme": "Theme",
@@ -227,6 +238,8 @@
     "signedInAs": "Signed in as"
   },
   "command": {
+    "dialogTitle": "Command Search",
+    "dialogDescription": "Search navigation routes and quick workspace actions.",
     "placeholder": "Type a command or search pages...",
     "navigation": "Navigation & Pages",
     "actions": "Quick Actions",
@@ -311,7 +324,43 @@
       "records": "records",
       "page": "Page",
       "all": "All",
-      "searchPlaceholder": "Search records..."
+      "searchPlaceholder": "Search records...",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "perPage": "Records per page",
+      "sortColumn": "Sort by {{column}}",
+      "scrollableRegion": "Data table"
+    },
+    "viewSwitcher": {
+      "groupLabel": "View mode",
+      "table": "Grid / Table",
+      "grid": "Cards / Kanban",
+      "calendar": "Calendar",
+      "list": "List View"
+    },
+    "dateRange": {
+      "placeholder": "Select date range",
+      "clearRange": "Clear date range",
+      "today": "Today",
+      "last7Days": "Last 7 Days",
+      "last30Days": "Last 30 Days",
+      "thisMonth": "This Month"
+    },
+    "a11y": {
+      "skipToContent": "Skip to main content",
+      "primaryNavigation": "Primary navigation",
+      "mobileNavigationTitle": "Navigation Menu",
+      "mobileNavigationDesc": "Workspace modules and settings navigation",
+      "clearFilters": "Clear filters",
+      "metricIncrease": "increase",
+      "metricDecrease": "decrease",
+      "increaseValue": "Increase value",
+      "decreaseValue": "Decrease value",
+      "countryCode": "Country calling code",
+      "phoneNumber": "Phone number",
+      "searchCountry": "Search country or calling code",
+      "noCountryFound": "No country found.",
+      "syncStatusMenu": "Connectivity and offline sync status"
     },
     "datePicker": {
       "placeholder": "Pick a date",
@@ -324,6 +373,9 @@
       "loading": "Loading...",
       "clearSelection": "Clear selection",
       "noneOption": "None (Clear selection)"
+    },
+    "pos": {
+      "taxableAmount": "Taxable Amount"
     },
     "cancel": "Cancel",
     "close": "Close",

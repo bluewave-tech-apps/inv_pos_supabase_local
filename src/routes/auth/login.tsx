@@ -31,7 +31,7 @@ export const Route = createFileRoute('/auth/login')({
 function LoginPage() {
   const { redirect } = Route.useSearch()
   return (
-    <div className="flex min-h-[75vh] items-center justify-center p-4">
+    <div className="flex min-h-[75dvh] items-center justify-center p-4">
       <LoginForm redirectTo={redirect ?? '/'} />
     </div>
   )

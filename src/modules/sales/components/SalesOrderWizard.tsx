@@ -1156,8 +1156,8 @@ export function SalesOrderWizard({
                 )}
               />
               {hasUnresolvedChannelConflict && (
-                <p className="text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                  <AlertTriangle className="w-3 h-3 shrink-0" />
+                <p className="text-[11px] text-[var(--status-amber-text)] flex items-center gap-1">
+                  <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
                   {t('wizard.channelConflictWarning')}
                 </p>
               )}
@@ -1246,9 +1246,9 @@ export function SalesOrderWizard({
                     ) : (
                       <Badge
                         variant="outline"
-                        className="gap-1 text-[11px] border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                        className="gap-1 text-[11px] border-[var(--status-emerald-border)] bg-[var(--status-emerald-bg)] text-[var(--status-emerald-text)]"
                       >
-                        <CheckCircle2 className="h-3 w-3" />
+                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                         {t('wizard.stockVerified')}
                       </Badge>
                     )}
@@ -1543,7 +1543,7 @@ export function SalesOrderWizard({
                                           ),
                                         })}
                                       </span>
-                                      <span className={diffDec.lt(0) ? 'text-amber-500' : 'text-blue-400'}>
+                                      <span className={diffDec.lt(0) ? 'text-[var(--status-amber-text)]' : 'text-[var(--status-blue-text)]'}>
                                         ({diffDec.lt(0) ? `-${pctDec.toFixed(1)}%` : `+${diffDec.toFixed(2)}`})
                                       </span>
                                       <Badge
@@ -1614,7 +1614,7 @@ export function SalesOrderWizard({
                           {exceedsUnapprovedDiscount && (
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <ShieldAlert className="w-3.5 h-3.5 text-amber-400 cursor-help" />
+                                <ShieldAlert className="w-3.5 h-3.5 text-[var(--status-amber-text)] cursor-help" />
                               </TooltipTrigger>
                               <TooltipContent>
                                 {t('wizard.discExceedsTooltip', {
@@ -1819,7 +1819,7 @@ export function SalesOrderWizard({
                 </div>
                 <div className="flex justify-between text-muted-foreground">
                   <span>{t('wizard.lineDiscounts')}</span>
-                  <span className="font-mono text-amber-400">
+                  <span className="font-mono text-[var(--status-amber-text)]">
                     -{formatLocaleCurrency(
                       totals.discountTotal.toFixed(currencyDecimals),
                       currencyCode,
@@ -1860,8 +1860,8 @@ export function SalesOrderWizard({
               )}
 
               {totals.requiresDiscountApproval && (
-                <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 flex items-start gap-2 text-xs text-amber-300">
-                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                <div className="rounded-md border border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] p-2.5 flex items-start gap-2 text-xs text-[var(--status-amber-text)]">
+                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
                     {t('wizard.discountApprovalWarning', {
                       discount: formatLocaleNumber(totals.maxDiscountPct, i18n.language, {

@@ -23,7 +23,7 @@ export function NotFoundPage() {
   }
 
   return (
-    <div className="flex min-h-[65vh] flex-col items-center justify-center p-6 text-center">
+    <div className="flex min-h-[65dvh] flex-col items-center justify-center p-6 text-center">
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -89,7 +89,7 @@ export function NotFoundPage() {
             onClick={handleGoBack}
             className="w-full sm:w-auto h-8 text-xs"
           >
-            <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
+            <ArrowLeft className="me-1.5 h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
             {t('error.goBack', 'Go Back')}
           </Button>
 

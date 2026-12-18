@@ -52,9 +52,9 @@ function ProductDetailPage() {
         <p className="text-sm text-muted-foreground">
           {t("products.detailPage.notFoundDesc")}
         </p>
-        <Link to="/products">
-          <Button variant="outline">{t("products.detailPage.back")}</Button>
-        </Link>
+        <Button asChild variant="outline">
+          <Link to="/products">{t("products.detailPage.back")}</Link>
+        </Button>
       </div>
     );
   }
@@ -64,11 +64,11 @@ function ProductDetailPage() {
       {/* Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap border-b pb-4">
         <div className="flex items-center gap-3">
-          <Link to="/products">
-            <Button variant="ghost" size="sm" className="h-9 w-9 p-0">
-              <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
-            </Button>
-          </Link>
+          <Button asChild variant="ghost" size="sm" className="h-9 w-9 p-0">
+            <Link to="/products" aria-label={t("products.detailPage.back")}>
+              <ArrowLeft className="h-5 w-5 rtl:rotate-180" aria-hidden="true" />
+            </Link>
+          </Button>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-xl font-bold tracking-tight">

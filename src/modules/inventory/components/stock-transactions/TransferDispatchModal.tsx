@@ -146,7 +146,7 @@ export function TransferDispatchModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col">
+      <DialogContent className="max-w-3xl max-h-[90dvh] flex flex-col">
         <DialogHeader>
           <div className="flex items-center gap-2">
             <ArrowRightLeft className="w-5 h-5 text-primary" />

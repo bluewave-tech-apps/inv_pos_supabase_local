@@ -1,4 +1,6 @@
 import React from 'react'
+import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { motion } from 'framer-motion'
 
@@ -24,19 +26,21 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   className,
   icon,
 }) => {
+  const { t } = useTranslation()
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
       className={cn(
-        'relative overflow-hidden rounded-[18px] border border-border bg-card p-5 text-card-foreground transition-colors hover:border-border-strong',
+        '@container relative overflow-hidden rounded-[18px] border border-border bg-card p-(--card-p) text-card-foreground transition-colors hover:border-border-strong',
         className,
       )}
     >
       <div className="flex items-center justify-between text-xs font-semibold tracking-tight text-muted-foreground">
         <span>{label}</span>
-        {icon && <div className="text-muted-foreground">{icon}</div>}
+        {icon && <div className="text-muted-foreground" aria-hidden="true">{icon}</div>}
       </div>
 
       <div className="mt-2.5 flex items-baseline gap-1.5">
@@ -54,12 +58,22 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         <div className="mt-2 flex items-center gap-1.5 text-xs">
           <span
             className={cn(
-              'font-mono-numbers font-semibold',
+              'inline-flex items-center gap-0.5 font-mono-numbers font-semibold',
               trend.isPositive
                 ? 'text-[var(--status-emerald-text)]'
                 : 'text-[var(--status-rose-text)]',
             )}
           >
+            {trend.isPositive ? (
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <ArrowDownRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span className="sr-only">
+              {trend.isPositive
+                ? t('common.a11y.metricIncrease', 'increase')
+                : t('common.a11y.metricDecrease', 'decrease')}
+            </span>
             {trend.isPositive ? '+' : ''}
             {trend.value}%
           </span>

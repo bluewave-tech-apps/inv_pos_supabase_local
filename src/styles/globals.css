@@ -40,72 +40,108 @@
 
 :root {
   color-scheme: light;
+
+  /* Apple HIG Surface & Text Tokens (WCAG 2.2 AA verified >= 4.5:1 / >= 3:1 UI) */
   --background: #f5f5f7;
   --foreground: #1d1d1f;
   --card: #ffffff;
   --card-foreground: #1d1d1f;
   --popover: #ffffff;
   --popover-foreground: #1d1d1f;
-  --chrome: rgba(245, 245, 247, 0.80);
+  --chrome: rgba(245, 245, 247, 0.84);
   --sidebar: #f5f5f7;
   --surface-subtle: #fafafc;
   --surface-elevated: #ffffff;
+
   --primary: #0066cc;
-  --primary-hover: #0071e3;
-  --primary-text: #0066cc;
+  --primary-hover: #0055b3;
+  --primary-text: #0055b3;
   --primary-foreground: #ffffff;
   --secondary: #e8e8ed;
   --secondary-foreground: #1d1d1f;
   --muted: #f0f0f3;
-  --muted-foreground: #6e6e73;
+  --muted-foreground: #525257;
   --accent: rgba(0, 102, 204, 0.10);
-  --accent-foreground: #0066cc;
-  --destructive: #d70015;
+  --accent-foreground: #004c9e;
+  --destructive: #c40014;
   --destructive-foreground: #ffffff;
-  --border: rgba(0, 0, 0, 0.08);
-  --border-strong: #c7c7cc;
-  --input: #d2d2d7;
-  --ring: #0071e3;
-  --radius: 0.5rem;
-  --radius-card: 18px;
-  --radius-md: 11px;
-  --radius-sm: 8px;
 
-  /* Apple HIG Semantic Status Tokens (Light) */
+  --border: rgba(0, 0, 0, 0.10);
+  --border-strong: #76767c;
+  --input: #86868b;
+  --ring: #0055b3;
+
+  /* Standardized Radii, Elevation, Layers & Motion Tokens */
+  --radius: 0.5rem;
+  --radius-sm: 8px;
+  --radius-md: 11px;
+  --radius-lg: 14px;
+  --radius-card: 18px;
+  --radius-pill: 9999px;
+
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 8px 24px -4px rgba(0, 0, 0, 0.08), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
+  --shadow-popover: 0 12px 32px -4px rgba(0, 0, 0, 0.12), 0 2px 8px -1px rgba(0, 0, 0, 0.06);
+
+  --z-sticky: 30;
+  --z-header: 40;
+  --z-overlay: 50;
+  --z-popover: 60;
+  --z-toast: 70;
+
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Fluid Display Typography */
+  --text-page-title: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem);
+  --text-section-title: clamp(0.95rem, 0.9rem + 0.25vw, 1.125rem);
+
+  /* Comfortable Density Defaults */
+  --control-h: 2.375rem;
+  --control-h-sm: 2rem;
+  --cell-py: 0.75rem;
+  --cell-px: 0.75rem;
+  --card-p: 1.25rem;
+  --section-gap: 1.5rem;
+  --touch-target-min: 24px;
+
+  /* Apple HIG Semantic Status Tokens (Light - WCAG 2.2 AA verified) */
   --status-blue-bg: rgba(0, 102, 204, 0.10);
-  --status-blue-border: rgba(0, 102, 204, 0.22);
-  --status-blue-text: #0055b3;
+  --status-blue-border: rgba(0, 102, 204, 0.28);
+  --status-blue-text: #004c9e;
   --status-blue-dot: #0066cc;
 
   --status-emerald-bg: rgba(36, 138, 61, 0.10);
-  --status-emerald-border: rgba(36, 138, 61, 0.22);
-  --status-emerald-text: #1c7430;
-  --status-emerald-dot: #248a3d;
+  --status-emerald-border: rgba(36, 138, 61, 0.28);
+  --status-emerald-text: #146326;
+  --status-emerald-dot: #1f7a34;
 
   --status-amber-bg: rgba(201, 52, 0, 0.10);
-  --status-amber-border: rgba(201, 52, 0, 0.22);
-  --status-amber-text: #a83b00;
+  --status-amber-border: rgba(201, 52, 0, 0.28);
+  --status-amber-text: #9a3400;
   --status-amber-dot: #c93400;
 
   --status-rose-bg: rgba(215, 0, 21, 0.10);
-  --status-rose-border: rgba(215, 0, 21, 0.22);
-  --status-rose-text: #c40014;
-  --status-rose-dot: #d70015;
+  --status-rose-border: rgba(215, 0, 21, 0.28);
+  --status-rose-text: #b50012;
+  --status-rose-dot: #c40014;
 
   --status-purple-bg: rgba(137, 68, 171, 0.10);
-  --status-purple-border: rgba(137, 68, 171, 0.22);
-  --status-purple-text: #7a2fa0;
+  --status-purple-border: rgba(137, 68, 171, 0.28);
+  --status-purple-text: #6d2691;
   --status-purple-dot: #8944ab;
 
   --status-teal-bg: rgba(0, 113, 164, 0.10);
-  --status-teal-border: rgba(0, 113, 164, 0.22);
-  --status-teal-text: #006491;
+  --status-teal-border: rgba(0, 113, 164, 0.28);
+  --status-teal-text: #005c85;
   --status-teal-dot: #0071a4;
 
   --status-slate-bg: rgba(29, 29, 31, 0.06);
-  --status-slate-border: rgba(29, 29, 31, 0.12);
-  --status-slate-text: #515154;
-  --status-slate-dot: #6e6e73;
+  --status-slate-border: rgba(29, 29, 31, 0.18);
+  --status-slate-text: #48484c;
+  --status-slate-dot: #525257;
 }
 
 .dark {
@@ -116,129 +152,352 @@
   --card-foreground: #f5f5f7;
   --popover: #272729;
   --popover-foreground: #ffffff;
-  --chrome: rgba(22, 22, 23, 0.80);
+  --chrome: rgba(22, 22, 23, 0.84);
   --sidebar: #161617;
   --surface-subtle: #252527;
   --surface-elevated: #2a2a2c;
+
   --primary: #0071e3;
-  --primary-hover: #1482ff;
-  --primary-text: #2997ff;
+  --primary-hover: #0062c4;
+  --primary-text: #4da8ff;
   --primary-foreground: #ffffff;
   --secondary: #272729;
   --secondary-foreground: #f5f5f7;
   --muted: #1c1c1e;
-  --muted-foreground: #a1a1a6;
+  --muted-foreground: #a8a8ad;
   --accent: rgba(41, 151, 255, 0.16);
-  --accent-foreground: #2997ff;
-  --destructive: #ff453a;
+  --accent-foreground: #6ebaff;
+  --destructive: #d70015;
   --destructive-foreground: #ffffff;
-  --border: rgba(255, 255, 255, 0.12);
-  --border-strong: rgba(255, 255, 255, 0.20);
-  --input: #3a3a3c;
-  --ring: #2997ff;
 
-  /* Apple HIG Semantic Status Tokens (Dark) */
+  --border: rgba(255, 255, 255, 0.14);
+  --border-strong: #7c7c82;
+  --input: #6e6e73;
+  --ring: #4da8ff;
+
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 8px 24px -4px rgba(0, 0, 0, 0.6);
+  --shadow-popover: 0 14px 36px -4px rgba(0, 0, 0, 0.72);
+
+  /* Apple HIG Semantic Status Tokens (Dark - WCAG 2.2 AA verified) */
   --status-blue-bg: rgba(41, 151, 255, 0.16);
-  --status-blue-border: rgba(41, 151, 255, 0.28);
-  --status-blue-text: #64b5ff;
-  --status-blue-dot: #2997ff;
+  --status-blue-border: rgba(110, 186, 255, 0.32);
+  --status-blue-text: #6ebaff;
+  --status-blue-dot: #4da8ff;
 
   --status-emerald-bg: rgba(48, 209, 88, 0.16);
-  --status-emerald-border: rgba(48, 209, 88, 0.28);
-  --status-emerald-text: #30d158;
+  --status-emerald-border: rgba(76, 217, 100, 0.32);
+  --status-emerald-text: #4cd964;
   --status-emerald-dot: #30d158;
 
   --status-amber-bg: rgba(255, 159, 10, 0.16);
-  --status-amber-border: rgba(255, 159, 10, 0.28);
-  --status-amber-text: #ff9f0a;
+  --status-amber-border: rgba(255, 179, 64, 0.32);
+  --status-amber-text: #ffb340;
   --status-amber-dot: #ff9f0a;
 
   --status-rose-bg: rgba(255, 69, 58, 0.16);
-  --status-rose-border: rgba(255, 69, 58, 0.28);
-  --status-rose-text: #ff6961;
+  --status-rose-border: rgba(255, 123, 114, 0.32);
+  --status-rose-text: #ff7b72;
   --status-rose-dot: #ff453a;
 
   --status-purple-bg: rgba(191, 90, 242, 0.16);
-  --status-purple-border: rgba(191, 90, 242, 0.28);
-  --status-purple-text: #d08cff;
+  --status-purple-border: rgba(217, 155, 255, 0.32);
+  --status-purple-text: #d99bff;
   --status-purple-dot: #bf5af2;
 
   --status-teal-bg: rgba(100, 210, 255, 0.16);
-  --status-teal-border: rgba(100, 210, 255, 0.28);
-  --status-teal-text: #64d2ff;
+  --status-teal-border: rgba(112, 215, 255, 0.32);
+  --status-teal-text: #70d7ff;
   --status-teal-dot: #64d2ff;
 
   --status-slate-bg: rgba(255, 255, 255, 0.08);
-  --status-slate-border: rgba(255, 255, 255, 0.14);
-  --status-slate-text: #cccccc;
-  --status-slate-dot: #a1a1a6;
+  --status-slate-border: rgba(255, 255, 255, 0.18);
+  --status-slate-text: #d1d1d6;
+  --status-slate-dot: #a8a8ad;
 }
 
-body {
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans);
-  font-feature-settings: "ss03" 1, "cv05" 1;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+/* Progressive CSSWG Color Level 5 enhancement */
+@supports (color: color-mix(in oklab, red, blue)) {
+  :root {
+    --accent: color-mix(in oklab, var(--primary) 10%, transparent);
+    --chrome: color-mix(in oklab, var(--background) 84%, transparent);
+  }
+  .dark {
+    --accent: color-mix(in oklab, var(--primary) 16%, transparent);
+    --chrome: color-mix(in oklab, var(--sidebar) 84%, transparent);
+  }
 }
 
-::selection {
-  background-color: rgba(0, 102, 204, 0.2);
-  color: var(--foreground);
+/* Compact Layout Density Tokens */
+:root[data-density="compact"] {
+  --control-h: 2rem;
+  --control-h-sm: 1.875rem;
+  --cell-py: 0.45rem;
+  --cell-px: 0.625rem;
+  --card-p: 0.875rem;
+  --section-gap: 1rem;
 }
 
-.dark ::selection {
-  background-color: rgba(41, 151, 255, 0.3);
-  color: #ffffff;
+/* Touch Ergonomics (WCAG 2.5.8 & coarse pointer ergonomics) */
+@media (pointer: coarse) {
+  :root,
+  :root[data-density="compact"] {
+    --control-h: 2.75rem;
+    --control-h-sm: 2.5rem;
+    --touch-target-min: 44px;
+  }
 }
 
-/* Apple Frosted Glass Chrome */
-.apple-glass {
-  background-color: var(--chrome);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    text-size-adjust: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss03" 1, "cv05" 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: rgba(0, 102, 204, 0.22);
+    color: var(--foreground);
+  }
+
+  .dark ::selection {
+    background-color: rgba(77, 168, 255, 0.32);
+    color: #ffffff;
+  }
+
+  /* Universal accessible keyboard focus fallback */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Arabic Typography & RTL layout adjustments (preserve LTR inputs like email/codes) */
+  [dir="rtl"],
+  [dir="rtl"] .font-sans {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "IBM Plex Sans Arabic", "Cairo", "Tajawal", system-ui, sans-serif;
+    letter-spacing: 0;
+  }
+
+  [dir="rtl"] .apple-display {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "IBM Plex Sans Arabic", "Cairo", "Tajawal", system-ui, sans-serif;
+    letter-spacing: 0;
+  }
+
+  :is(input, textarea):dir(rtl) {
+    text-align: right;
+  }
+
+  :is(input, textarea):dir(ltr) {
+    text-align: left;
+  }
 }
 
-/* Apple Display Headline Cadence */
-.apple-display {
-  font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: -0.022em;
+@layer components {
+  /* Accessible Skip Navigation Link (WCAG 2.4.1 Bypass Blocks) */
+  .skip-link {
+    position: fixed;
+    inset-block-start: -100%;
+    inset-inline-start: 0.75rem;
+    z-index: 100;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: var(--shadow-md);
+    transition: inset-block-start var(--duration-fast) var(--ease-standard);
+  }
+
+  .skip-link:focus,
+  .skip-link:focus-visible {
+    inset-block-start: 0.75rem;
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  /* Apple Frosted Glass Chrome */
+  .apple-glass {
+    background-color: var(--chrome);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  /* Apple Display Headline Cadence */
+  .apple-display {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.022em;
+  }
+
+  /* Single Apple Product Elevation Shadow */
+  .apple-product-shadow {
+    box-shadow: 3px 5px 30px 0 rgba(0, 0, 0, 0.22);
+  }
+
+  /* Monospace telemetry styles for inventory, POS numbers and SKUs */
+  .font-mono-numbers {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Arabic-safe sans-serif stack for receipts and formal print documents */
+  .receipt-sans {
+    font-family: "IBM Plex Sans Arabic", "Cairo", "Tajawal", "Noto Sans Arabic", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  }
+
+  /* Native CSSWG Radix Overlay & Surface Transitions (Zero Runtime Animation Dependency) */
+  @keyframes ui-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes ui-fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+  @keyframes ui-dialog-in {
+    from { opacity: 0; transform: translate(-50%, -48%) scale(0.96); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  }
+  @keyframes ui-dialog-out {
+    from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    to { opacity: 0; transform: translate(-50%, -48%) scale(0.96); }
+  }
+  @keyframes ui-popover-in {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes ui-popover-out {
+    from { opacity: 1; transform: scale(1); }
+    to { opacity: 0; transform: scale(0.96); }
+  }
+  @keyframes ui-sheet-in-left {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(0); }
+  }
+  @keyframes ui-sheet-out-left {
+    from { transform: translateX(0); }
+    to { transform: translateX(-100%); }
+  }
+  @keyframes ui-sheet-in-right {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+  @keyframes ui-sheet-out-right {
+    from { transform: translateX(0); }
+    to { transform: translateX(100%); }
+  }
+  @keyframes ui-sheet-in-top {
+    from { transform: translateY(-100%); }
+    to { transform: translateY(0); }
+  }
+  @keyframes ui-sheet-out-top {
+    from { transform: translateY(0); }
+    to { transform: translateY(-100%); }
+  }
+  @keyframes ui-sheet-in-bottom {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+  @keyframes ui-sheet-out-bottom {
+    from { transform: translateY(0); }
+    to { transform: translateY(100%); }
+  }
+
+  .ui-overlay-backdrop[data-state="open"] {
+    animation: ui-fade-in var(--duration-normal) var(--ease-standard);
+  }
+  .ui-overlay-backdrop[data-state="closed"] {
+    animation: ui-fade-out var(--duration-fast) var(--ease-standard);
+  }
+
+  .ui-dialog-content[data-state="open"] {
+    animation: ui-dialog-in var(--duration-normal) var(--ease-standard);
+  }
+  .ui-dialog-content[data-state="closed"] {
+    animation: ui-dialog-out var(--duration-fast) var(--ease-standard);
+  }
+
+  .ui-popover-content[data-state="open"] {
+    animation: ui-popover-in var(--duration-fast) var(--ease-standard);
+  }
+  .ui-popover-content[data-state="closed"] {
+    animation: ui-popover-out var(--duration-fast) var(--ease-standard);
+  }
+
+  .ui-sheet-content[data-side="left"][data-state="open"] {
+    animation: ui-sheet-in-left var(--duration-normal) var(--ease-standard);
+  }
+  .ui-sheet-content[data-side="left"][data-state="closed"] {
+    animation: ui-sheet-out-left var(--duration-fast) var(--ease-standard);
+  }
+  .ui-sheet-content[data-side="right"][data-state="open"] {
+    animation: ui-sheet-in-right var(--duration-normal) var(--ease-standard);
+  }
+  .ui-sheet-content[data-side="right"][data-state="closed"] {
+    animation: ui-sheet-out-right var(--duration-fast) var(--ease-standard);
+  }
+  .ui-sheet-content[data-side="top"][data-state="open"] {
+    animation: ui-sheet-in-top var(--duration-normal) var(--ease-standard);
+  }
+  .ui-sheet-content[data-side="top"][data-state="closed"] {
+    animation: ui-sheet-out-top var(--duration-fast) var(--ease-standard);
+  }
+  .ui-sheet-content[data-side="bottom"][data-state="open"] {
+    animation: ui-sheet-in-bottom var(--duration-normal) var(--ease-standard);
+  }
+  .ui-sheet-content[data-side="bottom"][data-state="closed"] {
+    animation: ui-sheet-out-bottom var(--duration-fast) var(--ease-standard);
+  }
 }
 
-/* Single Apple Product Elevation Shadow (reserved for product renders/imagery) */
-.apple-product-shadow {
-  box-shadow: 3px 5px 30px 0 rgba(0, 0, 0, 0.22);
+/* Reduced Motion Preference (WCAG 2.3.3 & CSSWG Media Queries Level 5) */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
-/* Monospace telemetry styles for inventory, POS numbers and SKUs */
-.font-mono-numbers {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
+/* Windows / OS Forced Colors High-Contrast Mode Support */
+@media (forced-colors: active) {
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  [role="button"],
+  [role="combobox"],
+  [role="switch"],
+  [role="checkbox"] {
+    forced-color-adjust: auto;
+  }
 
-/* Arabic Typography & RTL layout adjustments (never negative tracking on Arabic glyphs) */
-[dir="rtl"],
-[dir="rtl"] .font-sans {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "IBM Plex Sans Arabic", "Cairo", "Tajawal", system-ui, sans-serif;
-  text-align: right;
-  letter-spacing: 0 !important;
-}
-
-[dir="rtl"] .apple-display {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "IBM Plex Sans Arabic", "Cairo", "Tajawal", system-ui, sans-serif;
-  letter-spacing: 0 !important;
-}
-
-[dir="rtl"] input,
-[dir="rtl"] textarea {
-  text-align: right;
-}
-
-/* Arabic-safe sans-serif stack for receipts and formal print documents */
-.receipt-sans {
-  font-family: "IBM Plex Sans Arabic", "Cairo", "Tajawal", "Noto Sans Arabic", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 
 @media print {

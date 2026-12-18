@@ -285,8 +285,12 @@ function DashboardPage() {
 
   if (permissionsQ.isLoading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="h-5 w-5 animate-spin text-primary-text" />
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-h-[60dvh] items-center justify-center gap-2 text-sm text-muted-foreground"
+      >
+        <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none text-primary-text" aria-hidden="true" />
         <span>
           {isRtl
             ? 'جارٍ التحقق من صلاحيات لوحة العمليات...'
@@ -345,7 +349,7 @@ function DashboardPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1600px] space-y-6 p-4 md:p-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -355,12 +359,12 @@ function DashboardPage() {
             </h1>
             <AirtableBadge variant="emerald" dot>
               <span className="inline-flex items-center gap-1">
-                <Radio className="h-3 w-3" />
+                <Radio className="h-3 w-3" aria-hidden="true" />
                 {isRtl ? 'بيانات حية' : 'Live Telemetry'}
               </span>
             </AirtableBadge>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
             {isRtl
               ? 'مراقبة فورية ومؤمنة بالصلاحيات للمخزون والمشتريات ونقاط البيع والورديات والجرد والتحويلات والتحليلات.'
               : 'Real-time, role- and scope-authorized operational workspace across Inventory, Purchasing, POS, Shifts, Stock Counts, Transfers, Notifications, and Analytics.'}
@@ -393,10 +397,10 @@ function DashboardPage() {
                     value={tab.key}
                     className="gap-1.5 rounded-full px-3.5 py-1.5 text-xs data-[state=active]:bg-card dark:data-[state=active]:bg-surface-elevated data-[state=active]:text-primary-text"
                   >
-                    <Icon className="h-3.5 w-3.5" />
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{isRtl ? tab.ar : tab.en}</span>
                     {tab.key === 'notifications' && unreadCount > 0 && (
-                      <span className="ml-1 rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                      <span className="ms-1 rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-bold leading-none text-destructive-foreground">
                         {unreadCount}
                       </span>
                     )}

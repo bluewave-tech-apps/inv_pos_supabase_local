@@ -64,10 +64,10 @@ export function InventoryItemsTable({
           <Link
             to="/inventory/$itemId"
             params={{ itemId: row.original.id }}
-            className="font-mono text-xs font-bold text-amber-400 hover:underline flex items-center gap-1.5"
+            className="font-mono text-xs font-bold text-[var(--status-amber-text)] hover:underline flex items-center gap-1.5"
           >
             {row.original.inventoryCode}
-            <ExternalLink className="h-3 w-3 opacity-60" />
+            <ExternalLink className="h-3 w-3 opacity-60" aria-hidden="true" />
           </Link>
         ),
       },
@@ -109,18 +109,18 @@ export function InventoryItemsTable({
                 {item.issueStrategy}
               </AirtableBadge>
               {item.isBatchTracked && (
-                <span className="inline-flex items-center gap-1 rounded bg-purple-500/15 border border-purple-500/30 px-1.5 py-0.5 text-[10px] font-mono text-purple-300">
-                  <Layers className="h-2.5 w-2.5" /> Batch
+                <span className="inline-flex items-center gap-1 rounded bg-[var(--status-purple-bg)] border border-[var(--status-purple-border)] px-1.5 py-0.5 text-[10px] font-mono text-[var(--status-purple-text)]">
+                  <Layers className="h-2.5 w-2.5" aria-hidden="true" /> Batch
                 </span>
               )}
               {item.isSerialTracked && (
-                <span className="inline-flex items-center gap-1 rounded bg-sky-500/15 border border-sky-500/30 px-1.5 py-0.5 text-[10px] font-mono text-sky-300">
-                  <Barcode className="h-2.5 w-2.5" /> Serial
+                <span className="inline-flex items-center gap-1 rounded bg-[var(--status-teal-bg)] border border-[var(--status-teal-border)] px-1.5 py-0.5 text-[10px] font-mono text-[var(--status-teal-text)]">
+                  <Barcode className="h-2.5 w-2.5" aria-hidden="true" /> Serial
                 </span>
               )}
               {item.isExpiryTracked && (
-                <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 text-[10px] font-mono text-amber-300">
-                  <CalendarClock className="h-2.5 w-2.5" /> Expiry
+                <span className="inline-flex items-center gap-1 rounded bg-[var(--status-amber-bg)] border border-[var(--status-amber-border)] px-1.5 py-0.5 text-[10px] font-mono text-[var(--status-amber-text)]">
+                  <CalendarClock className="h-2.5 w-2.5" aria-hidden="true" /> Expiry
                 </span>
               )}
             </div>
@@ -133,11 +133,11 @@ export function InventoryItemsTable({
         cell: ({ row }) => (
           <div className="flex flex-col text-xs">
             <span className="inline-flex items-center gap-1 font-mono text-foreground">
-              <Warehouse className="h-3 w-3 text-emerald-400" />
+              <Warehouse className="h-3 w-3 text-[var(--status-emerald-text)]" aria-hidden="true" />
               {row.original.warehouseAssignmentCount} Assigned
             </span>
             {row.original.defaultWarehouseName ? (
-              <span className="text-[10px] text-emerald-400 truncate max-w-[150px]">
+              <span className="text-[10px] text-[var(--status-emerald-text)] truncate max-w-[150px]">
                 Default: {row.original.defaultWarehouseName}
               </span>
             ) : (
@@ -162,13 +162,13 @@ export function InventoryItemsTable({
       },
       {
         id: 'actions',
-        header: () => <div className="text-right">Actions</div>,
+        header: () => <div className="text-end">Actions</div>,
         cell: ({ row }) => (
           <div className="flex items-center justify-end gap-1.5">
             <Link
               to="/inventory/$itemId"
               params={{ itemId: row.original.id }}
-              className="rounded border border-border bg-secondary px-2.5 py-1 text-xs text-foreground hover:bg-secondary/80"
+              className="rounded border border-border bg-secondary px-2.5 py-1 text-xs text-foreground hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Manage
             </Link>
@@ -177,10 +177,11 @@ export function InventoryItemsTable({
                 variant="ghost"
                 size="sm"
                 onClick={() => onArchiveRequest(row.original)}
-                className="h-7 px-2 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
+                aria-label={`Archive ${row.original.inventoryCode}`}
+                className="h-7 w-7 p-0 text-xs text-[var(--status-rose-text)] hover:bg-[var(--status-rose-bg)]"
                 title="Archive Item"
               >
-                <Archive className="h-3.5 w-3.5" />
+                <Archive className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
             )}
           </div>
@@ -242,7 +243,7 @@ export function InventoryItemsTable({
       </div>
 
       {/* Pagination Bar */}
-      <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground px-1">
         <div>
           Showing <span className="font-mono text-foreground">{items.length}</span> of{' '}
           <span className="font-mono text-foreground">{total}</span> tracked inventory items (Page{' '}
@@ -255,18 +256,20 @@ export function InventoryItemsTable({
             size="sm"
             disabled={page <= 1}
             onClick={() => onPageChange(page - 1)}
-            className="h-7 px-2 text-xs border-border bg-secondary"
+            aria-label="Previous page"
+            className="h-8 px-2.5 text-xs border-border bg-secondary"
           >
-            <ChevronLeft className="h-3.5 w-3.5 mr-1" /> Prev
+            <ChevronLeft className="h-3.5 w-3.5 me-1 rtl:rotate-180" aria-hidden="true" /> Prev
           </Button>
           <Button
             variant="outline"
             size="sm"
             disabled={page >= totalPages}
             onClick={() => onPageChange(page + 1)}
-            className="h-7 px-2 text-xs border-border bg-secondary"
+            aria-label="Next page"
+            className="h-8 px-2.5 text-xs border-border bg-secondary"
           >
-            Next <ChevronRight className="h-3.5 w-3.5 ml-1" />
+            Next <ChevronRight className="h-3.5 w-3.5 ms-1 rtl:rotate-180" aria-hidden="true" />
           </Button>
         </div>
       </div>

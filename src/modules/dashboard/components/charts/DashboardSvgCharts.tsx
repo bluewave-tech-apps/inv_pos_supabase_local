@@ -94,7 +94,7 @@ export function DashboardTrendChart({
               {unit ? ` ${unit}` : ''}
             </span>
             {hovered.secondaryValue !== undefined && secondaryLabel && (
-              <span className="ms-2 text-amber-500">
+              <span className="ms-2 text-[var(--status-amber-text)]">
                 ({secondaryLabel}:{' '}
                 {hovered.secondaryValue.toLocaleString(undefined, {
                   maximumFractionDigits: 2,
@@ -180,9 +180,14 @@ export function DashboardTrendChart({
                 width={Math.max(12, plotW / Math.max(1, points.length))}
                 height={height}
                 fill="transparent"
-                role="presentation"
+                tabIndex={0}
+                role="button"
+                aria-label={`${points[idx].label}: ${points[idx].value}${unit ? ` ${unit}` : ''}${points[idx].secondaryValue !== undefined && secondaryLabel ? `, ${secondaryLabel}: ${points[idx].secondaryValue}` : ''}`}
                 onMouseEnter={() => setHoveredIdx(idx)}
                 onMouseLeave={() => setHoveredIdx(null)}
+                onFocus={() => setHoveredIdx(idx)}
+                onBlur={() => setHoveredIdx(null)}
+                className="focus:outline-none"
               />
             </g>
           ))}

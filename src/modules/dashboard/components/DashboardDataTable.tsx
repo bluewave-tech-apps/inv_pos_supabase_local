@@ -69,8 +69,12 @@ export function DashboardDataTable<TData extends object>({
 
   if (isLoading && data.length === 0) {
     return (
-      <div className="flex items-center justify-center gap-2 rounded-md border border-border bg-card py-10 text-xs text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex items-center justify-center gap-2 rounded-md border border-border bg-card py-10 text-xs text-muted-foreground"
+      >
+        <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none text-primary-text" aria-hidden="true" />
         <span>{isRtl ? 'جارٍ التحميل...' : 'Loading operational data...'}</span>
       </div>
     )
@@ -78,8 +82,11 @@ export function DashboardDataTable<TData extends object>({
 
   if (error && data.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/5 py-8 text-center">
-        <AlertCircle className="h-6 w-6 text-rose-400" />
+      <div
+        role="alert"
+        className="flex flex-col items-center justify-center gap-2.5 rounded-lg border border-[var(--status-rose-border)] bg-[var(--status-rose-bg)] py-8 text-center"
+      >
+        <AlertCircle className="h-6 w-6 text-[var(--status-rose-text)]" aria-hidden="true" />
         <p className="max-w-md text-xs text-foreground">
           {error.message ||
             (isRtl ? 'تعذر تحميل البيانات التشغيلية.' : 'Failed to load operational data.')}
@@ -90,9 +97,9 @@ export function DashboardDataTable<TData extends object>({
             size="sm"
             variant="outline"
             onClick={onRetry}
-            className="h-7 gap-1.5 text-xs"
+            className="h-8 gap-1.5 text-xs"
           >
-            <RefreshCw className="h-3 w-3" />
+            <RefreshCw className="h-3 w-3" aria-hidden="true" />
             {isRtl ? 'إعادة المحاولة' : 'Retry'}
           </Button>
         )}
@@ -107,8 +114,12 @@ export function DashboardDataTable<TData extends object>({
   return (
     <div className="space-y-3">
       {isFetching && (
-        <div className="flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin text-primary-text" />
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground"
+        >
+          <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none text-primary-text" aria-hidden="true" />
           <span>{isRtl ? 'جارٍ التحديث...' : 'Refreshing...'}</span>
         </div>
       )}
@@ -119,16 +130,24 @@ export function DashboardDataTable<TData extends object>({
             <TableRow key={headerGroup.id}>
               {headerGroup.headers.map((header) => {
                 const canSort = header.column.getCanSort()
+                const sortedState = header.column.getIsSorted()
+                const ariaSort = canSort
+                  ? sortedState === 'asc'
+                    ? 'ascending'
+                    : sortedState === 'desc'
+                      ? 'descending'
+                      : 'none'
+                  : undefined
                 return (
-                  <TableHead key={header.id}>
+                  <TableHead key={header.id} aria-sort={ariaSort}>
                     {header.isPlaceholder ? null : canSort ? (
                       <button
                         type="button"
                         onClick={header.column.getToggleSortingHandler()}
-                        className="inline-flex cursor-pointer items-center gap-1 hover:text-foreground"
+                        className="inline-flex cursor-pointer items-center gap-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded px-1 -ms-1"
                       >
                         {flexRender(header.column.columnDef.header, header.getContext())}
-                        <ArrowUpDown className="h-3 w-3 opacity-50" />
+                        <ArrowUpDown className="h-3 w-3 opacity-50" aria-hidden="true" />
                       </button>
                     ) : (
                       flexRender(header.column.columnDef.header, header.getContext())
@@ -143,9 +162,22 @@ export function DashboardDataTable<TData extends object>({
           {table.getRowModel().rows.map((row) => (
             <TableRow
               key={row.id}
+              tabIndex={onRowClick ? 0 : undefined}
               onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+              onKeyDown={
+                onRowClick
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        onRowClick(row.original)
+                      }
+                    }
+                  : undefined
+              }
               className={
-                onRowClick ? 'cursor-pointer transition-colors hover:bg-muted/50' : undefined
+                onRowClick
+                  ? 'cursor-pointer transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+                  : undefined
               }
             >
               {row.getVisibleCells().map((cell) => (
@@ -159,7 +191,7 @@ export function DashboardDataTable<TData extends object>({
       </Table>
 
       {pagination && pagination.total_pages > 1 && onPageChange && (
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>
             {isRtl
               ? `صفحة ${pagination.page} من ${pagination.total_pages} (${pagination.total_items} سجل)`
@@ -171,18 +203,20 @@ export function DashboardDataTable<TData extends object>({
               size="sm"
               disabled={pagination.page <= 1}
               onClick={() => onPageChange(pagination.page - 1)}
-              className="h-7 px-2"
+              aria-label={isRtl ? 'الصفحة السابقة' : 'Previous page'}
+              className="h-8 w-8 p-0"
             >
-              <ChevronLeft className="h-3.5 w-3.5" />
+              <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
             </Button>
             <Button
               variant="outline"
               size="sm"
               disabled={pagination.page >= pagination.total_pages}
               onClick={() => onPageChange(pagination.page + 1)}
-              className="h-7 px-2"
+              aria-label={isRtl ? 'الصفحة التالية' : 'Next page'}
+              className="h-8 w-8 p-0"
             >
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
             </Button>
           </div>
         </div>

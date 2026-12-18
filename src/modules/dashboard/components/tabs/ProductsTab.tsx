@@ -319,8 +319,8 @@ export function ProductsTab({ authMeta }: { authMeta: DashboardAuthorizationMeta
       ) : resolvedSubView.key === 'catalog-health' ? (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-              <ShieldCheck className="h-4 w-4 text-emerald-500" />
+            <CardTitle as="h2" className="flex items-center gap-2 text-sm font-semibold">
+              <ShieldCheck className="h-4 w-4 text-[var(--status-emerald-text)]" aria-hidden="true" />
               {isRtl
                 ? 'صحة واكتمال بيانات الكتالوج الإلزامية'
                 : 'Mandatory Catalog Completeness Health'}
@@ -368,7 +368,7 @@ export function ProductsTab({ authMeta }: { authMeta: DashboardAuthorizationMeta
           {statusPayload && statusPayload.distribution.length > 0 && (
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-semibold text-muted-foreground">
+                <CardTitle as="h2" className="text-xs font-semibold text-muted-foreground">
                   {isRtl ? 'توزيع حالات المنتجات' : 'Product Lifecycle Distribution'}
                 </CardTitle>
               </CardHeader>

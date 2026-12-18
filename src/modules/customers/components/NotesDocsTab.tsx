@@ -140,7 +140,7 @@ export function NotesDocsTab({ customerId }: { customerId: string }) {
                   disabled={!noteContent.trim() || addNoteMut.isPending}
                   onClick={() => addNoteMut.mutate()}
                 >
-                  <Plus className="h-3.5 w-3.5 mr-1" /> Add Note
+                  <Plus className="h-3.5 w-3.5 me-1" aria-hidden="true" /> Add Note
                 </Button>
               </div>
             </div>
@@ -161,10 +161,11 @@ export function NotesDocsTab({ customerId }: { customerId: string }) {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-6 w-6 text-destructive"
+                        className="h-7 w-7 text-destructive"
+                        aria-label={`Delete note ${n.title || 'Note'}`}
                         onClick={() => delNoteMut.mutate(n.id)}
                       >
-                        <Trash2 className="h-3 w-3" />
+                        <Trash2 className="h-3 w-3" aria-hidden="true" />
                       </Button>
                     </PermissionGate>
                   </div>
@@ -217,7 +218,7 @@ export function NotesDocsTab({ customerId }: { customerId: string }) {
                     disabled={!selectedFile || uploadDocMut.isPending}
                     onClick={() => uploadDocMut.mutate()}
                   >
-                    <Upload className="h-3.5 w-3.5 mr-1" /> Upload
+                    <Upload className="h-3.5 w-3.5 me-1" aria-hidden="true" /> Upload
                   </Button>
                 </div>
               </div>
@@ -237,7 +238,7 @@ export function NotesDocsTab({ customerId }: { customerId: string }) {
                       <div>
                         <div className="font-medium">{doc.fileName}</div>
                         <div className="text-muted-foreground">
-                          <Badge variant="outline" className="mr-1 text-[10px]">
+                          <Badge variant="outline" className="me-1 text-[10px]">
                             {doc.documentType}
                           </Badge>
                           {(doc.fileSizeBytes / 1024).toFixed(1)} KB
@@ -251,16 +252,17 @@ export function NotesDocsTab({ customerId }: { customerId: string }) {
                         className="h-7 text-xs"
                         onClick={() => handleDownload(doc.id)}
                       >
-                        <Download className="h-3 w-3 mr-1" /> Signed URL
+                        <Download className="h-3 w-3 me-1" aria-hidden="true" /> Signed URL
                       </Button>
                       <PermissionGate permission="customers.documents.manage">
                         <Button
                           size="icon"
                           variant="ghost"
                           className="h-7 w-7 text-destructive"
+                          aria-label={`Delete document ${doc.fileName}`}
                           onClick={() => delDocMut.mutate(doc.id)}
                         >
-                          <Trash2 className="h-3 w-3" />
+                          <Trash2 className="h-3 w-3" aria-hidden="true" />
                         </Button>
                       </PermissionGate>
                     </div>

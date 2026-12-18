@@ -62,6 +62,14 @@ export function applyThemeToDocument(theme: ThemeMode): 'light' | 'dark' {
   return resolved
 }
 
+export function applyDensityToDocument(density: LayoutDensity): LayoutDensity {
+  const normalized: LayoutDensity = density === 'compact' ? 'compact' : 'comfortable'
+  if (typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.setAttribute('data-density', normalized)
+  }
+  return normalized
+}
+
 let mediaQueryListenerAttached = false
 
 export const useUIStore = create<UIState>()(
@@ -80,6 +88,7 @@ export const useUIStore = create<UIState>()(
         initializeTheme: () => {
           const currentTheme = get().theme || 'system'
           const resolved = applyThemeToDocument(currentTheme)
+          applyDensityToDocument(get().layoutDensity || 'comfortable')
           set({ resolvedTheme: resolved }, false, 'ui/initializeTheme')
 
           if (
@@ -136,8 +145,10 @@ export const useUIStore = create<UIState>()(
         setCommandSearchOpen: (open: boolean) =>
           set({ isCommandSearchOpen: open }, false, 'ui/setCommandSearchOpen'),
 
-        setLayoutDensity: (density: LayoutDensity) =>
-          set({ layoutDensity: density }, false, 'ui/setLayoutDensity'),
+        setLayoutDensity: (density: LayoutDensity) => {
+          const applied = applyDensityToDocument(density)
+          set({ layoutDensity: applied }, false, 'ui/setLayoutDensity')
+        },
 
         setContentWidth: (width: ContentWidth) =>
           set({ contentWidth: width }, false, 'ui/setContentWidth'),
@@ -145,6 +156,7 @@ export const useUIStore = create<UIState>()(
         resetLayoutConfig: () => {
           const defaultTheme: ThemeMode = 'system'
           const resolved = applyThemeToDocument(defaultTheme)
+          applyDensityToDocument('comfortable')
           set(
             {
               theme: defaultTheme,
@@ -170,6 +182,9 @@ export const useUIStore = create<UIState>()(
         onRehydrateStorage: () => (state) => {
           if (state?.theme) {
             state.resolvedTheme = applyThemeToDocument(state.theme)
+          }
+          if (state?.layoutDensity) {
+            applyDensityToDocument(state.layoutDensity)
           }
         },
       },

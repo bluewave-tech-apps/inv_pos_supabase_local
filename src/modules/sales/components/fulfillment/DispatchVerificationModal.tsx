@@ -3,12 +3,20 @@
  * Feature: 016-sales-management (T038)
  */
 
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 interface DispatchVerificationModalProps {
   open: boolean;
@@ -27,44 +35,51 @@ export function DispatchVerificationModal({
 }: DispatchVerificationModalProps) {
   const { t } = useTranslation('sales');
   const [notes, setNotes] = useState('');
-
-  if (!open) return null;
+  const notesId = useId();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Truck className="w-5 h-5 text-primary" />
+    <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && !isBusy && onClose()}>
+      <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <Truck className="w-5 h-5 text-primary" aria-hidden="true" />
             {t('fulfillment.dispatchModal.title', { fulfillmentNumber })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-sm text-muted-foreground">
+          </DialogTitle>
+          <DialogDescription>
             {t('fulfillment.dispatchModal.description')}
-          </p>
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-2 py-2">
+          <Label htmlFor={notesId}>
+            {t('fulfillment.dispatchModal.notesLabel', 'Dispatch Notes')}
+          </Label>
           <Input
+            id={notesId}
             placeholder={t('fulfillment.dispatchModal.notesPlaceholder')}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
           />
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={onClose} disabled={isBusy}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              size="sm"
-              disabled={isBusy}
-              onClick={async () => {
-                await onConfirmDispatch(notes);
-                onClose();
-              }}
-            >
-              {t('fulfillment.dispatchModal.confirmDispatch')}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+
+        <DialogFooter className="gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={isBusy}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            disabled={isBusy}
+            isLoading={isBusy}
+            onClick={async () => {
+              await onConfirmDispatch(notes);
+              onClose();
+            }}
+          >
+            {t('fulfillment.dispatchModal.confirmDispatch')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

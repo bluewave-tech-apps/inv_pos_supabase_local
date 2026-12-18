@@ -184,8 +184,8 @@ export function NumberStepperInput({
     }
   }
 
-  const controlHeight = size === 'sm' ? 'h-8' : 'h-9'
-  const buttonSizeClass = size === 'sm' ? 'h-8 w-8' : 'h-9 w-9'
+  const controlHeight = size === 'sm' ? 'h-(--control-h-sm)' : 'h-(--control-h)'
+  const buttonSizeClass = size === 'sm' ? 'h-(--control-h-sm) w-(--control-h-sm)' : 'h-(--control-h) w-(--control-h)'
 
   return (
     <div className={cn('flex items-center gap-1 w-full min-w-0', className)}>
@@ -198,13 +198,17 @@ export function NumberStepperInput({
         aria-label={ariaLabel ? `Decrease ${ariaLabel}` : 'Decrease value'}
         className={cn(buttonSizeClass, 'shrink-0')}
       >
-        <Minus className="h-3.5 w-3.5" />
+        <Minus className="h-3.5 w-3.5" aria-hidden="true" />
       </Button>
 
       <Input
         id={id}
         type="text"
         inputMode="decimal"
+        role="spinbutton"
+        aria-valuenow={currentNumeric.toNumber()}
+        aria-valuemin={min}
+        aria-valuemax={max}
         disabled={disabled}
         aria-invalid={invalid || undefined}
         value={isFocused ? draft : formatUnfocused(value)}
@@ -220,7 +224,7 @@ export function NumberStepperInput({
         onKeyDown={handleKeyDown}
         className={cn(
           controlHeight,
-          'min-w-0 flex-1 text-center font-mono tabular-nums px-1.5 text-xs',
+          'min-w-0 flex-1 text-center font-mono tabular-nums px-1.5 text-sm sm:text-xs',
           invalid &&
             'border-destructive text-destructive focus-visible:ring-destructive',
           inputClassName,
@@ -236,7 +240,7 @@ export function NumberStepperInput({
         aria-label={ariaLabel ? `Increase ${ariaLabel}` : 'Increase value'}
         className={cn(buttonSizeClass, 'shrink-0')}
       >
-        <Plus className="h-3.5 w-3.5" />
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
       </Button>
     </div>
   )
