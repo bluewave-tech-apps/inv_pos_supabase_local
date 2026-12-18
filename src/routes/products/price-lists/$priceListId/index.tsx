@@ -347,6 +347,7 @@ function PriceListDetailsContent() {
         <CardContent className="px-6 pb-4">
           <div className="flex gap-4 border-b text-sm font-medium">
             <button
+              type="button"
               onClick={() => setActiveTab('VERSIONS')}
               className={`pb-2 flex items-center gap-1.5 transition-colors ${
                 activeTab === 'VERSIONS'
@@ -357,6 +358,7 @@ function PriceListDetailsContent() {
               <Layers className="h-4 w-4" /> {t('routes.details.tabVersions', { count: versions.length })}
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab('HISTORY')}
               className={`pb-2 flex items-center gap-1.5 transition-colors ${
                 activeTab === 'HISTORY'

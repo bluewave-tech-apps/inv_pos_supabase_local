@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import axe from 'axe-core'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -31,7 +31,7 @@ vi.mock('react-i18next', () => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to, ...rest }: any) => (
+  Link: ({ children, to, ...rest }: { children?: ReactNode; to?: string; [k: string]: unknown }) => (
     <a href={typeof to === 'string' ? to : '#'} {...rest}>
       {children}
     </a>
@@ -94,7 +94,7 @@ import { AuthMinimalBar } from '@/components/layout/AuthMinimalBar'
 
 beforeAll(() => {
   if (typeof HTMLCanvasElement !== 'undefined') {
-    HTMLCanvasElement.prototype.getContext = (() => null) as any
+    HTMLCanvasElement.prototype.getContext = (() => null) as unknown as typeof HTMLCanvasElement.prototype.getContext
   }
   if (!window.matchMedia) {
     Object.defineProperty(window, 'matchMedia', {
@@ -129,7 +129,7 @@ beforeAll(() => {
       root = null
       rootMargin = ''
       thresholds = []
-    } as any
+    } as unknown as typeof IntersectionObserver
   }
 })
 
