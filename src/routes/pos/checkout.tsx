@@ -22,7 +22,9 @@ import {
 import { executePOSCheckoutServerFn } from '@/modules/pos/api/pos-checkout.api'
 import { getAdminTerminalDetailServerFn } from '@/modules/pos/api/pos-terminals.api'
 import { usePosActiveTerminalSession } from '@/modules/pos/hooks/usePosActiveTerminalSession'
+import { usePosChannelPaymentMethods } from '@/modules/pos/hooks/usePosChannelPaymentMethods'
 import { usePOSCartStore, type POSCartItem } from '@/modules/pos/stores/pos-cart.store'
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
 
 export const Route = createFileRoute('/pos/checkout')({
   head: () => ({
@@ -38,7 +40,8 @@ export const Route = createFileRoute('/pos/checkout')({
 })
 
 function PosCheckoutWorkbenchPage() {
-  const { t } = useTranslation('pos')
+  const { t, i18n } = useTranslation('pos')
+  const { hasPermission } = useAuthorization()
   const navigate = useNavigate()
   const [customerOpen, setCustomerOpen] = useState(false)
   const [allowPartial, setAllowPartial] = useState(false)
@@ -97,6 +100,18 @@ function PosCheckoutWorkbenchPage() {
     queryFn: () => getAdminTerminalDetailServerFn({ data: { terminalId } }),
   })
 
+  const channelPayments = usePosChannelPaymentMethods(terminalId)
+  const canManageChannelPayments =
+    hasPermission('sales_channels.payments.manage') ||
+    hasPermission('sales_channels.payments.view')
+  const activeChannelName = i18n.language.toLowerCase().startsWith('ar')
+    ? channelPayments.salesChannelNameAr ||
+      channelPayments.salesChannelName ||
+      channelPayments.salesChannelCode
+    : channelPayments.salesChannelName ||
+      channelPayments.salesChannelNameAr ||
+      channelPayments.salesChannelCode
+
   const totals = getTotals()
 
   const checkoutMutation = useMutation({
@@ -114,6 +129,8 @@ function PosCheckoutWorkbenchPage() {
           customerId: customerId || null,
           exchangeRate: '1.000000',
           allowPartialPayment: allowPartial,
+          salesChannelId:
+            channelPayments.salesChannelId ?? activeTerminal?.salesChannelId ?? null,
           overrideReason: overrideReason || null,
           approvedByEmployeeId: approvedByEmployeeId || null,
           approvalId: overrideApprovalId || null,
@@ -138,6 +155,9 @@ function PosCheckoutWorkbenchPage() {
           })),
           payments: payments.map((p) => ({
             paymentMethod: p.paymentMethod,
+            paymentMethodCode: p.paymentMethodCode ?? null,
+            paymentMethodId: p.paymentMethodId ?? null,
+            salesChannelPaymentMethodId: p.salesChannelPaymentMethodId ?? null,
             amount: Number(p.amount).toFixed(4),
             paymentReference: p.paymentReference?.trim() || null,
           })),
@@ -319,6 +339,15 @@ function PosCheckoutWorkbenchPage() {
                     allowPartialPayment={allowPartial}
                     onAllowPartialChange={setAllowPartial}
                     isSubmitting={checkoutMutation.isPending}
+                    currencySymbol={activeTerminal?.defaultCurrencySymbol || '$'}
+                    paymentMethods={channelPayments.methods}
+                    channelHasConfiguredMethods={channelPayments.channelHasConfiguredMethods}
+                    salesChannelId={
+                      channelPayments.salesChannelId ?? activeTerminal?.salesChannelId ?? null
+                    }
+                    salesChannelName={activeChannelName}
+                    canManageChannelPayments={canManageChannelPayments}
+                    isLoadingPaymentMethods={channelPayments.isLoading}
                     errorMessage={
                       checkoutMutation.error
                         ? checkoutMutation.error instanceof Error

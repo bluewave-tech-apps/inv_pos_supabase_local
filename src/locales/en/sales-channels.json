@@ -802,6 +802,9 @@
     "addCatalog": {
       "codePlaceholder": "CODE (e.g. TAMARA_BNPL)",
       "namePlaceholder": "Display Name (e.g. Tamara Split-Pay)",
+      "nameArPlaceholder": "Arabic Name (optional)",
+      "legacyEnumLabel": "Accounting / Legacy Type",
+      "requiresReferenceLabel": "Requires Reference",
       "submitButton": "Register Method",
       "title": "Add Custom Payment Method to Catalog"
     },
@@ -809,12 +812,14 @@
       "code": "Code",
       "enabled": "Enabled",
       "legacyEnum": "Legacy Enum",
-      "name": "Name"
+      "name": "Name",
+      "requiresReference": "Requires Ref"
     },
     "description": "Backed by the canonical payment methods catalog. Only enabled tenders can process orders or POS checkouts on this channel.",
     "errors": {
       "createFailed": "Failed to create payment method",
-      "saveFailed": "Failed to save payment methods"
+      "saveFailed": "Failed to save payment methods",
+      "updateFailed": "Failed to update payment method"
     },
     "title": "Canonical Channel Payment Methods"
   },

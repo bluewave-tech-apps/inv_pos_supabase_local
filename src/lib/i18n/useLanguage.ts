@@ -1,13 +1,30 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useCallback, useSyncExternalStore } from 'react'
 import i18n, { detectPreferredBrowserLanguage } from './index'
 
 export type SupportedLanguage = 'en' | 'ar'
 
 let hasSyncedBrowserLanguage = false
 
+function getClientLanguageSnapshot(): SupportedLanguage {
+  return i18n.language?.startsWith('ar') ? 'ar' : 'en'
+}
+
+function getServerLanguageSnapshot(): SupportedLanguage {
+  return 'en'
+}
+
+function subscribeLanguage(onStoreChange: () => void): () => void {
+  i18n.on('languageChanged', onStoreChange)
+  return () => {
+    i18n.off('languageChanged', onStoreChange)
+  }
+}
+
 export function useLanguage() {
-  const [currentLanguage, setCurrentLanguage] = useState<SupportedLanguage>(
-    (i18n.language?.startsWith('ar') ? 'ar' : 'en') as SupportedLanguage,
+  const currentLanguage = useSyncExternalStore(
+    subscribeLanguage,
+    getClientLanguageSnapshot,
+    getServerLanguageSnapshot,
   )
 
   const isRtl = currentLanguage === 'ar'
@@ -29,7 +46,6 @@ export function useLanguage() {
   const changeLanguage = useCallback(
     async (lang: SupportedLanguage) => {
       await i18n.changeLanguage(lang)
-      setCurrentLanguage(lang)
       applyDirection(lang)
       if (typeof window !== 'undefined') {
         localStorage.setItem('app_i18n_lang', lang)
@@ -39,31 +55,17 @@ export function useLanguage() {
   )
 
   useEffect(() => {
-    const handleLanguageChanged = (lng: string) => {
-      const normalizedLang: SupportedLanguage = lng.startsWith('ar') ? 'ar' : 'en'
-      setCurrentLanguage(normalizedLang)
-      applyDirection(normalizedLang)
-    }
-
     // Initial setup on mount: keep SSR/hydration in sync first, then apply saved/browser language
-    const initialLang = (i18n.language?.startsWith('ar') ? 'ar' : 'en') as SupportedLanguage
     if (!hasSyncedBrowserLanguage) {
       hasSyncedBrowserLanguage = true
       const preferredLang = detectPreferredBrowserLanguage()
-      if (preferredLang !== initialLang) {
+      if (preferredLang !== currentLanguage) {
         void i18n.changeLanguage(preferredLang)
-      } else {
-        applyDirection(initialLang)
+        return
       }
-    } else {
-      applyDirection(initialLang)
     }
-
-    i18n.on('languageChanged', handleLanguageChanged)
-    return () => {
-      i18n.off('languageChanged', handleLanguageChanged)
-    }
-  }, [applyDirection])
+    applyDirection(currentLanguage)
+  }, [currentLanguage, applyDirection])
 
   return {
     language: currentLanguage,
@@ -71,4 +73,3 @@ export function useLanguage() {
     changeLanguage,
   }
 }
-

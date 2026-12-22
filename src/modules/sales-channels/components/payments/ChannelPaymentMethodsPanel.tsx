@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { CreditCard, Plus, Save } from 'lucide-react'
@@ -6,6 +6,14 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import {
   Table,
@@ -17,15 +25,28 @@ import {
 } from '@/components/ui/table'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
 import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
+import { inferEffectivePaymentMethodEnum } from '@/modules/pos/utils/pos-payment-methods'
+import type { PaymentMethod } from '@/modules/pos/types/pos.types'
 import {
   configureChannelPaymentMethodsServerFn,
   createPaymentMethodCatalogServerFn,
   getChannelPaymentMethodsWorkspaceServerFn,
+  updatePaymentMethodCatalogServerFn,
 } from '../../api/sales-channels-payments.api'
 import {
   getLocalizedChannelName,
   translateChannelEnum,
 } from '../../utils/sales-channels-i18n'
+
+const LEGACY_ENUM_OPTIONS: PaymentMethod[] = [
+  'CASH',
+  'CARD',
+  'MOBILE_WALLET',
+  'BANK_TRANSFER',
+  'STORE_CREDIT',
+  'GIFT_CARD',
+  'OTHER',
+]
 
 interface ChannelPaymentMethodsPanelProps {
   channelId: string
@@ -44,6 +65,10 @@ export function ChannelPaymentMethodsPanel({
   >({})
   const [newCode, setNewCode] = useState('')
   const [newName, setNewName] = useState('')
+  const [newNameAr, setNewNameAr] = useState('')
+  const [newLegacyEnum, setNewLegacyEnum] = useState<PaymentMethod>('OTHER')
+  const [legacyEnumTouched, setLegacyEnumTouched] = useState(false)
+  const [newRequiresRef, setNewRequiresRef] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const query = useQuery({
@@ -54,6 +79,7 @@ export function ChannelPaymentMethodsPanel({
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['sales-channels', 'payments', channelId] })
     queryClient.invalidateQueries({ queryKey: ['sales-channels', 'detail', channelId] })
+    queryClient.invalidateQueries({ queryKey: ['pos-effective-payment-methods'] })
   }
 
   const saveMutation = useMutation({
@@ -86,6 +112,28 @@ export function ChannelPaymentMethodsPanel({
       ),
   })
 
+  const updateCatalogMutation = useMutation({
+    mutationFn: (payload: {
+      paymentMethodId: string
+      legacyEnumValue?: PaymentMethod
+      requiresReference?: boolean
+    }) =>
+      updatePaymentMethodCatalogServerFn({
+        data: {
+          channelId,
+          ...payload,
+        },
+      }),
+    onSuccess: () => {
+      setErrorMessage(null)
+      invalidate()
+    },
+    onError: (err) =>
+      setErrorMessage(
+        err instanceof Error ? err.message : t('payments.errors.updateFailed')
+      ),
+  })
+
   const createCatalogMutation = useMutation({
     mutationFn: () =>
       createPaymentMethodCatalogServerFn({
@@ -93,7 +141,9 @@ export function ChannelPaymentMethodsPanel({
           channelId,
           code: newCode.trim().toUpperCase(),
           name: newName.trim(),
-          legacyEnumValue: 'OTHER',
+          nameAr: newNameAr.trim() || null,
+          legacyEnumValue: newLegacyEnum,
+          requiresReference: newRequiresRef,
           isActive: true,
         },
       }),
@@ -101,6 +151,10 @@ export function ChannelPaymentMethodsPanel({
       setErrorMessage(null)
       setNewCode('')
       setNewName('')
+      setNewNameAr('')
+      setNewLegacyEnum('OTHER')
+      setLegacyEnumTouched(false)
+      setNewRequiresRef(false)
       invalidate()
     },
     onError: (err) =>
@@ -156,6 +210,7 @@ export function ChannelPaymentMethodsPanel({
                   <TableHead className="text-xs">{t('payments.columns.code')}</TableHead>
                   <TableHead className="text-xs">{t('payments.columns.name')}</TableHead>
                   <TableHead className="text-xs">{t('payments.columns.legacyEnum')}</TableHead>
+                  <TableHead className="text-xs">{t('payments.columns.requiresReference')}</TableHead>
                   <TableHead className="text-xs">{t('fields.priority')}</TableHead>
                   <TableHead className="text-xs">{t('payments.columns.enabled')}</TableHead>
                 </TableRow>
@@ -175,10 +230,46 @@ export function ChannelPaymentMethodsPanel({
                       <TableCell className="text-xs">
                         {getLocalizedChannelName(cat, i18n.language)}
                       </TableCell>
+                      <TableCell className="text-xs w-44">
+                        {canManage ? (
+                          <Select
+                            value={cat.legacyEnumValue}
+                            disabled={updateCatalogMutation.isPending}
+                            onValueChange={(val) =>
+                              updateCatalogMutation.mutate({
+                                paymentMethodId: cat.id,
+                                legacyEnumValue: val as PaymentMethod,
+                              })
+                            }
+                          >
+                            <SelectTrigger className="h-8 text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {LEGACY_ENUM_OPTIONS.map((opt) => (
+                                <SelectItem key={opt} value={opt} className="text-xs">
+                                  {translateChannelEnum(t, 'paymentMethods', opt)}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Badge variant="outline" className="text-[10px]">
+                            {translateChannelEnum(t, 'paymentMethods', cat.legacyEnumValue)}
+                          </Badge>
+                        )}
+                      </TableCell>
                       <TableCell className="text-xs">
-                        <Badge variant="outline" className="text-[10px]">
-                          {translateChannelEnum(t, 'paymentMethods', cat.legacyEnumValue)}
-                        </Badge>
+                        <Switch
+                          disabled={!canManage || updateCatalogMutation.isPending}
+                          checked={Boolean(cat.requiresReference)}
+                          onCheckedChange={(checked) =>
+                            updateCatalogMutation.mutate({
+                              paymentMethodId: cat.id,
+                              requiresReference: checked,
+                            })
+                          }
+                        />
                       </TableCell>
                       <TableCell className="text-xs w-28">
                         <Input
@@ -228,19 +319,79 @@ export function ChannelPaymentMethodsPanel({
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">{t('payments.addCatalog.title')}</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-wrap items-center gap-2 text-xs">
-            <Input
-              value={newCode}
-              onChange={(e) => setNewCode(e.target.value.toUpperCase())}
-              placeholder={t('payments.addCatalog.codePlaceholder')}
-              className="w-48 h-8 text-xs"
-            />
-            <Input
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder={t('payments.addCatalog.namePlaceholder')}
-              className="w-64 h-8 text-xs"
-            />
+          <CardContent className="flex flex-wrap items-end gap-3 text-xs">
+            <div className="space-y-1">
+              <Label className="text-[11px] text-muted-foreground">
+                {t('payments.columns.code')}
+              </Label>
+              <Input
+                value={newCode}
+                onChange={(e) => {
+                  const upper = e.target.value.toUpperCase()
+                  setNewCode(upper)
+                  if (!legacyEnumTouched) {
+                    setNewLegacyEnum(inferEffectivePaymentMethodEnum(upper, 'OTHER'))
+                  }
+                }}
+                placeholder={t('payments.addCatalog.codePlaceholder')}
+                className="w-44 h-8 text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] text-muted-foreground">
+                {t('payments.columns.name')}
+              </Label>
+              <Input
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder={t('payments.addCatalog.namePlaceholder')}
+                className="w-52 h-8 text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] text-muted-foreground">
+                {t('payments.addCatalog.nameArPlaceholder')}
+              </Label>
+              <Input
+                value={newNameAr}
+                onChange={(e) => setNewNameAr(e.target.value)}
+                placeholder={t('payments.addCatalog.nameArPlaceholder')}
+                className="w-48 h-8 text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] text-muted-foreground">
+                {t('payments.addCatalog.legacyEnumLabel')}
+              </Label>
+              <Select
+                value={newLegacyEnum}
+                onValueChange={(val) => {
+                  setLegacyEnumTouched(true)
+                  setNewLegacyEnum(val as PaymentMethod)
+                }}
+              >
+                <SelectTrigger className="w-40 h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LEGACY_ENUM_OPTIONS.map((opt) => (
+                    <SelectItem key={opt} value={opt} className="text-xs">
+                      {translateChannelEnum(t, 'paymentMethods', opt)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-2 h-8 px-1">
+              <Switch
+                id="catalog-requires-ref"
+                checked={newRequiresRef}
+                onCheckedChange={setNewRequiresRef}
+              />
+              <Label htmlFor="catalog-requires-ref" className="text-xs cursor-pointer">
+                {t('payments.addCatalog.requiresReferenceLabel')}
+              </Label>
+            </div>
             <Button
               size="sm"
               className="h-8 gap-1"

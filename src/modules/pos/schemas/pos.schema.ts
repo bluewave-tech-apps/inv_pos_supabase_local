@@ -68,6 +68,7 @@ export const POSPaymentInputSchema = z.object({
   amount: z.string().refine((val) => Number(val) > 0, 'Amount must be positive'),
   paymentReference: z.string().optional().nullable(),
   salesChannelPaymentMethodId: z.string().uuid().optional().nullable(),
+  paymentMethodId: z.string().uuid().optional().nullable(),
   paymentMethodCode: z.string().optional().nullable(),
 });
 

@@ -4694,6 +4694,7 @@ model PaymentTransaction {
   paymentNumber        String                   @map("payment_number") @db.VarChar(50)
   paymentType          PaymentTransactionType   @map("payment_type")
   paymentMethod        PaymentMethod            @map("payment_method")
+  paymentMethodId      String?                  @map("payment_method_id") @db.Uuid
   salesChannelId       String?                  @map("sales_channel_id") @db.Uuid
   customerId           BigInt?                  @map("customer_id")
   supplierId           BigInt?                  @map("supplier_id")
@@ -4722,6 +4723,7 @@ model PaymentTransaction {
   refundTransaction    RefundTransaction?
   sessionCashMovements PosSessionCashMovement[]
   salesChannelRef      SalesChannel?            @relation(fields: [salesChannelId], references: [id], onDelete: Restrict)
+  paymentMethodRef     PaymentMethodCatalog?    @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
   refundPaymentsAsOriginal RefundPayment[]      @relation("RefundOriginalPayment")
   refundPaymentSettled     RefundPayment?       @relation("RefundSettledPayment")
 
@@ -4730,6 +4732,7 @@ model PaymentTransaction {
   @@index([customerId, status])
   @@index([supplierId, status])
   @@index([companyId, salesChannelId, createdAt])
+  @@index([companyId, paymentMethodId])
   @@map("payment_transactions")
 }
 
@@ -6961,6 +6964,7 @@ model PaymentMethodCatalog {
   company                Company                     @relation(fields: [companyId], references: [id], onDelete: Restrict)
   channelPaymentMethods  SalesChannelPaymentMethod[]
   refundPayments         RefundPayment[]
+  paymentTransactions    PaymentTransaction[]
 
   @@unique([companyId, code])
   @@unique([id, companyId])

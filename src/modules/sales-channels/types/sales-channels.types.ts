@@ -313,6 +313,8 @@ export interface PaymentMethodCatalogDto {
   legacyEnumValue: string
   isSystem: boolean
   isActive: boolean
+  requiresReference: boolean
+  supportsRefund: boolean
   createdAt: string
   updatedAt: string
 }
@@ -326,6 +328,8 @@ export interface SalesChannelPaymentMethodDto {
   paymentMethodName: string
   paymentMethodNameAr: string | null
   legacyEnumValue: string
+  requiresReference: boolean
+  supportsRefund: boolean
   isActive: boolean
   priority: number
   createdAt: string

@@ -179,7 +179,10 @@ const XZReportSlip: React.FC<{
           data.tenders.map((t) => (
             <div key={t.paymentMethod} className="flex justify-between">
               <span>
-                {t.paymentMethod} ({t.count})
+                {(isAr
+                  ? t.paymentMethodNameAr || t.paymentMethodName || t.paymentMethod
+                  : t.paymentMethodName || t.paymentMethodNameAr || t.paymentMethod)}{' '}
+                ({t.count})
               </span>
               <span className="font-mono-numbers font-semibold">{money(t.amount)}</span>
             </div>

@@ -151,13 +151,13 @@ export function POSCart({
       return;
     }
 
-    const controller = new AbortController();
+    let isCancelled = false;
     const timer = setTimeout(async () => {
+      if (isCancelled) return;
       try {
         const res = await fetch('/api/pos/calculate-taxes', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
           body: JSON.stringify({
             posTerminalId: selectedTerminalId ?? null,
             branchId: branchId ?? null,
@@ -177,10 +177,10 @@ export function POSCart({
             }),
           }),
         });
-        if (!res.ok) return;
+        if (isCancelled || !res.ok) return;
         const json = await res.json();
         const data = (json?.data ?? json) as TaxCalculationResult;
-        if (data && Array.isArray(data.lines)) {
+        if (!isCancelled && data && Array.isArray(data.lines)) {
           setTaxPreview(data);
         }
       } catch {
@@ -189,8 +189,8 @@ export function POSCart({
     }, 150);
 
     return () => {
+      isCancelled = true;
       clearTimeout(timer);
-      controller.abort();
     };
   }, [taxPreviewSignature, items, selectedTerminalId, branchId, customerId, linePromotionAllocations, setTaxPreview]);
 

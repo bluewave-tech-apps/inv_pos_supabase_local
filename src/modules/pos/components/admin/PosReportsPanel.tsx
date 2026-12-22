@@ -1052,7 +1052,13 @@ const PaymentMixReportSection = React.memo(function PaymentMixReportSection({
       {
         accessorKey: 'paymentMethod',
         header: t('reports.colTender', 'Payment Method'),
-        cell: ({ row }) => <span className="font-semibold">{row.original.paymentMethod}</span>,
+        cell: ({ row }) => {
+          const orig = row.original
+          const label = isAr
+            ? orig.paymentMethodNameAr || orig.paymentMethodName || orig.paymentMethod
+            : orig.paymentMethodName || orig.paymentMethodNameAr || orig.paymentMethod
+          return <span className="font-semibold">{label}</span>
+        },
       },
       {
         accessorKey: 'transactionCount',
@@ -1152,7 +1158,10 @@ const PaymentMixReportSection = React.memo(function PaymentMixReportSection({
                 <div key={pm.paymentMethod} className="space-y-1">
                   <div className="flex justify-between text-xs">
                     <span className="font-semibold">
-                      {pm.paymentMethod} ({pm.transactionCount})
+                      {(isAr
+                        ? pm.paymentMethodNameAr || pm.paymentMethodName || pm.paymentMethod
+                        : pm.paymentMethodName || pm.paymentMethodNameAr || pm.paymentMethod)}{' '}
+                      ({pm.transactionCount})
                     </span>
                     <span className="font-mono-numbers font-semibold">
                       {money(pm.totalAmount)} ({pm.sharePercent.toFixed(1)}%)

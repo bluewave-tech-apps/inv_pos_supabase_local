@@ -22,6 +22,7 @@ import {
   Printer,
   ShoppingCart,
   Tag,
+  Store,
 } from 'lucide-react';
 import i18nInstance from '@/lib/i18n';
 import { generateSeoMeta } from '@/lib/seo/meta';
@@ -53,11 +54,9 @@ import {
   executePOSCheckoutServerFn,
   listSuspendedPOSCartsServerFn,
 } from '@/modules/pos/api/pos-checkout.api';
-import {
-  resolveEffectivePosSettingsServerFn,
-  listTerminalPaymentMethodsServerFn,
-} from '@/modules/pos/api/pos-settings.api';
+import { resolveEffectivePosSettingsServerFn } from '@/modules/pos/api/pos-settings.api';
 import { usePosActiveTerminalSession } from '@/modules/pos/hooks/usePosActiveTerminalSession';
+import { usePosChannelPaymentMethods } from '@/modules/pos/hooks/usePosChannelPaymentMethods';
 import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store';
 import { POSProductGrid, type ActivePosPriceListSummary } from '@/modules/pos/components/POSProductGrid';
 import { POSCart } from '@/modules/pos/components/POSCart';
@@ -187,15 +186,24 @@ function POSTerminalCashierPage() {
       }),
   });
 
-  // Load terminal payment methods configuration
-  const { data: terminalPaymentMethods = [] } = useQuery({
-    queryKey: ['pos-terminal-payment-methods', selectedTerminalId],
-    enabled: Boolean(selectedTerminalId),
-    queryFn: () =>
-      listTerminalPaymentMethodsServerFn({
-        data: { terminalId: selectedTerminalId! },
-      }),
-  });
+  // Load effective Sales Channel & Terminal payment methods
+  const channelPayments = usePosChannelPaymentMethods(effectiveTerminalId);
+  const canManageChannelPayments =
+    hasPermission('sales_channels.payments.manage') ||
+    hasPermission('sales_channels.payments.view');
+  const activeChannelDisplayName = useMemo(() => {
+    const isAr = i18n.language.toLowerCase().startsWith('ar');
+    const name = isAr
+      ? channelPayments.salesChannelNameAr ||
+        activeTerminal?.salesChannelNameAr ||
+        channelPayments.salesChannelName ||
+        activeTerminal?.salesChannelName
+      : channelPayments.salesChannelName ||
+        activeTerminal?.salesChannelName ||
+        channelPayments.salesChannelNameAr ||
+        activeTerminal?.salesChannelNameAr;
+    return name || channelPayments.salesChannelCode || activeTerminal?.salesChannelCode || null;
+  }, [i18n.language, channelPayments, activeTerminal]);
 
   // Load suspended/held carts count for top panel badge
   const { data: suspendedCarts = [] } = useQuery({
@@ -244,22 +252,6 @@ function POSTerminalCashierPage() {
   );
 
   const autoPrintAfterCheckout = Boolean(receiptSettings.auto_print_after_checkout ?? false);
-
-  // Compute enabled payment methods from terminal capability toggles + PosTerminalPaymentMethod rows
-  const enabledPaymentMethods = useMemo(() => {
-    const configuredEnabled = terminalPaymentMethods
-      .filter((pm) => pm.isEnabled)
-      .map((pm) => pm.paymentMethod as SplitPaymentLine['paymentMethod']);
-    const baseList: Array<SplitPaymentLine['paymentMethod']> =
-      configuredEnabled.length > 0
-        ? configuredEnabled
-        : ['CASH', 'CARD', 'MOBILE_WALLET', 'BANK_TRANSFER', 'STORE_CREDIT', 'GIFT_CARD'];
-    return baseList.filter((m) => {
-      if (m === 'CASH' && activeTerminal?.allowCashSales === false) return false;
-      if (m === 'CARD' && activeTerminal?.allowCardSales === false) return false;
-      return true;
-    });
-  }, [terminalPaymentMethods, activeTerminal]);
 
   // Inactivity Auto-Lock timer driven by GENERAL.auto_logout_minutes
   useEffect(() => {
@@ -373,6 +365,8 @@ function POSTerminalCashierPage() {
           customerId,
           exchangeRate: '1.000000',
           allowPartialPayment: false,
+          salesChannelId:
+            channelPayments.salesChannelId ?? activeTerminal?.salesChannelId ?? null,
           couponCodes: appliedCoupons,
           promotionCodes: appliedPromotionCodes,
           resumedFromSuspendedCartId: resumedFromSuspendedCartId || null,
@@ -401,6 +395,9 @@ function POSTerminalCashierPage() {
           })),
           payments: payments.map((p) => ({
             paymentMethod: p.paymentMethod,
+            paymentMethodCode: p.paymentMethodCode ?? null,
+            paymentMethodId: p.paymentMethodId ?? null,
+            salesChannelPaymentMethodId: p.salesChannelPaymentMethodId ?? null,
             amount: p.amount,
             paymentReference: p.paymentReference || null,
           })),
@@ -552,6 +549,19 @@ function POSTerminalCashierPage() {
                 ? t('opsRoutes.index.sessionOpenBadge', { id: effectiveSessionId })
                 : t('opsRoutes.index.noOpenSessionBadge')}
             </Badge>
+
+            {activeChannelDisplayName && (
+              <Badge
+                variant="outline"
+                className="flex items-center gap-1 py-1 border-emerald-500/30 bg-emerald-500/5 text-xs"
+                title={t('opsRoutes.index.activeChannelBadge', {
+                  channel: activeChannelDisplayName,
+                })}
+              >
+                <Store className="w-3 h-3 text-emerald-600" />
+                <span className="truncate max-w-[160px]">{activeChannelDisplayName}</span>
+              </Badge>
+            )}
 
             {activePriceList && (
               <Badge
@@ -967,7 +977,12 @@ function POSTerminalCashierPage() {
           maxPaymentMethodsPerSale={maxPaymentMethodsPerSale}
           allowOverTenderCashOnly={allowOverTenderCashOnly}
           requireReferenceForCard={requireReferenceForCard}
-          enabledPaymentMethods={enabledPaymentMethods}
+          paymentMethods={channelPayments.methods}
+          channelHasConfiguredMethods={channelPayments.channelHasConfiguredMethods}
+          salesChannelId={channelPayments.salesChannelId ?? activeTerminal?.salesChannelId ?? null}
+          salesChannelName={activeChannelDisplayName}
+          canManageChannelPayments={canManageChannelPayments}
+          isLoadingPaymentMethods={channelPayments.isLoading}
           taxSummary={taxPreview?.taxSummary}
           taxTotal={taxPreview?.taxTotal ?? totals.taxTotal}
         />

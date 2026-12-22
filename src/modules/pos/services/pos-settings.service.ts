@@ -17,11 +17,13 @@ import {
 } from '../schemas/pos-terminals.schema'
 import type {
   PaymentMethod,
+  PosEffectivePaymentMethodsResponse,
   PosJsonObject,
   PosSettingGroup,
   PosSettingScope,
   PosTerminalPaymentMethodDto,
 } from '../types/pos.types'
+import { resolveEffectivePaymentMethodsList } from '../utils/pos-payment-methods'
 import { posAuditService } from './pos-audit.service'
 
 export type PosSettingPrimitive = string | number | boolean | null
@@ -618,6 +620,129 @@ export class PosSettingsService {
       orderBy: [{ displayOrder: 'asc' }, { paymentMethod: 'asc' }],
     })
     return rows.map((r) => this.mapPaymentMethodDto(r))
+  }
+
+  /**
+   * Resolves effective payment methods for a POS terminal:
+   * - Sales Channel active methods are the primary source of truth when configured on the channel,
+   *   intersected with terminal capability toggles & explicit PosTerminalPaymentMethod overrides.
+   * - Falls back to terminal rules / system defaults only when the channel has 0 configured rows.
+   */
+  async resolveEffectiveTerminalPaymentMethods(params: {
+    companyId: string | bigint
+    terminalId: string
+  }): Promise<PosEffectivePaymentMethodsResponse> {
+    const companyId = BigInt(String(params.companyId))
+    const terminal = await prisma.posTerminal.findFirst({
+      where: { id: params.terminalId, companyId, deletedAt: null },
+      select: {
+        id: true,
+        salesChannelId: true,
+        allowCashSales: true,
+        allowCardSales: true,
+        salesChannelRef: {
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            nameAr: true,
+          },
+        },
+      },
+    })
+
+    if (!terminal) {
+      throw new Error(`POS Terminal #${params.terminalId} not found.`)
+    }
+
+    const terminalMethods = await prisma.posTerminalPaymentMethod.findMany({
+      where: { companyId, posTerminalId: terminal.id },
+      orderBy: [{ displayOrder: 'asc' }, { paymentMethod: 'asc' }],
+    })
+
+    let channelTotalConfiguredCount = 0
+    let activeChannelMethods: Array<{
+      id: string
+      paymentMethodId: string
+      code: string
+      name: string
+      nameAr: string | null
+      legacyEnumValue: PaymentMethod
+      priority: number
+      requiresReference: boolean
+      supportsRefund: boolean
+    }> = []
+
+    if (terminal.salesChannelId) {
+      const [totalCount, activeRows] = await Promise.all([
+        prisma.salesChannelPaymentMethod.count({
+          where: {
+            companyId,
+            salesChannelId: terminal.salesChannelId,
+          },
+        }),
+        prisma.salesChannelPaymentMethod.findMany({
+          where: {
+            companyId,
+            salesChannelId: terminal.salesChannelId,
+            isActive: true,
+            paymentMethod: { isActive: true },
+          },
+          include: {
+            paymentMethod: {
+              select: {
+                code: true,
+                name: true,
+                nameAr: true,
+                legacyEnumValue: true,
+                requiresReference: true,
+                supportsRefund: true,
+              },
+            },
+          },
+          orderBy: [{ priority: 'asc' }, { paymentMethod: { code: 'asc' } }],
+        }),
+      ])
+
+      channelTotalConfiguredCount = totalCount
+      activeChannelMethods = activeRows.map((r) => ({
+        id: r.id,
+        paymentMethodId: r.paymentMethodId,
+        code: r.paymentMethod.code,
+        name: r.paymentMethod.name,
+        nameAr: r.paymentMethod.nameAr,
+        legacyEnumValue: r.paymentMethod.legacyEnumValue as PaymentMethod,
+        priority: r.priority,
+        requiresReference: r.paymentMethod.requiresReference,
+        supportsRefund: r.paymentMethod.supportsRefund,
+      }))
+    }
+
+    const resolved = resolveEffectivePaymentMethodsList({
+      channelMethods: activeChannelMethods,
+      channelTotalConfiguredCount,
+      terminalMethods: terminalMethods.map((tm) => ({
+        paymentMethod: tm.paymentMethod as PaymentMethod,
+        isEnabled: tm.isEnabled,
+        requiresReference: tm.requiresReference,
+        allowRefund: tm.allowRefund,
+        minAmount: tm.minAmount?.toString() ?? null,
+        maxAmount: tm.maxAmount?.toString() ?? null,
+        displayOrder: tm.displayOrder,
+      })),
+      allowCashSales: terminal.allowCashSales ?? true,
+      allowCardSales: terminal.allowCardSales ?? true,
+    })
+
+    return {
+      terminalId: terminal.id,
+      salesChannelId: terminal.salesChannelId ?? terminal.salesChannelRef?.id ?? null,
+      salesChannelCode: terminal.salesChannelRef?.code ?? null,
+      salesChannelName: terminal.salesChannelRef?.name ?? null,
+      salesChannelNameAr: terminal.salesChannelRef?.nameAr ?? null,
+      channelHasConfiguredMethods: resolved.channelHasConfiguredMethods,
+      methods: resolved.methods,
+    }
   }
 
   private mapSettingDto(row: any): PosSettingRecordDto {

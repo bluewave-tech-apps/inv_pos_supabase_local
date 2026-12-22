@@ -83,6 +83,9 @@ export interface PosReceiptPayloadDto {
   total: string
   payments: Array<{
     method: string
+    code?: string | null
+    name?: string | null
+    nameAr?: string | null
     amount: string
     reference?: string | null
   }>
@@ -113,7 +116,22 @@ export interface PosReceiptDocumentProps {
   onQrReady?: () => void
 }
 
-function paymentMethodLabel(method: string, isAr: boolean, bilingual: boolean): string {
+function paymentMethodLabel(
+  payment: { method: string; code?: string | null; name?: string | null; nameAr?: string | null },
+  isAr: boolean,
+  bilingual: boolean
+): string {
+  const canonicalEn = payment.name?.trim()
+  const canonicalAr = payment.nameAr?.trim()
+  if (canonicalEn || canonicalAr) {
+    if (bilingual) {
+      if (canonicalEn && canonicalAr && canonicalEn !== canonicalAr) {
+        return `${canonicalEn} / ${canonicalAr}`
+      }
+      return canonicalAr || canonicalEn || payment.method
+    }
+    return isAr ? canonicalAr || canonicalEn || payment.method : canonicalEn || canonicalAr || payment.method
+  }
   const map: Record<string, [string, string]> = {
     CASH: ['Cash', 'نقداً'],
     CARD: ['Card', 'بطاقة'],
@@ -123,8 +141,8 @@ function paymentMethodLabel(method: string, isAr: boolean, bilingual: boolean): 
     GIFT_CARD: ['Gift Card', 'بطاقة هدية'],
     OTHER: ['Other', 'أخرى'],
   }
-  const pair = map[method]
-  if (!pair) return method
+  const pair = map[payment.method]
+  if (!pair) return payment.code || payment.method
   if (bilingual) return `${pair[0]} / ${pair[1]}`
   return isAr ? pair[1] : pair[0]
 }
@@ -487,7 +505,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
           {receipt.payments.map((p, idx) => (
             <div key={idx} className="flex justify-between gap-2">
               <span className="text-slate-800">
-                {paymentMethodLabel(p.method, isAr, bilingual)}
+                {paymentMethodLabel(p, isAr, bilingual)}
                 {p.reference ? (
                   <span className="font-mono-numbers text-[10px] text-slate-600">
                     {' '}
@@ -786,7 +804,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
               {receipt.payments.map((p, idx) => (
                 <div key={idx} className="flex justify-between border-b border-dotted border-slate-200 pb-0.5">
                   <span>
-                    {paymentMethodLabel(p.method, isAr, bilingual)}
+                    {paymentMethodLabel(p, isAr, bilingual)}
                     {p.reference ? ` (${p.reference})` : ''}
                   </span>
                   <span className="font-mono-numbers font-semibold">{money(p.amount)}</span>

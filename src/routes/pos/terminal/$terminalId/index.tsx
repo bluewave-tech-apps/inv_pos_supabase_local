@@ -3,26 +3,38 @@
  * Feature: 016-sales-management (T032)
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Monitor, ArrowLeft, CreditCard } from 'lucide-react';
+import { Monitor, ArrowLeft, CreditCard, AlertTriangle, Settings2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import i18nInstance from '@/lib/i18n';
 import { generateSeoMeta } from '@/lib/seo/meta';
 import { executePOSCheckoutServerFn } from '@/modules/pos/api/pos-checkout.api';
 import { PosSessionLockOverlay } from '@/modules/pos/components/PosSessionLockOverlay';
 import { PosPromotionPanel } from '@/modules/pos/components/PosPromotionPanel';
 import { usePosActiveTerminalSession } from '@/modules/pos/hooks/usePosActiveTerminalSession';
+import { usePosChannelPaymentMethods } from '@/modules/pos/hooks/usePosChannelPaymentMethods';
+import { getLocalizedPaymentMethodLabel } from '@/modules/pos/utils/pos-payment-methods';
 import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store';
 import {
   PosCheckoutModal,
   type PosCheckoutResultSummary,
 } from '@/modules/pos/components/checkout/PosCheckoutModal';
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate';
+import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization';
 
 export const Route = createFileRoute('/pos/terminal/$terminalId/')({
   head: () => ({
@@ -35,10 +47,13 @@ export const Route = createFileRoute('/pos/terminal/$terminalId/')({
 });
 
 function PosTerminalCheckoutPage() {
-  const { t } = useTranslation('pos');
+  const { t, i18n } = useTranslation('pos');
+  const { hasPermission } = useAuthorization();
   const { terminalId } = Route.useParams();
   const cart = usePOSCartStore();
   const [completedResult, setCompletedResult] = useState<PosCheckoutResultSummary | null>(null);
+  const [selectedMethodKey, setSelectedMethodKey] = useState<string>('');
+  const [paymentReference, setPaymentReference] = useState<string>('');
 
   const {
     terminals,
@@ -55,10 +70,44 @@ function PosTerminalCheckoutPage() {
     resetOpenSessionError,
   } = usePosActiveTerminalSession({ overrideTerminalId: terminalId });
 
+  const channelPayments = usePosChannelPaymentMethods(terminalId);
+  const canManageChannelPayments =
+    hasPermission('sales_channels.payments.manage') ||
+    hasPermission('sales_channels.payments.view');
+  const availableMethods = channelPayments.methods.filter((m) =>
+    m.legacyEnumValue === 'STORE_CREDIT' ? Boolean(cart.customerId) : true
+  );
+  const noActiveChannelMethods =
+    channelPayments.channelHasConfiguredMethods &&
+    availableMethods.length === 0 &&
+    !channelPayments.isLoading;
+
+  useEffect(() => {
+    if (availableMethods.length === 0) {
+      setSelectedMethodKey('');
+      return;
+    }
+    if (!availableMethods.some((m) => m.key === selectedMethodKey)) {
+      setSelectedMethodKey(availableMethods[0].key);
+    }
+  }, [availableMethods, selectedMethodKey]);
+
+  const selectedMethod =
+    availableMethods.find((m) => m.key === selectedMethodKey) ?? availableMethods[0] ?? null;
+
+  const missingRequiredRef = Boolean(
+    selectedMethod &&
+      (selectedMethod.requiresReference || selectedMethod.legacyEnumValue === 'GIFT_CARD') &&
+      !paymentReference.trim()
+  );
+
   const checkoutMutation = useMutation({
     mutationFn: () => {
       if (!activeSessionId) {
         throw new Error(t('opsRoutes.terminalCheckout.sessionRequired'));
+      }
+      if (!selectedMethod) {
+        throw new Error(t('cartOps.paymentModal.noActiveChannelMethodsTitle'));
       }
       const warehouseFallback = activeWarehouseId || terminal?.defaultWarehouseId || '1';
       const totals = cart.getTotals();
@@ -66,11 +115,13 @@ function PosTerminalCheckoutPage() {
         data: {
           posTerminalId: terminalId,
           posSessionId: activeSessionId,
+          salesChannelId:
+            channelPayments.salesChannelId ?? terminal?.salesChannelId ?? null,
           customerId: cart.customerId || null,
           warehouseId: warehouseFallback,
           couponCodes: cart.appliedCoupons,
           promotionCodes: cart.appliedPromotionCodes,
-          idempotencyKey: `POS-${terminalId}-${Date.now()}`,
+          idempotencyKey: `POS-${terminalId}-${crypto.randomUUID()}`,
           items: cart.items.map((item) => ({
             inventoryItemId: item.inventoryItemId,
             warehouseId: item.warehouseId || warehouseFallback,
@@ -83,7 +134,11 @@ function PosTerminalCheckoutPage() {
           })),
           payments: [
             {
-              paymentMethod: 'CASH',
+              paymentMethod: selectedMethod.legacyEnumValue,
+              paymentMethodCode: selectedMethod.code,
+              paymentMethodId: selectedMethod.paymentMethodId,
+              salesChannelPaymentMethodId: selectedMethod.salesChannelPaymentMethodId,
+              paymentReference: paymentReference.trim() || null,
               amount: totals.grandTotal,
             },
           ],
@@ -92,6 +147,7 @@ function PosTerminalCheckoutPage() {
     },
     onSuccess: (res: any) => {
       setCompletedResult(res);
+      setPaymentReference('');
       cart.clearCart();
     },
     onError: () => {
@@ -204,12 +260,95 @@ function PosTerminalCheckoutPage() {
                       </div>
                     );
                   })()}
+                  {noActiveChannelMethods && (
+                    <div
+                      role="alert"
+                      className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive space-y-2"
+                    >
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <div className="font-semibold">
+                            {t('cartOps.paymentModal.noActiveChannelMethodsTitle')}
+                          </div>
+                          <div>
+                            {t('cartOps.paymentModal.noActiveChannelMethodsDesc', {
+                              channel:
+                                channelPayments.salesChannelName ||
+                                channelPayments.salesChannelId ||
+                                '',
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                      {canManageChannelPayments && channelPayments.salesChannelId && (
+                        <Button asChild variant="outline" size="sm" className="h-7 text-xs">
+                          <Link
+                            to="/sales-channels/$channelId/payments"
+                            params={{ channelId: channelPayments.salesChannelId }}
+                          >
+                            <Settings2 className="w-3.5 h-3.5 me-1.5" />
+                            {t('cartOps.paymentModal.configureChannelPayments')}
+                          </Link>
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                  {!noActiveChannelMethods && availableMethods.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t">
+                      <div className="space-y-1">
+                        <Label className="text-xs text-muted-foreground">
+                          {t('opsRoutes.terminalCheckout.paymentMethodLabel')}
+                        </Label>
+                        <Select
+                          value={selectedMethod?.key ?? ''}
+                          onValueChange={setSelectedMethodKey}
+                        >
+                          <SelectTrigger className="h-9 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {availableMethods.map((m) => (
+                              <SelectItem key={m.key} value={m.key} className="text-xs">
+                                {m.source === 'SALES_CHANNEL'
+                                  ? getLocalizedPaymentMethodLabel(m, i18n.language)
+                                  : t(`cartOps.paymentModal.methods.${m.legacyEnumValue}`, {
+                                      defaultValue: m.name,
+                                    })}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs text-muted-foreground">
+                          {selectedMethod?.requiresReference ||
+                          selectedMethod?.legacyEnumValue === 'GIFT_CARD'
+                            ? t('cartOps.paymentModal.authRequiredLabel')
+                            : t('cartOps.paymentModal.refLabel')}
+                        </Label>
+                        <Input
+                          className="h-9 text-xs"
+                          value={paymentReference}
+                          onChange={(e) => setPaymentReference(e.target.value)}
+                          placeholder={t('cartOps.paymentModal.refPlaceholder')}
+                        />
+                      </div>
+                    </div>
+                  )}
                   <div className="flex justify-end pt-2">
                     <Button
                       onClick={() => {
                         if (hasOpenSession) checkoutMutation.mutate();
                       }}
-                      disabled={!hasOpenSession || checkoutMutation.isPending}
+                      disabled={
+                        !hasOpenSession ||
+                        checkoutMutation.isPending ||
+                        channelPayments.isLoading ||
+                        noActiveChannelMethods ||
+                        !selectedMethod ||
+                        missingRequiredRef
+                      }
                     >
                       <CreditCard className="w-4 h-4 me-2" />
                       {t('opsRoutes.terminalCheckout.completeCheckout')}

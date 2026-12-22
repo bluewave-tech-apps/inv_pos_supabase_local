@@ -54,6 +54,10 @@ export interface PosTerminalDTO {
   defaultPriceList?: PosTerminalPriceListSummaryDto | null
   defaultCurrencyCode?: string | null
   defaultCurrencySymbol?: string | null
+  salesChannelId?: string | null
+  salesChannelCode?: string | null
+  salesChannelName?: string | null
+  salesChannelNameAr?: string | null
 }
 
 export interface ListTerminalsFilter {
@@ -370,6 +374,9 @@ export class PosTerminalService {
         store: true,
         assignedWarehouse: true,
         defaultCurrency: { select: { id: true, code: true, symbol: true } },
+        salesChannelRef: {
+          select: { id: true, code: true, name: true, nameAr: true, status: true },
+        },
         defaultPriceList: {
           include: {
             versions: {
@@ -471,6 +478,9 @@ export class PosTerminalService {
         store: true,
         assignedWarehouse: true,
         defaultCurrency: { select: { id: true, code: true, symbol: true } },
+        salesChannelRef: {
+          select: { id: true, code: true, name: true, nameAr: true, status: true },
+        },
         defaultPriceList: {
           include: {
             versions: {
@@ -516,6 +526,9 @@ export class PosTerminalService {
         store: { select: { name: true } },
         assignedWarehouse: { select: { name: true } },
         defaultCurrency: { select: { id: true, code: true, symbol: true } },
+        salesChannelRef: {
+          select: { id: true, code: true, name: true, nameAr: true, status: true },
+        },
         receiptTemplate: { select: { id: true, templateName: true, layoutFormat: true } },
         defaultPriceList: {
           include: {
@@ -1360,6 +1373,10 @@ export class PosTerminalService {
       defaultPriceList,
       defaultCurrencyCode: terminal.defaultCurrency?.code ?? null,
       defaultCurrencySymbol: terminal.defaultCurrency?.symbol ?? null,
+      salesChannelId: terminal.salesChannelId ?? terminal.salesChannelRef?.id ?? null,
+      salesChannelCode: terminal.salesChannelRef?.code ?? terminal.salesChannel ?? null,
+      salesChannelName: terminal.salesChannelRef?.name ?? null,
+      salesChannelNameAr: terminal.salesChannelRef?.nameAr ?? null,
     }
   }
 

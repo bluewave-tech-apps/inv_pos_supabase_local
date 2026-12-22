@@ -59,6 +59,9 @@ export interface PosDashboardKpisDto {
   }
   paymentMix: Array<{
     paymentMethod: string
+    paymentMethodCode?: string | null
+    paymentMethodName?: string | null
+    paymentMethodNameAr?: string | null
     amount: number
     count: number
   }>
@@ -454,7 +457,11 @@ export class PosReportsService {
             select: {
               allocatedAmount: true,
               paymentTransaction: {
-                select: { paymentMethod: true, status: true },
+                select: {
+                  paymentMethod: true,
+                  status: true,
+                  paymentMethodRef: { select: { code: true, name: true, nameAr: true } },
+                },
               },
             },
           },
@@ -518,7 +525,10 @@ export class PosReportsService {
     let discountDec = new Decimal(0)
     let taxDec = new Decimal(0)
     let netSalesDec = new Decimal(0)
-    const payMixMap = new Map<string, { amount: Decimal; count: number }>()
+    const payMixMap = new Map<
+      string,
+      { amount: Decimal; count: number; code?: string | null; name?: string | null; nameAr?: string | null }
+    >()
 
     for (const inv of invoices) {
       grossSalesDec = grossSalesDec.plus(toDecimal(inv.subtotal.toString()))
@@ -528,8 +538,15 @@ export class PosReportsService {
 
       for (const alloc of inv.paymentAllocations) {
         if (alloc.paymentTransaction.status === 'REVERSED') continue
-        const method = alloc.paymentTransaction.paymentMethod
-        const existing = payMixMap.get(method) ?? { amount: new Decimal(0), count: 0 }
+        const ref = alloc.paymentTransaction.paymentMethodRef
+        const method = ref?.code ?? alloc.paymentTransaction.paymentMethod
+        const existing = payMixMap.get(method) ?? {
+          amount: new Decimal(0),
+          count: 0,
+          code: ref?.code ?? alloc.paymentTransaction.paymentMethod,
+          name: ref?.name ?? null,
+          nameAr: ref?.nameAr ?? null,
+        }
         existing.amount = existing.amount.plus(toDecimal(alloc.allocatedAmount.toString()))
         existing.count += 1
         payMixMap.set(method, existing)
@@ -576,6 +593,9 @@ export class PosReportsService {
       paymentMix: Array.from(payMixMap.entries())
         .map(([paymentMethod, info]) => ({
           paymentMethod,
+          paymentMethodCode: info.code ?? paymentMethod,
+          paymentMethodName: info.name ?? null,
+          paymentMethodNameAr: info.nameAr ?? null,
           amount: Number(roundMoney(info.amount)),
           count: info.count,
         }))
@@ -656,7 +676,13 @@ export class PosReportsService {
           paymentAllocations: {
             select: {
               allocatedAmount: true,
-              paymentTransaction: { select: { paymentMethod: true, status: true } },
+              paymentTransaction: {
+                select: {
+                  paymentMethod: true,
+                  status: true,
+                  paymentMethodRef: { select: { code: true, name: true, nameAr: true } },
+                },
+              },
             },
           },
         },
@@ -1491,21 +1517,34 @@ export class PosReportsService {
       select: {
         allocatedAmount: true,
         paymentTransaction: {
-          select: { paymentMethod: true },
+          select: {
+            paymentMethod: true,
+            paymentMethodRef: { select: { code: true, name: true, nameAr: true } },
+          },
         },
       },
     })
 
-    const mixMap = new Map<string, { count: number; amount: Decimal }>()
+    const mixMap = new Map<
+      string,
+      { count: number; amount: Decimal; code?: string | null; name?: string | null; nameAr?: string | null }
+    >()
     let grandTotal = new Decimal(0)
     let grandCount = 0
 
     for (const alloc of allocations) {
-      const method = alloc.paymentTransaction.paymentMethod
+      const ref = alloc.paymentTransaction.paymentMethodRef
+      const method = ref?.code ?? alloc.paymentTransaction.paymentMethod
       const amt = toDecimal(alloc.allocatedAmount.toString())
       grandTotal = grandTotal.plus(amt)
       grandCount += 1
-      const entry = mixMap.get(method) ?? { count: 0, amount: new Decimal(0) }
+      const entry = mixMap.get(method) ?? {
+        count: 0,
+        amount: new Decimal(0),
+        code: ref?.code ?? alloc.paymentTransaction.paymentMethod,
+        name: ref?.name ?? null,
+        nameAr: ref?.nameAr ?? null,
+      }
       entry.count += 1
       entry.amount = entry.amount.plus(amt)
       mixMap.set(method, entry)
@@ -1514,6 +1553,9 @@ export class PosReportsService {
     const rows: PosPaymentMixReportRow[] = Array.from(mixMap.entries())
       .map(([paymentMethod, info]) => ({
         paymentMethod,
+        paymentMethodCode: info.code ?? paymentMethod,
+        paymentMethodName: info.name ?? null,
+        paymentMethodNameAr: info.nameAr ?? null,
         transactionCount: info.count,
         totalAmount: Number(roundMoney(info.amount)),
         averageTicket: info.count > 0 ? Number(roundMoney(info.amount.div(info.count))) : 0,
@@ -1619,7 +1661,13 @@ export class PosReportsService {
           paymentAllocations: {
             select: {
               allocatedAmount: true,
-              paymentTransaction: { select: { paymentMethod: true, status: true } },
+              paymentTransaction: {
+                select: {
+                  paymentMethod: true,
+                  status: true,
+                  paymentMethodRef: { select: { code: true, name: true, nameAr: true } },
+                },
+              },
             },
           },
           returns: {
@@ -1646,7 +1694,10 @@ export class PosReportsService {
     let totalBilledDec = new Decimal(0)
     let returnsCount = 0
     let returnsTotalDec = new Decimal(0)
-    const tenderMap = new Map<string, { count: number; amount: Decimal }>()
+    const tenderMap = new Map<
+      string,
+      { count: number; amount: Decimal; code?: string | null; name?: string | null; nameAr?: string | null }
+    >()
 
     for (const inv of invoices) {
       if (inv.status === 'POSTED') {
@@ -1658,8 +1709,15 @@ export class PosReportsService {
 
         for (const alloc of inv.paymentAllocations) {
           if (alloc.paymentTransaction.status === 'REVERSED') continue
-          const method = alloc.paymentTransaction.paymentMethod
-          const cur = tenderMap.get(method) ?? { count: 0, amount: new Decimal(0) }
+          const ref = alloc.paymentTransaction.paymentMethodRef
+          const method = ref?.code ?? alloc.paymentTransaction.paymentMethod
+          const cur = tenderMap.get(method) ?? {
+            count: 0,
+            amount: new Decimal(0),
+            code: ref?.code ?? alloc.paymentTransaction.paymentMethod,
+            name: ref?.name ?? null,
+            nameAr: ref?.nameAr ?? null,
+          }
           cur.count += 1
           cur.amount = cur.amount.plus(toDecimal(alloc.allocatedAmount.toString()))
           tenderMap.set(method, cur)
@@ -1746,6 +1804,9 @@ export class PosReportsService {
       tenders: Array.from(tenderMap.entries())
         .map(([paymentMethod, info]) => ({
           paymentMethod,
+          paymentMethodCode: info.code ?? paymentMethod,
+          paymentMethodName: info.name ?? null,
+          paymentMethodNameAr: info.nameAr ?? null,
           count: info.count,
           amount: Number(roundMoney(info.amount)),
         }))

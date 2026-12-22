@@ -802,6 +802,9 @@
     "addCatalog": {
       "codePlaceholder": "الرمز (مثال: TAMARA_BNPL)",
       "namePlaceholder": "اسم العرض (مثال: تمارا للدفع المقسم)",
+      "nameArPlaceholder": "الاسم بالعربية (اختياري)",
+      "legacyEnumLabel": "التصنيف المحاسبي / التراثي",
+      "requiresReferenceLabel": "يتطلب رقم مرجع",
       "submitButton": "تسجيل الوسيلة",
       "title": "إضافة وسيلة دفع مخصصة إلى الدليل"
     },
@@ -809,12 +812,14 @@
       "code": "الرمز",
       "enabled": "مفعل",
       "legacyEnum": "التصنيف التراثي",
-      "name": "الاسم"
+      "name": "الاسم",
+      "requiresReference": "يتطلب مرجع"
     },
     "description": "مرتبط بدليل وسائل الدفع المعتمد. يمكن لوسائل الدفع المفعلة فقط معالجة الطلبات أو عمليات نقاط البيع على هذه القناة.",
     "errors": {
       "createFailed": "فشل إنشاء وسيلة الدفع",
-      "saveFailed": "فشل حفظ وسائل الدفع"
+      "saveFailed": "فشل حفظ وسائل الدفع",
+      "updateFailed": "فشل تحديث وسيلة الدفع"
     },
     "title": "وسائل الدفع المعتمدة للقناة"
   },

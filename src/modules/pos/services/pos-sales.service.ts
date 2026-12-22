@@ -58,7 +58,10 @@ import { posAuthorizationService } from './pos-authorization.service';
 import { posAuditService } from './pos-audit.service';
 import { getPosGiftCardAdapter } from '../adapters/pos-gift-card.adapter';
 import { salesChannelExecutionService } from '@/modules/sales-channels/services/sales-channel-execution.service';
+import { salesChannelPaymentService } from '@/modules/sales-channels/services/sales-channel-payment.service';
 import { salesChannelResolutionService } from '@/modules/sales-channels/services/sales-channel-resolution.service';
+import { inferEffectivePaymentMethodEnum } from '../utils/pos-payment-methods';
+import type { PaymentMethod } from '../types/pos.types';
 import { priceOverridePolicyService } from '@/modules/pricing/services/price-override-policy.service';
 import { minimumSellingPriceService } from '@/modules/pricing/services/minimum-selling-price.service';
 import { priceChangeAuditService } from '@/modules/pricing/services/price-change-audit.service';
@@ -183,6 +186,9 @@ export interface POSCheckoutResult {
     total: string;
     payments: Array<{
       method: string;
+      code?: string | null;
+      name?: string | null;
+      nameAr?: string | null;
       amount: string;
       reference?: string | null;
     }>;
@@ -356,7 +362,15 @@ export class PosSalesService {
           },
         },
         paymentAllocations: {
-          include: { paymentTransaction: true },
+          include: {
+            paymentTransaction: {
+              include: {
+                paymentMethodRef: {
+                  select: { id: true, code: true, name: true, nameAr: true, legacyEnumValue: true },
+                },
+              },
+            },
+          },
         },
       },
     });
@@ -604,9 +618,77 @@ export class PosSalesService {
           }
         }
 
+        // Resolve canonical Sales Channel payment methods (primary source of truth when configured)
+        type ResolvedTenderLine = {
+          effectiveEnum: PaymentMethod;
+          paymentMethodId: string | null;
+          salesChannelPaymentMethodId: string | null;
+          code: string | null;
+          name: string | null;
+          nameAr: string | null;
+          requiresReference: boolean;
+        };
+
+        const scPmRepo = (
+          tx as unknown as { salesChannelPaymentMethod?: typeof prisma.salesChannelPaymentMethod }
+        ).salesChannelPaymentMethod;
+        let channelHasConfiguredMethods = false;
+        if (effectiveSalesChannelId && scPmRepo && typeof scPmRepo.count === 'function') {
+          const configuredCount = await scPmRepo.count({
+            where: { companyId, salesChannelId: effectiveSalesChannelId },
+          });
+          channelHasConfiguredMethods = configuredCount > 0;
+        }
+
+        const resolvedPayments: ResolvedTenderLine[] = [];
+        for (const pay of validated.payments) {
+          if (channelHasConfiguredMethods && effectiveSalesChannelId) {
+            const matched = await salesChannelPaymentService.assertPaymentMethodAllowed({
+              companyId,
+              salesChannelId: effectiveSalesChannelId,
+              salesChannelPaymentMethodId: pay.salesChannelPaymentMethodId ?? null,
+              paymentMethodId: pay.paymentMethodId ?? null,
+              paymentMethodCodeOrEnum: pay.paymentMethodCode ?? pay.paymentMethod,
+              db: tx,
+            });
+            const effectiveEnum = inferEffectivePaymentMethodEnum(
+              matched.code,
+              matched.legacyEnumValue as PaymentMethod
+            );
+            if (matched.requiresReference && !pay.paymentReference?.trim()) {
+              throw new Error(
+                `Payment method ${matched.name || matched.code} requires a payment reference.`
+              );
+            }
+            resolvedPayments.push({
+              effectiveEnum,
+              paymentMethodId: matched.paymentMethodId,
+              salesChannelPaymentMethodId: matched.salesChannelPaymentMethodId,
+              code: matched.code,
+              name: matched.name,
+              nameAr: matched.nameAr,
+              requiresReference: matched.requiresReference,
+            });
+          } else {
+            const effectiveEnum = inferEffectivePaymentMethodEnum(
+              pay.paymentMethodCode ?? pay.paymentMethod,
+              pay.paymentMethod as PaymentMethod
+            );
+            resolvedPayments.push({
+              effectiveEnum,
+              paymentMethodId: pay.paymentMethodId ?? null,
+              salesChannelPaymentMethodId: pay.salesChannelPaymentMethodId ?? null,
+              code: pay.paymentMethodCode ?? pay.paymentMethod,
+              name: null,
+              nameAr: null,
+              requiresReference: false,
+            });
+          }
+        }
+
         // Validate terminal payment capability toggles & PosTerminalPaymentMethod configuration
-        const hasCashTender = validated.payments.some((p) => p.paymentMethod === 'CASH');
-        const hasCardTender = validated.payments.some((p) => p.paymentMethod === 'CARD');
+        const hasCashTender = resolvedPayments.some((rp) => rp.effectiveEnum === 'CASH');
+        const hasCardTender = resolvedPayments.some((rp) => rp.effectiveEnum === 'CARD');
         if (hasCashTender && terminal.allowCashSales === false) {
           throw new Error(`CASH tender is disabled on terminal ${terminal.terminalCode}.`);
         }
@@ -623,27 +705,39 @@ export class PosSalesService {
           });
           if (configuredMethods.length > 0) {
             const methodMap = new Map(configuredMethods.map((m) => [m.paymentMethod, m]));
-            for (const pay of validated.payments) {
-              const cfg = methodMap.get(pay.paymentMethod as any);
-              if (!cfg || !cfg.isEnabled) {
+            for (let i = 0; i < validated.payments.length; i++) {
+              const pay = validated.payments[i];
+              const resolved = resolvedPayments[i];
+              const cfg =
+                methodMap.get(resolved.effectiveEnum as any) ??
+                methodMap.get(pay.paymentMethod as any);
+              if (channelHasConfiguredMethods) {
+                // Intersect with explicit terminal rule if one exists for this effective method
+                if (!cfg) continue;
+                if (!cfg.isEnabled) {
+                  throw new Error(
+                    `Payment method ${resolved.name || resolved.code || pay.paymentMethod} is disabled for terminal ${terminal.terminalCode}.`
+                  );
+                }
+              } else if (!cfg || !cfg.isEnabled) {
                 throw new Error(
                   `Payment method ${pay.paymentMethod} is disabled or not configured for terminal ${terminal.terminalCode}.`
                 );
               }
               if (cfg.requiresReference && !pay.paymentReference?.trim()) {
                 throw new Error(
-                  `Payment method ${pay.paymentMethod} requires a payment reference on terminal ${terminal.terminalCode}.`
+                  `Payment method ${resolved.name || resolved.code || pay.paymentMethod} requires a payment reference on terminal ${terminal.terminalCode}.`
                 );
               }
               const amtDec = toDecimal(pay.amount);
               if (cfg.minAmount !== null && amtDec.lt(new Decimal(cfg.minAmount.toString()))) {
                 throw new Error(
-                  `Payment method ${pay.paymentMethod} minimum amount is ${cfg.minAmount.toString()}.`
+                  `Payment method ${resolved.name || resolved.code || pay.paymentMethod} minimum amount is ${cfg.minAmount.toString()}.`
                 );
               }
               if (cfg.maxAmount !== null && amtDec.gt(new Decimal(cfg.maxAmount.toString()))) {
                 throw new Error(
-                  `Payment method ${pay.paymentMethod} maximum amount is ${cfg.maxAmount.toString()}.`
+                  `Payment method ${resolved.name || resolved.code || pay.paymentMethod} maximum amount is ${cfg.maxAmount.toString()}.`
                 );
               }
             }
@@ -660,7 +754,8 @@ export class PosSalesService {
 
         for (let i = 0; i < validated.payments.length; i++) {
           const pay = validated.payments[i];
-          if (pay.paymentMethod === 'GIFT_CARD') {
+          const resolved = resolvedPayments[i];
+          if (resolved.effectiveEnum === 'GIFT_CARD') {
             if (!pay.paymentReference || !pay.paymentReference.trim()) {
               throw new Error('GIFT_CARD payment requires a card number in paymentReference.');
             }
@@ -1742,9 +1837,14 @@ export class PosSalesService {
               warehouseId: it.warehouseId ?? defaultWarehouseId.toString(),
               quantity: it.quantity,
             })),
-            payments: validated.payments.map((p) => ({
-              paymentMethodCode: p.paymentMethodCode ?? p.paymentMethod,
-              salesChannelPaymentMethodId: p.salesChannelPaymentMethodId ?? null,
+            payments: validated.payments.map((p, idx) => ({
+              paymentMethod: p.paymentMethod,
+              paymentMethodCode: p.paymentMethodCode ?? resolvedPayments[idx]?.code ?? p.paymentMethod,
+              paymentMethodId: p.paymentMethodId ?? resolvedPayments[idx]?.paymentMethodId ?? null,
+              salesChannelPaymentMethodId:
+                p.salesChannelPaymentMethodId ??
+                resolvedPayments[idx]?.salesChannelPaymentMethodId ??
+                null,
               amount: p.amount,
             })),
           });
@@ -2054,13 +2154,15 @@ export class PosSalesService {
 
         for (let pIdx = 0; pIdx < validated.payments.length; pIdx++) {
           const paymentInput = validated.payments[pIdx];
+          const resolvedPay = resolvedPayments[pIdx];
+          const effectiveEnum = resolvedPay?.effectiveEnum ?? paymentInput.paymentMethod;
           const tenderedAmt = toDecimal(paymentInput.amount);
           const allocAmt = Decimal.min(remainingInvoiceToAllocate, tenderedAmt);
           remainingInvoiceToAllocate = Decimal.max(0, remainingInvoiceToAllocate.minus(allocAmt));
 
           if (allocAmt.lte(0)) continue;
 
-          if (paymentInput.paymentMethod === 'STORE_CREDIT') {
+          if (effectiveEnum === 'STORE_CREDIT') {
             if (!validated.customerId) {
               throw new Error('Customer ID is required to pay with STORE_CREDIT.');
             }
@@ -2072,7 +2174,7 @@ export class PosSalesService {
             );
           }
 
-          if (paymentInput.paymentMethod === 'GIFT_CARD') {
+          if (effectiveEnum === 'GIFT_CARD') {
             const authInfo = authorizedGiftCards[giftCardIdx++];
             await giftCardAdapter.captureRedemption({
               companyId: companyId.toString(),
@@ -2100,7 +2202,8 @@ export class PosSalesService {
               branchId,
               paymentNumber: paySeq.documentNumber,
               paymentType: 'CUSTOMER_PAYMENT',
-              paymentMethod: paymentInput.paymentMethod as any,
+              paymentMethod: effectiveEnum as any,
+              ...(resolvedPay?.paymentMethodId ? { paymentMethodId: resolvedPay.paymentMethodId } : {}),
               salesChannelId: effectiveSalesChannelId,
               status: 'COMPLETED',
               customerId: validated.customerId ? BigInt(validated.customerId) : null,
@@ -2116,7 +2219,7 @@ export class PosSalesService {
 
           paymentIds.push(paymentTx.id.toString());
 
-          if (paymentInput.paymentMethod === 'CASH') {
+          if (effectiveEnum === 'CASH') {
             totalNetCashReceived = totalNetCashReceived.plus(allocAmt);
             lastCashPaymentId = paymentTx.id;
           }
@@ -2450,8 +2553,11 @@ export class PosSalesService {
             taxSummary: authoritativeTaxResult?.taxSummary ?? [],
             discount: formatDecimal4(discountTotalDec),
             total: formatDecimal4(grandTotalDec),
-            payments: validated.payments.map((p) => ({
-              method: p.paymentMethod,
+            payments: validated.payments.map((p, idx) => ({
+              method: resolvedPayments[idx]?.effectiveEnum ?? p.paymentMethod,
+              code: resolvedPayments[idx]?.code ?? p.paymentMethodCode ?? p.paymentMethod,
+              name: resolvedPayments[idx]?.name ?? null,
+              nameAr: resolvedPayments[idx]?.nameAr ?? null,
               amount: formatDecimal4(toDecimal(p.amount)),
               reference: p.paymentReference ?? null,
             })),
@@ -2977,7 +3083,15 @@ export class PosSalesService {
           },
         },
         paymentAllocations: {
-          include: { paymentTransaction: true },
+          include: {
+            paymentTransaction: {
+              include: {
+                paymentMethodRef: {
+                  select: { id: true, code: true, name: true, nameAr: true, legacyEnumValue: true },
+                },
+              },
+            },
+          },
         },
       },
     });
@@ -4126,6 +4240,12 @@ export class PosSalesService {
 
     const payments = activeAllocations.map((alloc: any) => ({
       method: alloc.paymentTransaction?.paymentMethod || 'CASH',
+      code:
+        alloc.paymentTransaction?.paymentMethodRef?.code ??
+        alloc.paymentTransaction?.paymentMethod ??
+        null,
+      name: alloc.paymentTransaction?.paymentMethodRef?.name ?? null,
+      nameAr: alloc.paymentTransaction?.paymentMethodRef?.nameAr ?? null,
       amount: formatDecimal4(
         (alloc.paymentTransaction?.amount ?? alloc.allocatedAmount)?.toString() || '0'
       ),

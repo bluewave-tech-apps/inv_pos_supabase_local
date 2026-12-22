@@ -4,11 +4,12 @@
  * Feature: 015-sales-channels-management
  */
 
-import type { PaymentMethod } from '@/generated/prisma/client'
+import type { PaymentMethod, Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/db/prisma'
 import {
   ConfigureChannelPaymentMethodsContractSchema,
   CreatePaymentMethodCatalogContractSchema,
+  UpdatePaymentMethodCatalogContractSchema,
 } from '../schemas/sales-channels-fulfillment.schema'
 import type {
   PaymentMethodCatalogDto,
@@ -88,6 +89,8 @@ export class SalesChannelPaymentService {
           name: validated.name,
           nameAr: validated.nameAr ?? null,
           legacyEnumValue: validated.legacyEnumValue as PaymentMethod,
+          requiresReference: validated.requiresReference,
+          supportsRefund: validated.supportsRefund,
           isSystem: false,
           isActive: validated.isActive,
         },
@@ -103,7 +106,10 @@ export class SalesChannelPaymentService {
         newValues: {
           code: row.code,
           name: row.name,
+          nameAr: row.nameAr,
           legacyEnumValue: row.legacyEnumValue,
+          requiresReference: row.requiresReference,
+          supportsRefund: row.supportsRefund,
           isActive: row.isActive,
         },
       })
@@ -112,6 +118,93 @@ export class SalesChannelPaymentService {
     })
 
     return this.mapCatalogDto(created)
+  }
+
+  /**
+   * Updates editable metadata (name, nameAr, legacyEnumValue, requiresReference, supportsRefund, isActive)
+   * on a canonical payment_methods catalog entry.
+   */
+  async updateCatalogPaymentMethod(params: {
+    companyId: string | bigint
+    actorEmployeeId: string | bigint
+    authUserId?: string | null
+    enforceRbac?: boolean
+    salesChannelId?: string | null
+    data: unknown
+  }): Promise<PaymentMethodCatalogDto> {
+    const companyId = BigInt(String(params.companyId))
+    const actorEmployeeId = BigInt(String(params.actorEmployeeId))
+    const validated = UpdatePaymentMethodCatalogContractSchema.parse(params.data)
+
+    if (params.enforceRbac !== false) {
+      await salesChannelAuthService.assertAccess({
+        companyId,
+        employeeId: actorEmployeeId,
+        authUserId: params.authUserId,
+        requiredPermission: 'sales_channels.payments.manage',
+        ...(params.salesChannelId ? { salesChannelId: params.salesChannelId } : {}),
+      })
+    }
+
+    const existing = await prisma.paymentMethodCatalog.findFirst({
+      where: { id: validated.paymentMethodId, companyId },
+    })
+    if (!existing) {
+      throw new SalesChannelPaymentError(
+        `Payment method ${validated.paymentMethodId} not found in company catalog.`,
+        'NOT_FOUND'
+      )
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const row = await tx.paymentMethodCatalog.update({
+        where: { id: existing.id },
+        data: {
+          ...(validated.name !== undefined ? { name: validated.name } : {}),
+          ...(validated.nameAr !== undefined ? { nameAr: validated.nameAr ?? null } : {}),
+          ...(validated.legacyEnumValue !== undefined
+            ? { legacyEnumValue: validated.legacyEnumValue as PaymentMethod }
+            : {}),
+          ...(validated.requiresReference !== undefined
+            ? { requiresReference: validated.requiresReference }
+            : {}),
+          ...(validated.supportsRefund !== undefined
+            ? { supportsRefund: validated.supportsRefund }
+            : {}),
+          ...(validated.isActive !== undefined ? { isActive: validated.isActive } : {}),
+        },
+      })
+
+      await salesChannelAuditService.recordInTx(tx, {
+        companyId,
+        ...(params.salesChannelId ? { salesChannelId: params.salesChannelId } : {}),
+        actorEmployeeId,
+        actorAuthId: params.authUserId ?? null,
+        entityType: 'PAYMENT_METHOD_CATALOG',
+        entityId: row.id,
+        action: 'UPDATED',
+        previousValues: {
+          name: existing.name,
+          nameAr: existing.nameAr,
+          legacyEnumValue: existing.legacyEnumValue,
+          requiresReference: existing.requiresReference,
+          supportsRefund: existing.supportsRefund,
+          isActive: existing.isActive,
+        },
+        newValues: {
+          name: row.name,
+          nameAr: row.nameAr,
+          legacyEnumValue: row.legacyEnumValue,
+          requiresReference: row.requiresReference,
+          supportsRefund: row.supportsRefund,
+          isActive: row.isActive,
+        },
+      })
+
+      return row
+    })
+
+    return this.mapCatalogDto(updated)
   }
 
   /**
@@ -131,6 +224,8 @@ export class SalesChannelPaymentService {
             name: true,
             nameAr: true,
             legacyEnumValue: true,
+            requiresReference: true,
+            supportsRefund: true,
           },
         },
       },
@@ -241,15 +336,30 @@ export class SalesChannelPaymentService {
     companyId: string | bigint
     salesChannelId?: string | null
     channelId?: string | null
+    salesChannelPaymentMethodId?: string | null
+    paymentMethodId?: string | null
     paymentMethodCodeOrEnum?: string | null
     paymentMethodCode?: string | null
-  }): Promise<{ paymentMethodId: string; code: string; legacyEnumValue: PaymentMethod }> {
+    db?: Prisma.TransactionClient | typeof prisma
+  }): Promise<{
+    salesChannelPaymentMethodId: string
+    paymentMethodId: string
+    code: string
+    name: string
+    nameAr: string | null
+    legacyEnumValue: PaymentMethod
+    requiresReference: boolean
+  }> {
     const rawCode = params.paymentMethodCodeOrEnum ?? params.paymentMethodCode ?? ''
     const normalized = rawCode.trim().toUpperCase()
     const companyIdBig = BigInt(String(params.companyId))
     const targetChannelId = params.salesChannelId ?? params.channelId!
+    const client =
+      params.db && typeof (params.db as any).salesChannelPaymentMethod?.findMany === 'function'
+        ? params.db
+        : prisma
 
-    const rows = await prisma.salesChannelPaymentMethod.findMany({
+    const rows = await client.salesChannelPaymentMethod.findMany({
       where: {
         companyId: companyIdBig,
         salesChannelId: targetChannelId,
@@ -259,22 +369,35 @@ export class SalesChannelPaymentService {
       include: { paymentMethod: true },
     })
 
-    const matched = rows.find(
-      (r) =>
-        r.paymentMethod.code.toUpperCase() === normalized ||
-        r.paymentMethod.legacyEnumValue.toUpperCase() === normalized
-    )
+    const matched =
+      (params.salesChannelPaymentMethodId
+        ? rows.find((r) => r.id === params.salesChannelPaymentMethodId)
+        : undefined) ??
+      (params.paymentMethodId
+        ? rows.find((r) => r.paymentMethodId === params.paymentMethodId)
+        : undefined) ??
+      (normalized
+        ? rows.find((r) => r.paymentMethod.code.toUpperCase() === normalized)
+        : undefined) ??
+      (normalized
+        ? rows.find((r) => r.paymentMethod.legacyEnumValue.toUpperCase() === normalized)
+        : undefined)
+
     if (!matched) {
       throw new SalesChannelPaymentError(
-        `PAYMENT_METHOD_NOT_ALLOWED_FOR_CHANNEL: Payment method '${rawCode}' is not active on channel ${targetChannelId}.`,
+        `PAYMENT_METHOD_NOT_ALLOWED_FOR_CHANNEL: Payment method '${rawCode || params.paymentMethodId || params.salesChannelPaymentMethodId}' is not active on channel ${targetChannelId}.`,
         'PAYMENT_METHOD_NOT_ALLOWED_FOR_CHANNEL'
       )
     }
 
     return {
+      salesChannelPaymentMethodId: matched.id,
       paymentMethodId: matched.paymentMethodId,
       code: matched.paymentMethod.code,
+      name: matched.paymentMethod.name,
+      nameAr: matched.paymentMethod.nameAr,
       legacyEnumValue: matched.paymentMethod.legacyEnumValue,
+      requiresReference: matched.paymentMethod.requiresReference,
     }
   }
 
@@ -287,6 +410,8 @@ export class SalesChannelPaymentService {
     legacyEnumValue: PaymentMethod
     isSystem: boolean
     isActive: boolean
+    requiresReference: boolean
+    supportsRefund: boolean
     createdAt: Date
     updatedAt: Date
   }): PaymentMethodCatalogDto {
@@ -299,6 +424,8 @@ export class SalesChannelPaymentService {
       legacyEnumValue: row.legacyEnumValue,
       isSystem: row.isSystem,
       isActive: row.isActive,
+      requiresReference: row.requiresReference,
+      supportsRefund: row.supportsRefund,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     }
@@ -318,6 +445,8 @@ export class SalesChannelPaymentService {
       name: string
       nameAr: string | null
       legacyEnumValue: PaymentMethod
+      requiresReference: boolean
+      supportsRefund: boolean
     }
   }): SalesChannelPaymentMethodDto {
     return {
@@ -329,6 +458,8 @@ export class SalesChannelPaymentService {
       paymentMethodName: row.paymentMethod.name,
       paymentMethodNameAr: row.paymentMethod.nameAr,
       legacyEnumValue: row.paymentMethod.legacyEnumValue,
+      requiresReference: row.paymentMethod.requiresReference,
+      supportsRefund: row.paymentMethod.supportsRefund,
       isActive: row.isActive,
       priority: row.priority,
       createdAt: row.createdAt.toISOString(),
