@@ -469,7 +469,8 @@
     "minPricePromoInteraction": {
       "BLOCK_REQUIRE_APPROVAL": "Require Minimum Price Exception Approval",
       "CAP_AT_MINIMUM": "Cap Promo Discount at Floor",
-      "EXCLUDE_PROMO": "Exclude Ineligible Promotion"
+      "EXCLUDE_PROMO": "Exclude Ineligible Promotion",
+      "ALLOW_BELOW_MIN_WITH_PROMO": "Allow Promotions Below Minimum Price"
     },
     "freeItemMinPricePolicy": {
       "EXEMPT_APPROVED_PROMO": "Exempt Approved Gift Lines",

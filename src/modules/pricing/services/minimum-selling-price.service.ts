@@ -106,6 +106,7 @@ export interface ValidateNetSellingPriceResult {
     | 'APPROVED_EXCEPTION'
     | 'CAP_AT_MINIMUM'
     | 'EXCLUDE_PROMO'
+    | 'ALLOWED_PROMO_BELOW_MIN'
     | 'BLOCK_HARD'
   warnings: string[]
   requiresApproval: boolean
@@ -605,9 +606,56 @@ export class MinimumSellingPriceService {
       }
     }
 
+    const hasBundleFreeUnits =
+      input.bundleFreeQuantity != null && toDecimal(input.bundleFreeQuantity).greaterThan(0)
+
     const hasPromoDiscount =
       toDecimal(input.allocatedPromotionDiscountAmount ?? 0).greaterThan(0) ||
-      Boolean(input.isGiftLine)
+      Boolean(input.isGiftLine) ||
+      hasBundleFreeUnits
+
+    if (hasPromoDiscount && policy.minPricePromoInteraction === 'ALLOW_BELOW_MIN_WITH_PROMO') {
+      const prePromoNetUnitPricePreTax =
+        input.bundlePaidUnitPrice != null &&
+        input.bundlePaidQuantity != null &&
+        input.bundleFreeQuantity != null
+          ? allocateBundleNetUnitPrice({
+              paidUnitPrice: input.bundlePaidUnitPrice,
+              paidQuantity: input.bundlePaidQuantity,
+              freeQuantity: 0,
+              additionalDiscountAmount: input.allocatedOrderDiscountAmount ?? 0,
+            })
+          : calculateNetUnitSellingPricePreTax({
+              unitPrice: input.unitPrice,
+              quantity: input.quantity,
+              lineDiscountAmount: input.lineDiscountAmount,
+              allocatedOrderDiscountAmount: input.allocatedOrderDiscountAmount,
+              allocatedPromotionDiscountAmount: 0,
+              taxInclusive: input.taxInclusive,
+              taxRatePercent: input.taxRatePercent,
+            })
+
+      const prePromoFloorEval = evaluateMinimumPriceFloor(
+        prePromoNetUnitPricePreTax,
+        effectiveMin.effectiveMinimumPrice
+      )
+
+      if (!prePromoFloorEval.isViolation) {
+        return {
+          effectiveMinimumPrice: effectiveMin.effectiveMinimumPrice,
+          sourceScope: effectiveMin.sourceScope,
+          ruleId: effectiveMin.ruleId,
+          netUnitPricePreTax,
+          isViolation: true,
+          shortfallAmount: floorEval.shortfallAmount,
+          action: 'ALLOWED_PROMO_BELOW_MIN',
+          warnings: [
+            `Net unit price (${netUnitPricePreTax}) is below minimum selling price (${effectiveMin.effectiveMinimumPrice}) by ${floorEval.shortfallAmount}, allowed because promotion discount caused the shortfall (pre-promo price: ${prePromoNetUnitPricePreTax}).`,
+          ],
+          requiresApproval: false,
+        }
+      }
+    }
 
     if (hasPromoDiscount && !input.hasManualOverride) {
       if (policy.minPricePromoInteraction === 'CAP_AT_MINIMUM') {

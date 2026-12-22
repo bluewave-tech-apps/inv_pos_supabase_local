@@ -1554,6 +1554,7 @@ export class PosSalesService {
 
           // Minimum Selling Price protection (post-discount, pre-tax net unit price)
           let minPriceSnapshot: string | null = null;
+          let minPriceAuditMeta: PosJsonObject = {};
           const minProductId = itemRecord.productVariant?.productId?.toString();
           if (minProductId) {
             let minCheck: Awaited<
@@ -1578,6 +1579,17 @@ export class PosSalesService {
             }
             if (minCheck) {
               minPriceSnapshot = minCheck.effectiveMinimumPrice;
+              if (minCheck.action === 'ALLOWED_PROMO_BELOW_MIN') {
+                minPriceAuditMeta = {
+                  minimumSellingPriceCheck: {
+                    action: minCheck.action,
+                    effectiveMinimumPrice: minCheck.effectiveMinimumPrice,
+                    netUnitPricePreTax: minCheck.netUnitPricePreTax,
+                    shortfallAmount: minCheck.shortfallAmount,
+                    warnings: minCheck.warnings,
+                  },
+                };
+              }
               if (minCheck.action === 'BLOCK_MISSING' || minCheck.action === 'BLOCK_HARD') {
                 throw new Error(
                   minCheck.action === 'BLOCK_MISSING'
@@ -1639,6 +1651,7 @@ export class PosSalesService {
           const baseSnapshot = parseJsonObject(entry.resolvedSnapshot);
           const snapshotPayload: PosJsonObject = {
             ...baseSnapshot,
+            ...minPriceAuditMeta,
             priceSource: entry.resolvedPriceSource ?? itemInput.priceSource ?? null,
             manualPriceReason: itemInput.manualPriceReason ?? null,
             approvedByEmployeeId: validated.approvedByEmployeeId ?? itemInput.approvedByUserId ?? null,

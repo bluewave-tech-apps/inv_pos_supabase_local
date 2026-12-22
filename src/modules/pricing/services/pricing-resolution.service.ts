@@ -1149,7 +1149,7 @@ export class PricingResolutionService {
             ? 'APPROVAL_REQUIRED'
             : minRes.action === 'APPROVED_EXCEPTION'
               ? 'APPROVED'
-              : minRes.isViolation
+              : minRes.action === 'ALLOWED_PROMO_BELOW_MIN' || minRes.isViolation
                 ? 'WITHIN_LIMIT'
                 : 'NONE'
 

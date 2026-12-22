@@ -270,4 +270,155 @@ describe('US4: MinimumSellingPriceService (T044)', () => {
     expect(conflicts[0].effectiveMinimumPrice).toBe('900.0000')
     expect(conflicts[0].shortfallAmount).toBe('50.0000')
   })
+
+  it('handles ALLOW_BELOW_MIN_WITH_PROMO while still protecting against below-floor manual discounts and overrides', async () => {
+    const service = new MinimumSellingPriceService()
+
+    const mockSettings = (
+      minPricePromoInteraction: 'ALLOW_BELOW_MIN_WITH_PROMO' | 'BLOCK_REQUIRE_APPROVAL'
+    ) => {
+      vi.spyOn(prisma.pricingSetting, 'findUnique').mockResolvedValue({
+        missingMinPriceBehavior: 'ALLOW',
+        minPricePromoInteraction,
+        freeItemMinPricePolicy: 'EXEMPT_APPROVED_PROMO',
+      } as any)
+    }
+
+    const mockFloor = (requiresApprovalBelow: boolean, minSellingPrice = '250.0000') => {
+      vi.spyOn(prisma.minimumSellingPrice, 'findMany').mockResolvedValue([
+        {
+          id: 99n,
+          companyId: 1n,
+          productId: 500n,
+          productVariantId: null,
+          salesChannelId: null,
+          unitOfMeasureId: 1n,
+          currencyId: 1,
+          minSellingPrice,
+          allowVariantOverride: true,
+          requiresApprovalBelow,
+          effectiveFrom: new Date('2026-01-01'),
+          effectiveTo: null,
+          isActive: true,
+        },
+      ] as any)
+    }
+
+    // 1. INV-DAVIDOV-MD scenario: pre-promo price >= 250.0000, promo drops net to 227.8125
+    mockSettings('ALLOW_BELOW_MIN_WITH_PROMO')
+    mockFloor(false, '250.0000')
+    const promoAllowed = await service.validateNetSellingPrice({
+      companyId: '1',
+      productId: '500',
+      unitOfMeasureId: '1',
+      currencyId: 1,
+      unitPrice: '303.7500',
+      quantity: '1.0000',
+      allocatedPromotionDiscountAmount: '75.9375',
+    })
+    expect(promoAllowed.action).toBe('ALLOWED_PROMO_BELOW_MIN')
+    expect(promoAllowed.isViolation).toBe(true)
+    expect(promoAllowed.requiresApproval).toBe(false)
+    expect(promoAllowed.netUnitPricePreTax).toBe('227.8125')
+    expect(promoAllowed.shortfallAmount).toBe('22.1875')
+    expect(promoAllowed.warnings.length).toBeGreaterThan(0)
+
+    // 2. Manual discount alone pushes pre-promo price below 250.0000 + promo -> still blocked
+    mockSettings('ALLOW_BELOW_MIN_WITH_PROMO')
+    mockFloor(false, '250.0000')
+    const manualBelowBlocked = await service.validateNetSellingPrice({
+      companyId: '1',
+      productId: '500',
+      unitOfMeasureId: '1',
+      currencyId: 1,
+      unitPrice: '300.0000',
+      quantity: '1.0000',
+      lineDiscountAmount: '60.0000',
+      allocatedPromotionDiscountAmount: '15.0000',
+    })
+    expect(manualBelowBlocked.action).toBe('BLOCK_HARD')
+    expect(manualBelowBlocked.isViolation).toBe(true)
+
+    // 2b. Same manual-below case with requiresApprovalBelow=true -> APPROVAL_REQUIRED
+    mockFloor(true, '250.0000')
+    const manualBelowApproval = await service.validateNetSellingPrice({
+      companyId: '1',
+      productId: '500',
+      unitOfMeasureId: '1',
+      currencyId: 1,
+      unitPrice: '300.0000',
+      quantity: '1.0000',
+      lineDiscountAmount: '60.0000',
+      allocatedPromotionDiscountAmount: '15.0000',
+    })
+    expect(manualBelowApproval.action).toBe('APPROVAL_REQUIRED')
+    expect(manualBelowApproval.requiresApproval).toBe(true)
+
+    // 3. Valid manual price override above floor (260.0000 >= 250.0000) + promo -> allowed
+    mockSettings('ALLOW_BELOW_MIN_WITH_PROMO')
+    mockFloor(false, '250.0000')
+    const overrideAboveWithPromo = await service.validateNetSellingPrice({
+      companyId: '1',
+      productId: '500',
+      unitOfMeasureId: '1',
+      currencyId: 1,
+      unitPrice: '260.0000',
+      quantity: '1.0000',
+      allocatedPromotionDiscountAmount: '32.1875',
+      hasManualOverride: true,
+    })
+    expect(overrideAboveWithPromo.action).toBe('ALLOWED_PROMO_BELOW_MIN')
+    expect(overrideAboveWithPromo.requiresApproval).toBe(false)
+    expect(overrideAboveWithPromo.netUnitPricePreTax).toBe('227.8125')
+
+    // 4. Manual price override below floor (240.0000 < 250.0000) + promo -> still blocked
+    mockSettings('ALLOW_BELOW_MIN_WITH_PROMO')
+    mockFloor(false, '250.0000')
+    const overrideBelowWithPromo = await service.validateNetSellingPrice({
+      companyId: '1',
+      productId: '500',
+      unitOfMeasureId: '1',
+      currencyId: 1,
+      unitPrice: '240.0000',
+      quantity: '1.0000',
+      allocatedPromotionDiscountAmount: '12.1875',
+      hasManualOverride: true,
+    })
+    expect(overrideBelowWithPromo.action).toBe('BLOCK_HARD')
+    expect(overrideBelowWithPromo.isViolation).toBe(true)
+
+    // 5. BOGO / bundle: paid unit price >= floor, free unit drops effective price below floor -> allowed
+    mockSettings('ALLOW_BELOW_MIN_WITH_PROMO')
+    mockFloor(true, '900.0000')
+    const bogoAllowed = await service.validateNetSellingPrice({
+      companyId: '1',
+      productId: '500',
+      unitOfMeasureId: '1',
+      currencyId: 1,
+      unitPrice: '1200.0000',
+      quantity: '2.0000',
+      bundlePaidUnitPrice: '1200.0000',
+      bundlePaidQuantity: '1.0000',
+      bundleFreeQuantity: '1.0000',
+    })
+    expect(bogoAllowed.action).toBe('ALLOWED_PROMO_BELOW_MIN')
+    expect(bogoAllowed.netUnitPricePreTax).toBe('600.0000')
+    expect(bogoAllowed.shortfallAmount).toBe('300.0000')
+    expect(bogoAllowed.requiresApproval).toBe(false)
+
+    // 6. Existing BLOCK_REQUIRE_APPROVAL mode remains strict
+    mockSettings('BLOCK_REQUIRE_APPROVAL')
+    mockFloor(false, '250.0000')
+    const strictBlocked = await service.validateNetSellingPrice({
+      companyId: '1',
+      productId: '500',
+      unitOfMeasureId: '1',
+      currencyId: 1,
+      unitPrice: '303.7500',
+      quantity: '1.0000',
+      allocatedPromotionDiscountAmount: '75.9375',
+    })
+    expect(strictBlocked.action).toBe('BLOCK_HARD')
+    expect(strictBlocked.isViolation).toBe(true)
+  })
 })

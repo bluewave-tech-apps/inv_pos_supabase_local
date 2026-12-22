@@ -294,7 +294,12 @@ export const updateAdvancedPricingSettingsSchema = z.object({
     .optional(),
   missingMinPriceBehavior: z.enum(['ALLOW', 'WARN', 'BLOCK']).optional(),
   minPricePromoInteraction: z
-    .enum(['CAP_AT_MINIMUM', 'BLOCK_REQUIRE_APPROVAL', 'EXCLUDE_PROMO'])
+    .enum([
+      'CAP_AT_MINIMUM',
+      'BLOCK_REQUIRE_APPROVAL',
+      'EXCLUDE_PROMO',
+      'ALLOW_BELOW_MIN_WITH_PROMO',
+    ])
     .optional(),
   freeItemMinPricePolicy: z
     .enum(['EXEMPT_APPROVED_PROMO', 'BLOCK_REQUIRE_APPROVAL'])

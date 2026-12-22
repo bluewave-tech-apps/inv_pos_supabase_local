@@ -110,6 +110,9 @@ export function MinimumPricePoliciesTab({ hub }: { hub: SalesSettingsHubPayload 
                   <SelectItem value="EXCLUDE_PROMO">
                     {translateSalesEnum(t, 'minPricePromoInteraction', 'EXCLUDE_PROMO')}
                   </SelectItem>
+                  <SelectItem value="ALLOW_BELOW_MIN_WITH_PROMO">
+                    {translateSalesEnum(t, 'minPricePromoInteraction', 'ALLOW_BELOW_MIN_WITH_PROMO')}
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>

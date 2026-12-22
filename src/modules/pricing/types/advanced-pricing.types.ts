@@ -213,6 +213,7 @@ export type MinPricePromoInteraction =
   | 'CAP_AT_MINIMUM'
   | 'BLOCK_REQUIRE_APPROVAL'
   | 'EXCLUDE_PROMO'
+  | 'ALLOW_BELOW_MIN_WITH_PROMO'
 export type FreeItemMinPricePolicy = 'EXEMPT_APPROVED_PROMO' | 'BLOCK_REQUIRE_APPROVAL'
 export type DefaultRecalculationPolicy =
   | 'AUTO_RECALCULATE'

@@ -557,6 +557,17 @@ export class SalesOrderService {
                       : null,
                   pricingSnapshot: {
                     ...baseSnapshot,
+                    ...(minCheck?.action === 'ALLOWED_PROMO_BELOW_MIN'
+                      ? {
+                          minimumSellingPriceCheck: {
+                            action: minCheck.action,
+                            effectiveMinimumPrice: minCheck.effectiveMinimumPrice,
+                            netUnitPricePreTax: minCheck.netUnitPricePreTax,
+                            shortfallAmount: minCheck.shortfallAmount,
+                            warnings: minCheck.warnings,
+                          },
+                        }
+                      : {}),
                     skuSnapshot: invRec?.productVariant?.sku ?? invRec?.inventoryCode ?? null,
                     productNameSnapshot: invRec?.productVariant?.product?.name ?? null,
                     conversionFactor: l.conversionFactor ?? '1.000000',
