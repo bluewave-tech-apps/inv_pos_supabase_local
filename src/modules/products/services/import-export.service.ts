@@ -1,11 +1,22 @@
+import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/db/prisma'
-import type { ImportRow, ExecuteImport, ExportCatalogFilter } from '../schemas/import-export.schema'
+import type { ExecuteImport, ExportCatalogFilter } from '../schemas/import-export.schema'
 import type {
   DryRunValidationResultDto,
   BulkImportPreviewRowDto,
   ImportExecutionSummaryDto,
+  ExportCatalogResultDto,
+  ExportCatalogCountDto,
   ProductType,
 } from '../types/products.types'
+import {
+  formatCsvBoolean,
+  formatCsvProductStatus,
+  formatCsvProductType,
+  getCsvHeaderLabels,
+  normalizeCsvHeaderKey,
+  normalizeCsvProductType,
+} from '../utils/csv-headers'
 import { SkuGovernanceService } from './sku-governance.service'
 import { sanitizeSpreadsheetCell } from '@/modules/dashboard/export/csv-formatter'
 
@@ -50,7 +61,7 @@ export class ImportExportService {
 
     const headerLine = lines[0].replace(/^\uFEFF/, '')
     const headers = this.parseCsvLine(headerLine).map((h) =>
-      h.toLowerCase().replace(/[\s_-]+([a-z])/g, (_, c) => c.toUpperCase())
+      normalizeCsvHeaderKey(h),
     )
 
     const rows: Array<Record<string, string>> = []
@@ -113,7 +124,7 @@ export class ImportExportService {
       const nameAr = (row.namear || '').trim() || null
       const categoryCode = (row.categorycode || row.category || '').trim().toUpperCase()
       const brandCode = (row.brandcode || row.brand || '').trim().toUpperCase() || null
-      const productType = ((row.producttype || 'STOCKABLE').trim().toUpperCase()) as ProductType
+      const productType = normalizeCsvProductType(row.producttype || 'STOCKABLE')
       const primarySku = (row.primarysku || row.sku || '').trim().toUpperCase()
       const baseUomCode = (row.baseuomcode || row.uom || '').trim().toUpperCase()
 
@@ -304,48 +315,268 @@ export class ImportExportService {
   }
 
   /**
-   * Export product catalog to CSV format
+   * Resolve a list of category IDs to include all active descendant subcategories (cycle-safe BFS).
+   */
+  static async resolveDescendantCategoryIds(
+    companyId: bigint,
+    seedIds: bigint[],
+  ): Promise<bigint[]> {
+    if (seedIds.length === 0) return []
+
+    const categories = await prisma.productCategory.findMany({
+      where: { companyId, deletedAt: null, isActive: true },
+      select: { id: true, parentCategoryId: true },
+    })
+
+    const childrenByParent = new Map<string, bigint[]>()
+    for (const cat of categories) {
+      if (cat.parentCategoryId !== null) {
+        const parentKey = cat.parentCategoryId.toString()
+        const list = childrenByParent.get(parentKey)
+        if (list) {
+          list.push(cat.id)
+        } else {
+          childrenByParent.set(parentKey, [cat.id])
+        }
+      }
+    }
+
+    const visited = new Set<string>()
+    const queue: bigint[] = []
+
+    for (const id of seedIds) {
+      const key = id.toString()
+      if (!visited.has(key)) {
+        visited.add(key)
+        queue.push(id)
+      }
+    }
+
+    while (queue.length > 0) {
+      const current = queue.shift()
+      if (current === undefined) break
+      const children = childrenByParent.get(current.toString())
+      if (!children) continue
+      for (const childId of children) {
+        const key = childId.toString()
+        if (!visited.has(key)) {
+          visited.add(key)
+          queue.push(childId)
+        }
+      }
+    }
+
+    return Array.from(visited, (id) => BigInt(id))
+  }
+
+  /**
+   * Normalize merged legacy + multi-select export filter IDs.
+   */
+  static normalizeExportFilterIds(filter: ExportCatalogFilter): {
+    categoryIds: string[]
+    brandIds: string[]
+    includeSubcategories: boolean
+    includeUnbranded: boolean
+    includeExtendedFields: boolean
+    isAllMode: boolean
+  } {
+    const categoryIdSet = new Set<string>()
+    if (filter.categoryId) categoryIdSet.add(filter.categoryId)
+    if (filter.categoryIds) {
+      for (const id of filter.categoryIds) categoryIdSet.add(id)
+    }
+
+    const brandIdSet = new Set<string>()
+    if (filter.brandId) brandIdSet.add(filter.brandId)
+    if (filter.brandIds) {
+      for (const id of filter.brandIds) brandIdSet.add(id)
+    }
+
+    const isAllMode = filter.mode === 'ALL'
+
+    return {
+      categoryIds: isAllMode ? [] : Array.from(categoryIdSet),
+      brandIds: isAllMode ? [] : Array.from(brandIdSet),
+      includeSubcategories: filter.includeSubcategories ?? true,
+      includeUnbranded: isAllMode ? false : Boolean(filter.includeUnbranded),
+      includeExtendedFields: Boolean(filter.includeExtendedFields),
+      isAllMode,
+    }
+  }
+
+  /**
+   * Build a shared Prisma `where` clause used by both product count preview and export.
+   */
+  static async buildExportWhere(
+    companyId: bigint,
+    filter: ExportCatalogFilter,
+  ): Promise<{ where: Prisma.ProductWhereInput; resolvedCategoryCount: number }> {
+    const normalized = this.normalizeExportFilterIds(filter)
+
+    if (normalized.isAllMode) {
+      return {
+        where: { companyId, deletedAt: null },
+        resolvedCategoryCount: 0,
+      }
+    }
+
+    const andConditions: Prisma.ProductWhereInput[] = []
+    let resolvedCategoryCount = 0
+
+    if (normalized.categoryIds.length > 0) {
+      const seedIds = normalized.categoryIds.map((id) => BigInt(id))
+      const effectiveCategoryIds = normalized.includeSubcategories
+        ? await this.resolveDescendantCategoryIds(companyId, seedIds)
+        : seedIds
+      resolvedCategoryCount = effectiveCategoryIds.length
+      andConditions.push({
+        categoryId: { in: effectiveCategoryIds },
+      })
+    }
+
+    if (normalized.brandIds.length > 0 && normalized.includeUnbranded) {
+      andConditions.push({
+        OR: [
+          { brandId: { in: normalized.brandIds.map((id) => BigInt(id)) } },
+          { brandId: null },
+        ],
+      })
+    } else if (normalized.brandIds.length > 0) {
+      andConditions.push({
+        brandId: { in: normalized.brandIds.map((id) => BigInt(id)) },
+      })
+    } else if (normalized.includeUnbranded) {
+      andConditions.push({
+        brandId: null,
+      })
+    }
+
+    const where: Prisma.ProductWhereInput =
+      andConditions.length > 0
+        ? { companyId, deletedAt: null, AND: andConditions }
+        : { companyId, deletedAt: null }
+
+    return { where, resolvedCategoryCount }
+  }
+
+  /**
+   * Build a safe, descriptive CSV filename for the export scope.
+   */
+  static async buildExportFileName(
+    companyId: bigint,
+    filter: ExportCatalogFilter,
+  ): Promise<string> {
+    const dateStr = new Date().toISOString().split('T')[0]
+    const normalized = this.normalizeExportFilterIds(filter)
+    const slugify = (val: string) =>
+      val
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40) || 'selection'
+
+    const hasCategory = normalized.categoryIds.length > 0
+    const hasBrand = normalized.brandIds.length > 0
+    const hasUnbranded = normalized.includeUnbranded
+    const langSuffix = filter.headerLanguage ? `_${filter.headerLanguage}` : ''
+
+    if (normalized.isAllMode || (!hasCategory && !hasBrand && !hasUnbranded)) {
+      return `products_export_all${langSuffix}_${dateStr}.csv`
+    }
+
+    if (hasCategory && normalized.categoryIds.length === 1 && !hasBrand && !hasUnbranded) {
+      const cat = await prisma.productCategory.findFirst({
+        where: { companyId, id: BigInt(normalized.categoryIds[0]) },
+        select: { code: true },
+      })
+      const slug = slugify(cat?.code ?? normalized.categoryIds[0])
+      return `products_export_cat-${slug}${langSuffix}_${dateStr}.csv`
+    }
+
+    if (hasBrand && normalized.brandIds.length === 1 && !hasCategory && !hasUnbranded) {
+      const brand = await prisma.brand.findFirst({
+        where: { companyId, id: BigInt(normalized.brandIds[0]) },
+        select: { code: true },
+      })
+      const slug = slugify(brand?.code ?? normalized.brandIds[0])
+      return `products_export_brand-${slug}${langSuffix}_${dateStr}.csv`
+    }
+
+    if (hasUnbranded && !hasCategory && !hasBrand) {
+      return `products_export_unbranded${langSuffix}_${dateStr}.csv`
+    }
+
+    return `products_export_filtered${langSuffix}_${dateStr}.csv`
+  }
+
+  /**
+   * Count matching products for export preview using the exact same where-clause logic.
+   */
+  static async countExportProducts(
+    companyId: bigint,
+    filter: ExportCatalogFilter,
+  ): Promise<ExportCatalogCountDto> {
+    const { where, resolvedCategoryCount } = await this.buildExportWhere(companyId, filter)
+    const rowCount = await prisma.product.count({ where })
+    return { rowCount, resolvedCategoryCount }
+  }
+
+  /**
+   * Export product catalog to UTF-8 BOM CSV format with formula neutralization.
    */
   static async exportCatalog(
     companyId: bigint,
-    filter: ExportCatalogFilter
-  ): Promise<{ csvContent: string; rowCount: number }> {
+    filter: ExportCatalogFilter,
+  ): Promise<ExportCatalogResultDto> {
+    const { where } = await this.buildExportWhere(companyId, filter)
+    const includeExtended = Boolean(filter.includeExtendedFields)
+    const now = new Date()
+
     const products = await prisma.product.findMany({
-      where: {
-        companyId,
-        deletedAt: null,
-        categoryId: filter.categoryId ? BigInt(filter.categoryId) : undefined,
-        brandId: filter.brandId ? BigInt(filter.brandId) : undefined,
-      },
+      where,
       include: {
         category: { select: { code: true, name: true } },
         brand: { select: { code: true, name: true } },
         baseUom: { select: { code: true, name: true } },
+        ...(includeExtended
+          ? {
+              barcodes: {
+                where: { isActive: true, variantId: null },
+                select: { barcode: true, isPrimary: true },
+                orderBy: [{ isPrimary: 'desc' as const }, { id: 'asc' as const }],
+              },
+              defaultTax: {
+                select: {
+                  code: true,
+                  name: true,
+                  taxRates: {
+                    where: { isActive: true, effectiveFrom: { lte: now } },
+                    orderBy: { effectiveFrom: 'desc' as const },
+                    take: 1,
+                    select: { rate: true },
+                  },
+                },
+              },
+              storageCondition: { select: { name: true } },
+            }
+          : {}),
       },
       orderBy: { createdAt: 'desc' },
     })
 
-    const headers = [
-      'productCode',
-      'name',
-      'nameAr',
-      'categoryCode',
-      'categoryName',
-      'brandCode',
-      'brandName',
-      'productType',
-      'status',
-      'primarySku',
-      'baseUomCode',
-      'hasVariants',
-      'createdAt',
+    const headerLanguage = filter.headerLanguage
+    const headers = getCsvHeaderLabels(includeExtended, headerLanguage)
+
+    const csvCell = (val: unknown) =>
+      `"${sanitizeSpreadsheetCell(val).replace(/"/g, '""')}"`
+
+    const csvLines = [
+      headerLanguage
+        ? headers.map((h) => csvCell(h)).join(',')
+        : headers.join(','),
     ]
 
-    const csvLines = [headers.join(',')]
-
     for (const p of products) {
-      const csvCell = (val: unknown) =>
-        `"${sanitizeSpreadsheetCell(val).replace(/"/g, '""')}"`
       const row = [
         csvCell(p.productCode),
         csvCell(p.name),
@@ -354,19 +585,58 @@ export class ImportExportService {
         csvCell(p.category.name),
         csvCell(p.brand?.code || ''),
         csvCell(p.brand?.name || ''),
-        csvCell(p.productType),
-        csvCell(p.status),
+        csvCell(formatCsvProductType(p.productType, headerLanguage)),
+        csvCell(formatCsvProductStatus(p.status, headerLanguage)),
         csvCell(p.primarySku),
         csvCell(p.baseUom.code),
-        csvCell(p.hasVariants),
+        csvCell(formatCsvBoolean(p.hasVariants, headerLanguage)),
         csvCell(p.createdAt.toISOString()),
       ]
+
+      if (includeExtended) {
+        const ext = p as typeof p & {
+          barcodes?: Array<{ barcode: string; isPrimary: boolean }>
+          defaultTax?: {
+            code: string
+            name: string
+            taxRates: Array<{ rate: Prisma.Decimal }>
+          } | null
+          storageCondition?: { name: string } | null
+        }
+        const barcodes = ext.barcodes ?? []
+        const primaryBarcode =
+          barcodes.find((b) => b.isPrimary)?.barcode ?? barcodes[0]?.barcode ?? ''
+        const allBarcodes = barcodes.map((b) => b.barcode).join('|')
+        const taxRate = ext.defaultTax?.taxRates?.[0]?.rate?.toString() ?? ''
+
+        row.push(
+          csvCell(p.description || ''),
+          csvCell(primaryBarcode),
+          csvCell(allBarcodes),
+          csvCell(ext.defaultTax?.code || ''),
+          csvCell(ext.defaultTax?.name || ''),
+          csvCell(taxRate),
+          csvCell(ext.storageCondition?.name || ''),
+          csvCell(formatCsvBoolean(p.isFragile, headerLanguage)),
+          csvCell(formatCsvBoolean(p.requiresRefrigeration, headerLanguage)),
+          csvCell(p.minStorageTemp?.toString() ?? ''),
+          csvCell(p.maxStorageTemp?.toString() ?? ''),
+          csvCell(formatCsvBoolean(p.trackExpiration, headerLanguage)),
+          csvCell(formatCsvBoolean(p.trackBatchLot, headerLanguage)),
+          csvCell(formatCsvBoolean(p.trackSerialNumber, headerLanguage)),
+          csvCell(p.imageUrl || ''),
+        )
+      }
+
       csvLines.push(row.join(','))
     }
 
+    const fileName = await this.buildExportFileName(companyId, filter)
+
     return {
-      csvContent: csvLines.join('\n'),
+      csvContent: `\uFEFF${csvLines.join('\n')}`,
       rowCount: products.length,
+      fileName,
     }
   }
 }

@@ -18,16 +18,24 @@ import {
   useExecuteImport,
 } from '../hooks/useImportExport'
 import type { DryRunValidationResultDto } from '../types/products.types'
-import type { ImportRow } from '../schemas/import-export.schema'
+import {
+  type CsvLanguage,
+  buildCatalogImportTemplateCsv,
+} from '../utils/csv-headers'
+import { CsvLanguageToggle } from './CsvLanguageToggle'
 
 interface BulkImportWizardProps {
   onSuccess?: () => void
 }
 
 export function BulkImportWizard({ onSuccess }: BulkImportWizardProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const validateMutation = useValidateImportFile()
   const executeMutation = useExecuteImport()
+
+  const [templateLanguage, setTemplateLanguage] = useState<CsvLanguage>(() =>
+    i18n.language?.startsWith('ar') ? 'ar' : 'en',
+  )
 
   const [csvContent, setCsvContent] = useState<string>('')
   const [fileName, setFileName] = useState<string>('')
@@ -38,18 +46,23 @@ export function BulkImportWizard({ onSuccess }: BulkImportWizardProps) {
   const [generalError, setGeneralError] = useState<string | null>(null)
 
   const handleDownloadTemplate = () => {
-    const template = `productCode,name,nameAr,categoryCode,brandCode,productType,primarySku,baseUomCode
-PRD-SAMPLE-01,Sample Organic Coffee,قهوة عضوية عينة,BEVERAGES,ACME,STOCKABLE,SKU-COF-01,PCS
-PRD-SAMPLE-02,Sample Dark Chocolate,شوكولاتة داكنة عينة,SNACKS,,STOCKABLE,SKU-CHO-02,PCS`
+    const template = buildCatalogImportTemplateCsv(templateLanguage)
 
     const blob = new Blob([template], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.setAttribute('download', 'catalog_import_template.csv')
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
+    try {
+      const link = document.createElement('a')
+      link.href = url
+      link.setAttribute(
+        'download',
+        `catalog_import_template_${templateLanguage}.csv`,
+      )
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+    } finally {
+      URL.revokeObjectURL(url)
+    }
   }
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -71,7 +84,7 @@ PRD-SAMPLE-02,Sample Dark Chocolate,شوكولاتة داكنة عينة,SNACKS,
         setGeneralError(err?.message || t('products.bulkImport.errAnalyze'))
       }
     }
-    reader.readAsText(file)
+    reader.readAsText(file, 'UTF-8')
   }
 
   const handleExecute = async () => {
@@ -123,17 +136,24 @@ PRD-SAMPLE-02,Sample Dark Chocolate,شوكولاتة داكنة عينة,SNACKS,
   return (
     <div className="space-y-6">
       {/* Template Helper */}
-      <div className="flex items-center justify-between rounded-lg border bg-muted/20 p-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg border bg-muted/20 p-4">
         <div>
           <h4 className="text-sm font-semibold text-foreground">{t('products.bulkImport.templateTitle')}</h4>
           <p className="text-xs text-muted-foreground">
-            {t('products.bulkImport.templateDesc')}
+            {t('products.importExportPage.templateLanguageHint')}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={handleDownloadTemplate} className="gap-2">
-          <Download className="h-4 w-4" />
-          {t('products.bulkImport.downloadTemplate')}
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <CsvLanguageToggle
+            id="import-template-language-toggle"
+            value={templateLanguage}
+            onChange={setTemplateLanguage}
+          />
+          <Button variant="outline" size="sm" onClick={handleDownloadTemplate} className="gap-2">
+            <Download className="h-4 w-4" />
+            {t('products.bulkImport.downloadTemplate')}
+          </Button>
+        </div>
       </div>
 
       {generalError && (

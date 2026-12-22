@@ -1,7 +1,7 @@
 import React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Package, Layers, Tag, FileSpreadsheet, Plus } from "lucide-react";
+import { Package, Layers, Tag, FileSpreadsheet, Download, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProductCatalogTable } from "@/modules/products/components/ProductCatalogTable";
 
@@ -37,6 +37,12 @@ function ProductsListPage() {
             <Link to="/products/brands">
               <Tag className="h-4 w-4" aria-hidden="true" />
               {t("products.brandsBtn")}
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm" className="gap-2">
+            <Link to="/products/import-export" search={{ tab: "export" }}>
+              <Download className="h-4 w-4" aria-hidden="true" />
+              {t("products.exportBtn")}
             </Link>
           </Button>
           <Button asChild variant="outline" size="sm" className="gap-2">

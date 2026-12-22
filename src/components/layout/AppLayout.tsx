@@ -1,4 +1,5 @@
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
+import { getYear } from 'date-fns'
 import { motion } from 'framer-motion'
 import { Loader2, LogIn, ShieldAlert } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
@@ -25,6 +26,7 @@ interface AppLayoutProps {
 }
 
 export function AppLayout({ initialAuthenticated = false }: AppLayoutProps = {}) {
+  const year = getYear(new Date())
   const { t } = useTranslation(['auth', 'translation'])
   const navigate = useNavigate()
   const location = useRouterState({ select: (state) => state.location })
@@ -38,13 +40,10 @@ export function AppLayout({ initialAuthenticated = false }: AppLayoutProps = {})
   const pathname = location.pathname || '/'
   const isPublicAuth = isPublicAuthRoute(pathname)
   const isMinimalChrome = isMinimalChromeRoute(pathname)
-  const hasSettledUnauthenticated =
-    hasMounted && isHydrated && !isLoading && !isAuthenticated
+  const hasSettledUnauthenticated = hasMounted && isHydrated && !isLoading && !isAuthenticated
   const effectiveAuthenticated = hasSettledUnauthenticated
     ? false
-    : Boolean(
-        isAuthenticated || (initialAuthenticated && (!hasMounted || isLoading)),
-      )
+    : Boolean(isAuthenticated || (initialAuthenticated && (!hasMounted || isLoading)))
 
   const showAppChrome = effectiveAuthenticated && !isMinimalChrome
   const shouldBlurAndLock = !isPublicAuth && !effectiveAuthenticated
@@ -119,10 +118,7 @@ export function AppLayout({ initialAuthenticated = false }: AppLayoutProps = {})
         {/* Global Command Palette Search Dialog - Only mounted when authenticated on app routes */}
         {showAppChrome && (
           <div className="print:hidden">
-            <CommandSearchDialog
-              open={isCommandSearchOpen}
-              onOpenChange={setCommandSearchOpen}
-            />
+            <CommandSearchDialog open={isCommandSearchOpen} onOpenChange={setCommandSearchOpen} />
           </div>
         )}
 
@@ -185,7 +181,10 @@ export function AppLayout({ initialAuthenticated = false }: AppLayoutProps = {})
                     {t('auth:guard.lockedTitle', 'Authentication Required')}
                   </h2>
                   <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-primary-text" aria-hidden="true" />
+                    <Loader2
+                      className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-primary-text"
+                      aria-hidden="true"
+                    />
                     <span>
                       {isLoading || !isHydrated
                         ? t('auth:guard.verifyingSession', 'Verifying your active session...')
@@ -219,7 +218,9 @@ export function AppLayout({ initialAuthenticated = false }: AppLayoutProps = {})
         <footer className="border-t border-border bg-sidebar py-3 text-center text-xs text-muted-foreground transition-colors print:hidden">
           <div className="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-between gap-2 px-4 sm:px-6">
             <div>Bluewave Tech Apps &bull;</div>
-            <div className="font-mono text-[11px] text-muted-foreground">All rights reserved</div>
+            <div className="font-mono text-[11px] text-muted-foreground">
+              All rights reserved {year}
+            </div>
           </div>
         </footer>
       </div>

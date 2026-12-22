@@ -356,3 +356,14 @@ export interface ImportExecutionSummaryDto {
   failedCount: number
   durationMs: number
 }
+
+export interface ExportCatalogResultDto {
+  csvContent: string
+  rowCount: number
+  fileName: string
+}
+
+export interface ExportCatalogCountDto {
+  rowCount: number
+  resolvedCategoryCount: number
+}

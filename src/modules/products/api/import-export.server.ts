@@ -6,7 +6,12 @@ import {
 } from '../schemas/import-export.schema'
 import { ImportExportService } from '../services/import-export.service'
 import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
-import type { DryRunValidationResultDto, ImportExecutionSummaryDto } from '../types/products.types'
+import type {
+  DryRunValidationResultDto,
+  ImportExecutionSummaryDto,
+  ExportCatalogResultDto,
+  ExportCatalogCountDto,
+} from '../types/products.types'
 
 export const validateImportFileServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ValidateImportInputSchema.parse(data))
@@ -28,9 +33,19 @@ export const executeImportServerFn = createServerFn({ method: 'POST' })
     return ImportExportService.executeImport(companyId, employeeId, data)
   })
 
+export const countExportProductsServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => ExportCatalogFilterSchema.parse(data))
+  .handler(async ({ data }): Promise<ExportCatalogCountDto> => {
+    const { companyId } = await requireAuthenticatedContext({
+      requiredPermission: ['products.product.view', 'products.import'],
+      isMutation: false,
+    })
+    return ImportExportService.countExportProducts(companyId, data)
+  })
+
 export const exportCatalogServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ExportCatalogFilterSchema.parse(data))
-  .handler(async ({ data }): Promise<{ csvContent: string; rowCount: number }> => {
+  .handler(async ({ data }): Promise<ExportCatalogResultDto> => {
     const { companyId } = await requireAuthenticatedContext({
       requiredPermission: ['products.product.view', 'products.import'],
       isMutation: true,
