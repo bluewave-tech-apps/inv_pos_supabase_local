@@ -1,6 +1,7 @@
 import React from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useTranslation } from 'react-i18next'
 import { Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -27,6 +28,7 @@ export function SalesChannelSettingsForm({
   errorMessage,
   onSave,
 }: SalesChannelSettingsFormProps) {
+  const { t } = useTranslation('sales-channels')
   const form = useForm({
     resolver: zodResolver(UpsertSalesChannelSettingsContractSchema),
     defaultValues: {
@@ -46,9 +48,9 @@ export function SalesChannelSettingsForm({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">General Commercial Policies</CardTitle>
+        <CardTitle className="text-base">{t('core.settings.title')}</CardTitle>
         <CardDescription>
-          Control customer requirements, discounts, returns, backorders, and order value thresholds for this channel.
+          {t('core.settings.description')}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -71,37 +73,37 @@ export function SalesChannelSettingsForm({
           {[
             {
               key: 'allowGuestCheckout' as const,
-              title: 'Allow Guest Checkout',
-              desc: 'Permits anonymous orders without a registered customer record.',
+              titleKey: 'fields.allowGuestCheckout',
+              descKey: 'core.settings.toggles.allowGuestCheckout.description',
             },
             {
               key: 'requireCustomer' as const,
-              title: 'Require Identified Customer',
-              desc: 'Mandatory Customer Master link at checkout (mutually exclusive with guest checkout).',
+              titleKey: 'core.settings.toggles.requireCustomer.title',
+              descKey: 'core.settings.toggles.requireCustomer.description',
             },
             {
               key: 'allowDiscount' as const,
-              title: 'Allow Discounts & Coupons',
-              desc: 'Enables promotional rules and coupon application on this channel.',
+              titleKey: 'core.settings.toggles.allowDiscount.title',
+              descKey: 'core.settings.toggles.allowDiscount.description',
             },
             {
               key: 'allowReturns' as const,
-              title: 'Allow Returns',
-              desc: 'Enables SalesReturn creation attributed to this channel.',
+              titleKey: 'fields.allowReturns',
+              descKey: 'core.settings.toggles.allowReturns.description',
             },
             {
               key: 'allowBackorders' as const,
-              title: 'Allow Backorders',
-              desc: 'Allows confirming orders pending incoming replenishment (Central negative stock stays forbidden).',
+              titleKey: 'core.settings.toggles.allowBackorders.title',
+              descKey: 'core.settings.toggles.allowBackorders.description',
             },
           ].map((item) => (
             <div
               key={item.key}
-              className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-[#1e2638] p-3"
+              className="flex items-center justify-between rounded-lg border border-border p-3"
             >
               <div>
-                <div className="text-sm font-medium">{item.title}</div>
-                <div className="text-xs text-muted-foreground">{item.desc}</div>
+                <div className="text-sm font-medium">{t(item.titleKey)}</div>
+                <div className="text-xs text-muted-foreground">{t(item.descKey)}</div>
               </div>
               <Switch
                 disabled={!canUpdate}
@@ -121,7 +123,7 @@ export function SalesChannelSettingsForm({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="min-order">Minimum Order Amount</Label>
+              <Label htmlFor="min-order">{t('fields.minimumOrderAmount')}</Label>
               <Input
                 id="min-order"
                 disabled={!canUpdate}
@@ -130,11 +132,11 @@ export function SalesChannelSettingsForm({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="max-order">Maximum Order Amount</Label>
+              <Label htmlFor="max-order">{t('fields.maximumOrderAmount')}</Label>
               <Input
                 id="max-order"
                 disabled={!canUpdate}
-                placeholder="Unlimited"
+                placeholder={t('core.settings.unlimitedPlaceholder')}
                 {...form.register('maximumOrderAmount')}
               />
             </div>
@@ -143,8 +145,8 @@ export function SalesChannelSettingsForm({
           {canUpdate && (
             <div className="flex justify-end">
               <Button type="submit" disabled={isSaving}>
-                <Save className="h-4 w-4 mr-1.5" />
-                {isSaving ? 'Saving...' : 'Save Commercial Settings'}
+                <Save className="h-4 w-4 me-1.5" />
+                {isSaving ? t('core.actions.saving') : t('core.settings.saveButton')}
               </Button>
             </div>
           )}

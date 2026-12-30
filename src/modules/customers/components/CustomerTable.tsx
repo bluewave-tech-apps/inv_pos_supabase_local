@@ -144,25 +144,27 @@ export function CustomerTable({
       },
       {
         id: 'actions',
-        header: '',
+        header: t('actions.actions', 'Actions'),
         cell: ({ row }) => (
           <div className="flex items-center justify-end gap-1">
-            <Button variant="ghost" size="icon" asChild title="View details">
+            <Button variant="ghost" size="icon" asChild title={t('actions.view', 'View details')}>
               <Link
                 to="/customers/$customerId"
                 params={{ customerId: row.original.id }}
+                aria-label={`${t('actions.view', 'View')} ${row.original.displayName}`}
               >
-                <Eye className="h-4 w-4" />
+                <Eye className="h-4 w-4" aria-hidden="true" />
               </Link>
             </Button>
             {!row.original.isWalkin && row.original.status !== 'MERGED' && (
               <PermissionGate permission="customers.update">
-                <Button variant="ghost" size="icon" asChild title="Edit">
+                <Button variant="ghost" size="icon" asChild title={t('actions.edit', 'Edit')}>
                   <Link
                     to="/customers/$customerId/edit"
                     params={{ customerId: row.original.id }}
+                    aria-label={`${t('actions.edit', 'Edit')} ${row.original.displayName}`}
                   >
-                    <Pencil className="h-4 w-4" />
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 </Button>
               </PermissionGate>
@@ -227,13 +229,14 @@ export function CustomerTable({
         </Table>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <div>
           Showing {items.length === 0 ? 0 : (page - 1) * pageSize + 1}–
           {Math.min(page * pageSize, total)} of {total} customers
         </div>
         <div className="flex items-center gap-2">
           <Button
+            type="button"
             variant="outline"
             size="sm"
             disabled={page <= 1}
@@ -245,6 +248,7 @@ export function CustomerTable({
             Page {page} of {totalPages}
           </span>
           <Button
+            type="button"
             variant="outline"
             size="sm"
             disabled={page >= totalPages}

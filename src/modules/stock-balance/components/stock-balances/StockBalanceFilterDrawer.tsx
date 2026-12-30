@@ -429,14 +429,16 @@ export function StockBalanceFilterDrawer({
             <Badge
               key={chip.key}
               variant="secondary"
-              className="h-6 pl-2 pr-1 text-[11px] font-normal gap-1 bg-primary/10 text-foreground border border-primary/20"
+              className="h-6 ps-2 pe-1 text-[11px] font-normal gap-1 bg-primary/10 text-foreground border border-primary/20"
             >
               <span className="truncate max-w-[220px]">{chip.label}</span>
               <button
                 type="button"
                 onClick={chip.onClear}
                 className="rounded-full p-0.5 hover:bg-primary/20 transition-colors"
-                aria-label={`Remove ${chip.key} filter`}
+                aria-label={t('stockBalance.inTransit.chips.clearFilter', {
+                  label: chip.label,
+                })}
               >
                 <X className="w-3 h-3" />
               </button>

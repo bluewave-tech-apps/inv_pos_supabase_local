@@ -36,7 +36,7 @@ export const CustomerBalanceTable: React.FC<CustomerBalanceTableProps> = ({
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+        <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-muted-foreground">
           <tr>
             <th className="px-4 py-3">Customer</th>
             <th className="px-4 py-3 text-right">0–30 Days</th>
@@ -52,13 +52,13 @@ export const CustomerBalanceTable: React.FC<CustomerBalanceTableProps> = ({
         <tbody className="divide-y divide-slate-100">
           {loading ? (
             <tr>
-              <td colSpan={9} className="px-4 py-8 text-center text-slate-400">
+              <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">
                 Calculating aging balances...
               </td>
             </tr>
           ) : rows.length === 0 ? (
             <tr>
-              <td colSpan={9} className="px-4 py-8 text-center text-slate-400">
+              <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">
                 No customer accounts found.
               </td>
             </tr>
@@ -67,7 +67,7 @@ export const CustomerBalanceTable: React.FC<CustomerBalanceTableProps> = ({
               <tr key={row.customerId} className="hover:bg-slate-50">
                 <td className="px-4 py-3">
                   <div className="font-semibold text-slate-900">{row.customerName}</div>
-                  <div className="font-mono text-xs text-slate-500">{row.customerCode}</div>
+                  <div className="font-mono text-xs text-muted-foreground">{row.customerCode}</div>
                 </td>
                 <td className="px-4 py-3 text-right text-slate-700">
                   ${Number(row.aging.current_0_30).toFixed(2)}

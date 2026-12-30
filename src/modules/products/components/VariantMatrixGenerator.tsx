@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Sparkles, AlertCircle, Plus, Layers, Package, Check, X } from 'lucide-react'
 import {
   Dialog,
@@ -43,6 +44,7 @@ export function VariantMatrixGenerator({
   onOpenChange,
   onVariantsCreated,
 }: VariantMatrixGeneratorProps) {
+  const { t } = useTranslation()
   const { data: allAttributes = [] } = useAttributes()
   const {
     data: configuredAttributes = [],
@@ -155,14 +157,14 @@ export function VariantMatrixGenerator({
       setSelectedAttrToAdd('')
       refetchConfigured()
     } catch (err: any) {
-      setError(err?.message || 'Failed to attach dimension to product')
+      setError(err?.message || t('products.variantMatrix.errAttach'))
     }
   }
 
   const handleGeneratePreview = async () => {
     setError(null)
     if (selectedValueIds.size === 0) {
-      setError('Please select at least one attribute value to generate combinations')
+      setError(t('products.variantMatrix.errSelectValue'))
       return
     }
 
@@ -172,11 +174,11 @@ export function VariantMatrixGenerator({
         selectedAttributeValueIds: Array.from(selectedValueIds),
       })
       if (results.length === 0) {
-        setError('All combinations for the selected values already exist for this product')
+        setError(t('products.variantMatrix.errAllExist'))
       }
       setCombinations(results.map((r) => ({ ...r, selected: true })))
     } catch (err: any) {
-      setError(err?.message || 'Failed to generate preview combinations')
+      setError(err?.message || t('products.variantMatrix.errPreview'))
     }
   }
 
@@ -198,7 +200,7 @@ export function VariantMatrixGenerator({
     setError(null)
     const toCreate = combinations.filter((c) => c.selected)
     if (toCreate.length === 0) {
-      setError('Please select at least one combination to generate')
+      setError(t('products.variantMatrix.errSelectCombination'))
       return
     }
 
@@ -215,7 +217,7 @@ export function VariantMatrixGenerator({
       onVariantsCreated()
       onOpenChange(false)
     } catch (err: any) {
-      setError(err?.message || 'Failed to persist variants')
+      setError(err?.message || t('products.variantMatrix.errPersist'))
     }
   }
 
@@ -227,10 +229,10 @@ export function VariantMatrixGenerator({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-primary" />
-            Cartesian Variant Matrix Generator
+            {t('products.variantMatrix.title')}
           </DialogTitle>
           <DialogDescription>
-            Generate permutation matrices for this product based on its configured attribute specifications.
+            {t('products.variantMatrix.description')}
           </DialogDescription>
         </DialogHeader>
 
@@ -238,15 +240,15 @@ export function VariantMatrixGenerator({
         <div className="flex flex-wrap items-center gap-4 text-xs bg-muted/40 p-3 rounded-lg border">
           <div className="flex items-center gap-1.5 font-medium">
             <Package className="h-4 w-4 text-primary" />
-            <span>Product:</span>
+            <span>{t('products.variantMatrix.productLabel')}</span>
             <span className="font-semibold text-foreground">{productName}</span>
           </div>
           <div>
-            <span className="text-muted-foreground">Code: </span>
+            <span className="text-muted-foreground">{t('products.variantMatrix.codeLabel')} </span>
             <code className="font-mono font-semibold text-foreground">{productCode}</code>
           </div>
           <div>
-            <span className="text-muted-foreground">Primary SKU: </span>
+            <span className="text-muted-foreground">{t('products.variantMatrix.primarySkuLabel')} </span>
             <code className="font-mono font-semibold text-foreground">{primarySku}</code>
           </div>
         </div>
@@ -263,22 +265,27 @@ export function VariantMatrixGenerator({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h4 className="text-sm font-semibold text-foreground">
-                Step 1: Choose Attribute Values for {productName}
+                {t('products.variantMatrix.step1Title', { name: productName })}
               </h4>
               <p className="text-xs text-muted-foreground">
                 {configuredAttributes.length > 0
-                  ? 'Showing dimensions configured for this product. Select values to permute:'
-                  : 'Select attributes from catalog to attach to this product:'}
+                  ? t('products.variantMatrix.step1ConfiguredDesc')
+                  : t('products.variantMatrix.step1AllDesc')}
               </p>
             </div>
             <span className="text-xs font-medium text-muted-foreground">
-              {selectedValueIds.size} value{selectedValueIds.size === 1 ? '' : 's'} selected
+              {t(
+                selectedValueIds.size === 1
+                  ? 'products.variantMatrix.selectedValuesOne'
+                  : 'products.variantMatrix.selectedValuesOther',
+                { count: selectedValueIds.size }
+              )}
             </span>
           </div>
 
           {displayedAttributes.length === 0 ? (
             <div className="rounded border border-dashed p-6 text-center text-xs text-muted-foreground">
-              No attributes found in catalog. Create dimensions like Size or Color first in the Attribute Catalog.
+              {t('products.variantMatrix.noAttributes')}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -327,7 +334,7 @@ export function VariantMatrixGenerator({
           {remainingAttrOptions.length > 0 && (
             <div className="flex flex-col sm:flex-row items-center gap-2 pt-2 border-t text-xs">
               <span className="text-muted-foreground whitespace-nowrap">
-                Attach another dimension:
+                {t('products.variantMatrix.attachAnother')}
               </span>
               <div className="flex-1 w-full max-w-sm">
                 <Combobox
@@ -337,8 +344,8 @@ export function VariantMatrixGenerator({
                     setSelectedAttrToAdd(val)
                     if (val) handleAttachDimension(val)
                   }}
-                  placeholder="Select dimension to add..."
-                  searchPlaceholder="Search catalog..."
+                  placeholder={t('products.variantMatrix.attachPlaceholder')}
+                  searchPlaceholder={t('products.variantMatrix.attachSearch')}
                 />
               </div>
               <Button
@@ -350,7 +357,7 @@ export function VariantMatrixGenerator({
                 className="h-9 text-xs gap-1"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Attach
+                {t('products.variantMatrix.attachBtn')}
               </Button>
             </div>
           )}
@@ -361,8 +368,10 @@ export function VariantMatrixGenerator({
               onClick={handleGeneratePreview}
               disabled={selectedValueIds.size === 0 || generatePreviewMutation.isPending}
             >
-              <Sparkles className="mr-1.5 h-4 w-4" />
-              {generatePreviewMutation.isPending ? 'Calculating Permutations...' : 'Generate Matrix Combinations'}
+              <Sparkles className="me-1.5 h-4 w-4" />
+              {generatePreviewMutation.isPending
+                ? t('products.variantMatrix.calculating')
+                : t('products.variantMatrix.generateBtn')}
             </Button>
           </div>
         </div>
@@ -373,10 +382,10 @@ export function VariantMatrixGenerator({
             <div className="flex items-center justify-between">
               <div>
                 <h4 className="text-sm font-semibold">
-                  Step 2: Review & Customise Permutations ({combinations.length} total)
+                  {t('products.variantMatrix.step2Title', { count: combinations.length })}
                 </h4>
                 <p className="text-xs text-muted-foreground">
-                  Adjust codes or SKUs before batch creation.
+                  {t('products.variantMatrix.step2Desc')}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -386,7 +395,7 @@ export function VariantMatrixGenerator({
                   size="sm"
                   onClick={() => handleToggleAllCombinations(true)}
                 >
-                  Select All
+                  {t('products.variantMatrix.selectAll')}
                 </Button>
                 <Button
                   type="button"
@@ -394,20 +403,20 @@ export function VariantMatrixGenerator({
                   size="sm"
                   onClick={() => handleToggleAllCombinations(false)}
                 >
-                  Deselect All
+                  {t('products.variantMatrix.deselectAll')}
                 </Button>
               </div>
             </div>
 
             <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-b bg-muted/50 font-medium text-muted-foreground">
                   <tr>
-                    <th className="w-10 px-3 py-2 text-center">Use</th>
-                    <th className="px-3 py-2">Attributes</th>
-                    <th className="px-3 py-2">Variant Name</th>
-                    <th className="px-3 py-2">Variant Code</th>
-                    <th className="px-3 py-2">SKU</th>
+                    <th className="w-10 px-3 py-2 text-center">{t('products.variantMatrix.colUse')}</th>
+                    <th className="px-3 py-2">{t('products.variantMatrix.colAttributes')}</th>
+                    <th className="px-3 py-2">{t('products.variantMatrix.colVariantName')}</th>
+                    <th className="px-3 py-2">{t('products.variantMatrix.colVariantCode')}</th>
+                    <th className="px-3 py-2">{t('products.variantMatrix.colSku')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -481,7 +490,7 @@ export function VariantMatrixGenerator({
 
         <DialogFooter className="pt-4 border-t">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t('products.common.cancel')}
           </Button>
           <Button
             type="button"
@@ -489,8 +498,13 @@ export function VariantMatrixGenerator({
             onClick={handleSaveVariants}
           >
             {bulkCreateMutation.isPending
-              ? 'Creating Variants...'
-              : `Create ${selectedCount} Variant${selectedCount === 1 ? '' : 's'}`}
+              ? t('products.variantMatrix.creatingVariants')
+              : t(
+                  selectedCount === 1
+                    ? 'products.variantMatrix.createVariantsOne'
+                    : 'products.variantMatrix.createVariantsOther',
+                  { count: selectedCount }
+                )}
           </Button>
         </DialogFooter>
       </DialogContent>

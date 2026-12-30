@@ -6,6 +6,7 @@
  */
 
 import type { PermissionSensitivity } from '../types/rbac.types'
+import { NEW_DASHBOARD_PERMISSION_DEFINITIONS } from '@/modules/dashboard/permissions/dashboard-permissions'
 
 export interface CatalogPermission {
   key: string
@@ -28,6 +29,15 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     description: 'View executive KPIs, revenue numbers, and operational widgets',
     sensitivity: 'STANDARD',
   },
+  ...NEW_DASHBOARD_PERMISSION_DEFINITIONS.map((p) => ({
+    key: p.key,
+    moduleKey: 'dashboard',
+    resource: p.resource,
+    action: p.action,
+    displayName: p.displayName,
+    description: p.description,
+    sensitivity: p.sensitivity,
+  })),
 
   // --- PRODUCTS ---
   {
@@ -2149,6 +2159,15 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     sensitivity: 'STANDARD',
   },
   {
+    key: 'products.price_list.deactivate',
+    moduleKey: 'price_lists',
+    resource: 'price_list',
+    action: 'deactivate',
+    displayName: 'Disable Master Price List',
+    description: 'Disable an active master price list to exclude it from channel assignments and price resolution',
+    sensitivity: 'SENSITIVE',
+  },
+  {
     key: 'products.price_list.version.view',
     moduleKey: 'price_lists',
     resource: 'version',
@@ -2453,6 +2472,16 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
     displayName: 'Approve Promotion',
     description: 'Approve pending promotion version',
     sensitivity: 'SENSITIVE',
+  },
+  {
+    key: 'promotions.promotion.bypass_sod',
+    moduleKey: 'promotions',
+    resource: 'promotion',
+    action: 'bypass_sod',
+    displayName: 'Bypass Promotion Approval SoD',
+    description:
+      'Allow self-approval of promotion versions submitted by the same user and override Segregation of Duties',
+    sensitivity: 'CRITICAL',
   },
   {
     key: 'promotions.promotion.reject',
@@ -3008,6 +3037,70 @@ export const STANDARD_PERMISSIONS: CatalogPermission[] = [
   { key: 'fulfillment.pod.submit', moduleKey: 'fulfillment_delivery', resource: 'pod', action: 'submit', displayName: 'Submit Proof of Delivery', description: 'Upload recipient signatures, photos, OTP validation, or manual delivery sign-off', sensitivity: 'STANDARD' },
   { key: 'fulfillment.pod.view', moduleKey: 'fulfillment_delivery', resource: 'pod', action: 'view', displayName: 'View Proof of Delivery Media', description: 'Access private signed URLs to view customer delivery signatures and photos', sensitivity: 'STANDARD' },
   { key: 'shipment.goods_issue.post', moduleKey: 'fulfillment_delivery', resource: 'goods_issue', action: 'post', displayName: 'Post Shipment Goods Issue', description: 'Trigger central inventory balance deduction upon warehouse dispatch', sensitivity: 'SENSITIVE' },
+
+  // --- SALES SETTINGS, ADVANCED PRICING RULES & SALES CHANNELS (Feature 022) ---
+  { key: 'sales.settings.update', moduleKey: 'sales', resource: 'settings', action: 'update', displayName: 'Update Sales Settings', description: 'Update Sales Settings configuration across permitted tabs', sensitivity: 'CRITICAL' },
+  { key: 'sales.settings.general.manage', moduleKey: 'sales', resource: 'settings.general', action: 'manage', displayName: 'Manage General Sales Settings', description: 'Manage general sales, pricing recalculation, and commercial defaults', sensitivity: 'SENSITIVE' },
+  { key: 'sales.settings.channels.view', moduleKey: 'sales', resource: 'settings.channels', action: 'view', displayName: 'View Sales Channel Settings', description: 'View sales channel assignments and policies in Sales Settings', sensitivity: 'STANDARD' },
+  { key: 'sales.settings.channels.manage', moduleKey: 'sales', resource: 'settings.channels', action: 'manage', displayName: 'Manage Sales Channel Settings', description: 'Manage channel eligibility and settings in Sales Settings', sensitivity: 'SENSITIVE' },
+  { key: 'sales.settings.default_channel.manage', moduleKey: 'sales', resource: 'settings.default_channel', action: 'manage', displayName: 'Manage Default Sales Channels', description: 'Configure company, role, and user default sales channels', sensitivity: 'SENSITIVE' },
+  { key: 'sales.settings.pricing.manage', moduleKey: 'sales', resource: 'settings.pricing', action: 'manage', displayName: 'Manage Pricing Engine Settings', description: 'Manage centralized pricing engine configuration', sensitivity: 'CRITICAL' },
+  { key: 'sales.settings.override_limits.manage', moduleKey: 'sales', resource: 'settings.override_limits', action: 'manage', displayName: 'Manage Price Override Policies', description: 'Configure multi-scope price override limits and hard caps', sensitivity: 'CRITICAL' },
+  { key: 'sales.settings.minimum_price.manage', moduleKey: 'sales', resource: 'settings.minimum_price', action: 'manage', displayName: 'Manage Minimum Price Policies', description: 'Configure minimum selling price enforcement and promotion floor policies', sensitivity: 'CRITICAL' },
+  { key: 'sales.settings.customer_pricing.manage', moduleKey: 'sales', resource: 'settings.customer_pricing', action: 'manage', displayName: 'Manage Customer Pricing Settings', description: 'Configure customer-specific pricing behavior and approval rules', sensitivity: 'SENSITIVE' },
+  { key: 'sales.settings.promotions.manage', moduleKey: 'sales', resource: 'settings.promotions', action: 'manage', displayName: 'Manage Promotion Pricing Settings', description: 'Configure promotion channel and minimum-price interaction settings', sensitivity: 'SENSITIVE' },
+  { key: 'sales.settings.approvals.manage', moduleKey: 'sales', resource: 'settings.approvals', action: 'manage', displayName: 'Manage Pricing Approval Rules', description: 'Configure pricing override and minimum-price exception approval rules', sensitivity: 'CRITICAL' },
+  { key: 'sales.channels.assign_users', moduleKey: 'sales_channels', resource: 'channels', action: 'assign_users', displayName: 'Assign User Sales Channels', description: 'Assign default and allowed sales channels to users', sensitivity: 'SENSITIVE' },
+  { key: 'sales.channels.assign_roles', moduleKey: 'sales_channels', resource: 'channels', action: 'assign_roles', displayName: 'Assign Role Sales Channels', description: 'Assign default and allowed sales channels and priority to roles', sensitivity: 'SENSITIVE' },
+  { key: 'sales.pricing.view', moduleKey: 'price_lists', resource: 'pricing', action: 'view', displayName: 'View Pricing Rules', description: 'View pricing rules, effective limits, and resolved price sources', sensitivity: 'STANDARD' },
+  { key: 'sales.pricing.resolve', moduleKey: 'price_lists', resource: 'pricing', action: 'resolve', displayName: 'Resolve Centralized Pricing', description: 'Execute centralized pricing engine resolution and previews', sensitivity: 'STANDARD' },
+  { key: 'sales.pricing.customer_specific.view', moduleKey: 'price_lists', resource: 'customer_specific', action: 'view', displayName: 'View Customer Pricing Rules', description: 'View customer-specific and customer-group negotiated pricing rules', sensitivity: 'STANDARD' },
+  { key: 'sales.pricing.customer_specific.create', moduleKey: 'price_lists', resource: 'customer_specific', action: 'create', displayName: 'Create Customer Pricing Rules', description: 'Create customer-specific and customer-group pricing rules', sensitivity: 'ELEVATED' },
+  { key: 'sales.pricing.customer_specific.update', moduleKey: 'price_lists', resource: 'customer_specific', action: 'update', displayName: 'Update Customer Pricing Rules', description: 'Modify customer-specific and customer-group pricing rules', sensitivity: 'ELEVATED' },
+  { key: 'sales.pricing.customer_specific.delete', moduleKey: 'price_lists', resource: 'customer_specific', action: 'delete', displayName: 'Deactivate Customer Pricing Rules', description: 'Deactivate or remove customer-specific pricing rules', sensitivity: 'SENSITIVE' },
+  { key: 'sales.pricing.override', moduleKey: 'sales', resource: 'pricing', action: 'override', displayName: 'Apply Manual Price Override', description: 'Apply manual unit price override within authorized policy limits', sensitivity: 'SENSITIVE' },
+  { key: 'sales.pricing.override_request', moduleKey: 'sales', resource: 'pricing', action: 'override_request', displayName: 'Request Price Override Approval', description: 'Submit line-bound price override approval requests above policy limits', sensitivity: 'STANDARD' },
+  { key: 'sales.pricing.override_approve', moduleKey: 'sales', resource: 'pricing', action: 'override_approve', displayName: 'Approve Price Override Requests', description: 'Approve pending line-bound manual price override requests', sensitivity: 'CRITICAL' },
+  { key: 'sales.pricing.override_reject', moduleKey: 'sales', resource: 'pricing', action: 'override_reject', displayName: 'Reject Price Override Requests', description: 'Reject pending manual price override requests', sensitivity: 'SENSITIVE' },
+  { key: 'sales.pricing.minimum_price.view', moduleKey: 'price_lists', resource: 'minimum_price', action: 'view', displayName: 'View Minimum Selling Prices', description: 'View product, variant, and channel minimum selling price floors', sensitivity: 'STANDARD' },
+  { key: 'sales.pricing.minimum_price.manage', moduleKey: 'price_lists', resource: 'minimum_price', action: 'manage', displayName: 'Manage Minimum Selling Prices', description: 'Create and update product, variant, and channel minimum selling prices', sensitivity: 'CRITICAL' },
+  { key: 'sales.pricing.minimum_price.override', moduleKey: 'sales', resource: 'minimum_price', action: 'override', displayName: 'Approve Minimum Price Exceptions', description: 'Approve or authorize below-minimum selling price exceptions', sensitivity: 'CRITICAL' },
+  { key: 'sales.pricing.audit.view', moduleKey: 'sales', resource: 'pricing_audit', action: 'view', displayName: 'View Price Change Audit Log', description: 'View immutable price change and approval audit history', sensitivity: 'SENSITIVE' },
+  { key: 'sales.pricing.audit.export', moduleKey: 'sales', resource: 'pricing_audit', action: 'export', displayName: 'Export Price Change Audit Log', description: 'Export immutable price change audit history to CSV or Excel', sensitivity: 'CRITICAL' },
+  { key: 'sales.promotions.channels.view', moduleKey: 'promotions', resource: 'channels', action: 'view', displayName: 'View Promotion Channel Eligibility', description: 'View allowed and excluded sales channels on promotions', sensitivity: 'STANDARD' },
+  { key: 'sales.promotions.channels.manage', moduleKey: 'promotions', resource: 'channels', action: 'manage', displayName: 'Manage Promotion Channel Eligibility', description: 'Configure allowed and excluded sales channels on promotions', sensitivity: 'ELEVATED' },
+  { key: 'users.sales_channel.manage', moduleKey: 'security', resource: 'users.sales_channel', action: 'manage', displayName: 'Manage User Sales Channels', description: 'Manage user-level default and allowed sales channels', sensitivity: 'SENSITIVE' },
+  { key: 'roles.sales_channel.manage', moduleKey: 'security', resource: 'roles.sales_channel', action: 'manage', displayName: 'Manage Role Sales Channels', description: 'Manage role-level default sales channel, priority, and allowed channels', sensitivity: 'SENSITIVE' },
+  { key: 'users.pricing_policy.manage', moduleKey: 'security', resource: 'users.pricing_policy', action: 'manage', displayName: 'Manage User Pricing Override Limits', description: 'Manage user-level price override limit policies', sensitivity: 'CRITICAL' },
+  { key: 'roles.pricing_policy.manage', moduleKey: 'security', resource: 'roles.pricing_policy', action: 'manage', displayName: 'Manage Role Pricing Override Limits', description: 'Manage role-level price override limit policies', sensitivity: 'CRITICAL' },
+
+  // --- CENTRALIZED TAX MANAGEMENT MODULE (Feature 023) ---
+  { key: 'taxes.view', moduleKey: 'taxes', resource: 'taxes', action: 'view', displayName: 'View Taxes', description: 'View company tax definitions and details', sensitivity: 'STANDARD' },
+  { key: 'taxes.create', moduleKey: 'taxes', resource: 'taxes', action: 'create', displayName: 'Create Taxes', description: 'Create company percentage or fixed tax definitions', sensitivity: 'ELEVATED' },
+  { key: 'taxes.update', moduleKey: 'taxes', resource: 'taxes', action: 'update', displayName: 'Update Taxes', description: 'Modify company tax definitions', sensitivity: 'ELEVATED' },
+  { key: 'taxes.deactivate', moduleKey: 'taxes', resource: 'taxes', action: 'deactivate', displayName: 'Deactivate Taxes', description: 'Deactivate company taxes without deleting historical references', sensitivity: 'SENSITIVE' },
+  { key: 'tax_rates.view', moduleKey: 'taxes', resource: 'tax_rates', action: 'view', displayName: 'View Tax Rates', description: 'View effective-dated tax rate history', sensitivity: 'STANDARD' },
+  { key: 'tax_rates.create', moduleKey: 'taxes', resource: 'tax_rates', action: 'create', displayName: 'Create Tax Rates', description: 'Add effective-dated percentage or fixed tax rates', sensitivity: 'ELEVATED' },
+  { key: 'tax_rates.update', moduleKey: 'taxes', resource: 'tax_rates', action: 'update', displayName: 'Update Tax Rates', description: 'Modify or deactivate tax rate history entries', sensitivity: 'SENSITIVE' },
+  { key: 'tax_groups.view', moduleKey: 'taxes', resource: 'tax_groups', action: 'view', displayName: 'View Tax Groups', description: 'View reusable company tax groups', sensitivity: 'STANDARD' },
+  { key: 'tax_groups.manage', moduleKey: 'taxes', resource: 'tax_groups', action: 'manage', displayName: 'Manage Tax Groups', description: 'Create and update tax groups and tax sequences', sensitivity: 'ELEVATED' },
+  { key: 'tax_rules.view', moduleKey: 'taxes', resource: 'tax_rules', action: 'view', displayName: 'View Tax Rules', description: 'View conditional tax rules and evaluation priorities', sensitivity: 'STANDARD' },
+  { key: 'tax_rules.create', moduleKey: 'taxes', resource: 'tax_rules', action: 'create', displayName: 'Create Tax Rules', description: 'Create conditional tax rules', sensitivity: 'ELEVATED' },
+  { key: 'tax_rules.update', moduleKey: 'taxes', resource: 'tax_rules', action: 'update', displayName: 'Update Tax Rules', description: 'Modify conditional tax rules', sensitivity: 'ELEVATED' },
+  { key: 'tax_rules.approve', moduleKey: 'taxes', resource: 'tax_rules', action: 'approve', displayName: 'Approve Tax Rules', description: 'Approve or reject pending conditional tax rules', sensitivity: 'CRITICAL' },
+  { key: 'tax_assignments.view', moduleKey: 'taxes', resource: 'tax_assignments', action: 'view', displayName: 'View Tax Assignments', description: 'View product and variant tax assignments and inheritance', sensitivity: 'STANDARD' },
+  { key: 'tax_assignments.manage', moduleKey: 'taxes', resource: 'tax_assignments', action: 'manage', displayName: 'Manage Tax Assignments', description: 'Assign taxes and tax groups to products and configure variant overrides', sensitivity: 'ELEVATED' },
+  { key: 'tax_exemptions.view', moduleKey: 'taxes', resource: 'tax_exemptions', action: 'view', displayName: 'View Tax Exemptions', description: 'View customer and customer-group tax exemption certificates', sensitivity: 'STANDARD' },
+  { key: 'tax_exemptions.manage', moduleKey: 'taxes', resource: 'tax_exemptions', action: 'manage', displayName: 'Manage Tax Exemptions', description: 'Create and update customer tax exemption requests', sensitivity: 'SENSITIVE' },
+  { key: 'tax_exemptions.approve', moduleKey: 'taxes', resource: 'tax_exemptions', action: 'approve', displayName: 'Approve Tax Exemptions', description: 'Approve, reject, or revoke customer tax exemptions', sensitivity: 'CRITICAL' },
+  { key: 'tax_settings.view', moduleKey: 'taxes', resource: 'tax_settings', action: 'view', displayName: 'View Tax Settings', description: 'View company tax calculation, rounding, and override defaults', sensitivity: 'STANDARD' },
+  { key: 'tax_settings.update', moduleKey: 'taxes', resource: 'tax_settings', action: 'update', displayName: 'Update Tax Settings', description: 'Modify company-level tax calculation and governance settings', sensitivity: 'CRITICAL' },
+  { key: 'taxes.calculate', moduleKey: 'taxes', resource: 'taxes', action: 'calculate', displayName: 'Calculate Taxes', description: 'Invoke centralized tax resolution and calculation engine', sensitivity: 'STANDARD' },
+  { key: 'tax_override.request', moduleKey: 'taxes', resource: 'tax_override', action: 'request', displayName: 'Request Tax Override', description: 'Request manual tax override approval on POS or sales order lines', sensitivity: 'SENSITIVE' },
+  { key: 'tax_override.approve', moduleKey: 'taxes', resource: 'tax_override', action: 'approve', displayName: 'Approve Tax Override', description: 'Approve or reject manual tax override requests', sensitivity: 'CRITICAL' },
+  { key: 'tax_reports.view', moduleKey: 'taxes', resource: 'tax_reports', action: 'view', displayName: 'View Tax Reports', description: 'View company tax summary, breakdown, and reconciliation reports', sensitivity: 'STANDARD' },
+  { key: 'tax_reports.export', moduleKey: 'taxes', resource: 'tax_reports', action: 'export', displayName: 'Export Tax Reports', description: 'Export tax reports to CSV or Excel', sensitivity: 'SENSITIVE' },
+  { key: 'tax_audit.view', moduleKey: 'taxes', resource: 'tax_audit', action: 'view', displayName: 'View Tax Audit History', description: 'View immutable tax configuration, exemption, and override audit logs', sensitivity: 'SENSITIVE' },
 ]
 
 

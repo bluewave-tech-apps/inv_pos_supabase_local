@@ -5,8 +5,10 @@
 
 import { prisma } from '@/lib/db/prisma'
 import { Prisma } from '@/generated/prisma/client'
+import { ACTIVE_NON_DELETED_WAREHOUSE_WHERE } from '@/modules/warehouse/utils/warehouse-filters'
 import type {
   AssignWarehouseInput,
+  AssignableWarehouseOptionDTO,
   UpdateAssignmentCapabilitiesInput,
   SetDefaultSourcesInput,
   ReviewAssignmentInput,
@@ -14,6 +16,27 @@ import type {
 } from '../types/store-warehouse.types'
 
 export class StoreWarehousesService {
+  /**
+   * List active, non-deleted warehouses available for store assignment
+   */
+  static async listAssignableWarehouses(): Promise<AssignableWarehouseOptionDTO[]> {
+    const warehouses = await prisma.warehouse.findMany({
+      where: ACTIVE_NON_DELETED_WAREHOUSE_WHERE,
+      include: { branch: true },
+      orderBy: { name: 'asc' },
+    })
+
+    return warehouses.map((w) => ({
+      id: w.id.toString(),
+      warehouseCode: w.warehouseCode,
+      name: w.name,
+      isCentral: Boolean(w.isCentral),
+      branchId: w.branchId.toString(),
+      branchCode: w.branch?.branchCode ?? '',
+      branchName: w.branch?.name ?? 'Branch',
+    }))
+  }
+
   /**
    * Assign a warehouse to a store with capabilities and routing priority
    */
@@ -32,19 +55,19 @@ export class StoreWarehousesService {
       throw new Error(`Store with ID ${input.storeId} not found`)
     }
 
-    // 2. Verify Warehouse exists
+    // 2. Verify Warehouse exists and is active/non-deleted
     const warehouse = await prisma.warehouse.findUnique({
       where: { id: warehouseBigInt },
       include: { branch: true, warehouseStatus: true },
     })
-    if (!warehouse) {
+    if (!warehouse || warehouse.deletedAt) {
       throw new Error(`Warehouse with ID ${input.warehouseId} not found`)
     }
     if (!warehouse.warehouseStatus.isActive) {
       throw new Error(`Cannot assign inactive warehouse "${warehouse.name}"`)
     }
 
-    // 3. Check for existing assignment
+    // 3. Check for existing assignment (reject active duplicates; reactivate inactive links)
     const existing = await prisma.storeWarehouse.findUnique({
       where: {
         storeId_warehouseId: {
@@ -53,7 +76,7 @@ export class StoreWarehousesService {
         },
       },
     })
-    if (existing) {
+    if (existing && existing.isActive) {
       throw new Error(`Warehouse "${warehouse.name}" is already assigned to this store`)
     }
 
@@ -73,7 +96,7 @@ export class StoreWarehousesService {
     // Same-branch warehouse -> Auto-Approved
     // Central or Cross-Branch warehouse -> Requires Approval (PENDING)
     const isSameBranch = warehouse.branchId === store.branchId
-    let approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED' = isSameBranch ? 'APPROVED' : 'PENDING'
+    const approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED' = isSameBranch ? 'APPROVED' : 'PENDING'
 
     // If Central Warehouse, verify service authorization for this branch
     if (warehouse.isCentral && !isSameBranch) {
@@ -93,8 +116,63 @@ export class StoreWarehousesService {
       }
     }
 
-    // 6. Persist assignment in database
+    // 6. Persist or reactivate assignment in database
     const assignment = await prisma.$transaction(async (tx) => {
+      if (existing) {
+        const reactivated = await tx.storeWarehouse.update({
+          where: { id: existing.id },
+          data: {
+            canSell: input.canSell ?? true,
+            canFulfill: input.canFulfill ?? true,
+            canReplenish: input.canReplenish ?? true,
+            canReceiveReturns: input.canReceiveReturns ?? true,
+            isDefaultSalesSource: false,
+            isDefaultFulfillmentSource: false,
+            isDefaultReplenishmentSource: false,
+            priority,
+            approvalStatus,
+            approvedById: isSameBranch && actorEmployeeId ? actorEmployeeId : null,
+            approvedAt: isSameBranch ? new Date() : null,
+            rejectionReason: null,
+            effectiveFrom,
+            effectiveTo,
+            isActive: true,
+            updatedById: actorEmployeeId || null,
+          },
+          include: {
+            store: { include: { branch: true } },
+            warehouse: { include: { branch: true } },
+            approvedBy: true,
+          },
+        })
+
+        await tx.securityAuditLog.create({
+          data: {
+            actorEmployeeId: actorEmployeeId || null,
+            eventType: 'STORE_WAREHOUSE_REACTIVATED',
+            targetEntityType: 'STORE_WAREHOUSE',
+            targetEntityId: reactivated.id,
+            oldValues: {
+              isActive: existing.isActive,
+              approvalStatus: existing.approvalStatus,
+              priority: existing.priority,
+            },
+            newValues: {
+              storeId: reactivated.storeId,
+              warehouseId: reactivated.warehouseId.toString(),
+              approvalStatus: reactivated.approvalStatus,
+              priority: reactivated.priority,
+              isActive: true,
+            },
+            reason: isSameBranch
+              ? 'Deactivated local branch warehouse assignment reactivated and auto-approved'
+              : 'Deactivated cross-branch warehouse assignment reactivated and submitted for approval',
+          },
+        })
+
+        return reactivated
+      }
+
       const created = await tx.storeWarehouse.create({
         data: {
           storeId: input.storeId,

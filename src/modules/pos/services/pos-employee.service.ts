@@ -508,6 +508,7 @@ export class PosEmployeeService {
    */
   async verifyOperatorPin(params: {
     companyId: string | bigint
+    requesterEmployeeId?: string | bigint | null
     data: unknown
   }) {
     const companyId = BigInt(String(params.companyId))
@@ -533,6 +534,44 @@ export class PosEmployeeService {
       validated.purpose
     )
 
+    let approvalId: string | null = null
+    if (isSupervisorOverride && result.verified) {
+      const terminal = await prisma.posTerminal.findFirst({
+        where: { id: validated.terminalId, companyId },
+        select: { id: true, branchId: true, storeId: true },
+      })
+      if (!terminal) {
+        throw new Error(`POS Terminal #${validated.terminalId} not found.`)
+      }
+      const requesterId = params.requesterEmployeeId
+        ? BigInt(String(params.requesterEmployeeId))
+        : empId
+      const now = new Date()
+      const approval = await prisma.posActionApproval.create({
+        data: {
+          companyId,
+          branchId: terminal.branchId,
+          storeId: terminal.storeId,
+          posTerminalId: terminal.id,
+          operationType: validated.operationType ?? 'PRICE_OVERRIDE',
+          referenceEntityType: 'POS_OVERRIDE',
+          referenceEntityId: terminal.id,
+          requestedByEmployeeId: requesterId,
+          approverEmployeeId: empId,
+          inventoryItemId: validated.inventoryItemId
+            ? BigInt(validated.inventoryItemId)
+            : null,
+          status: 'APPROVED',
+          reason: validated.reason || 'Supervisor PIN override verified',
+          decisionNotes: 'Inline Supervisor PIN Override verified',
+          decidedAt: now,
+          expiresAt: new Date(now.getTime() + 15 * 60 * 1000),
+        },
+        select: { id: true },
+      })
+      approvalId = approval.id
+    }
+
     const emp = await prisma.employee.findUnique({
       where: { id: empId },
       select: { firstName: true, lastName: true, employeeNumber: true },
@@ -540,6 +579,7 @@ export class PosEmployeeService {
 
     return {
       ...result,
+      approvalId,
       employeeName: emp ? `${emp.firstName} ${emp.lastName}`.trim() : validated.employeeId,
       employeeNumber: emp?.employeeNumber ?? null,
     }

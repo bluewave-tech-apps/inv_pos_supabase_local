@@ -31,44 +31,48 @@ export const getWarehouseSettingsServerFn = createServerFn({ method: 'GET' })
 export const assignWarehouseServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => AssignWarehouseItemSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.warehouses.assign',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return assignWarehouseToItem(ctx.companyId, data, ctx.employeeId)
   })
 
 export const updateWarehouseCapabilitiesServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => UpdateWarehouseCapabilitiesSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.warehouses.assign',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return updateWarehouseCapabilities(ctx.companyId, data, ctx.employeeId)
   })
 
 export const setDefaultWarehouseServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => SetDefaultWarehouseSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.warehouses.assign',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return setDefaultWarehouseForItem(ctx.companyId, data, ctx.employeeId)
   })
 
 export const removeWarehouseAssignmentServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => RemoveWarehouseAssignmentSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.warehouses.assign',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return removeWarehouseAssignment(
       ctx.companyId,
       BigInt(data.assignmentId),

@@ -41,7 +41,7 @@ export function RefundApprovalPage({ refundId }: { refundId: string }) {
 
   if (isLoading || !refund) {
     return (
-      <div className="py-10 text-center text-sm text-slate-500">
+      <div className="py-10 text-center text-sm text-muted-foreground">
         {t('common.loading', 'Loading...')}
       </div>
     )
@@ -72,7 +72,7 @@ export function RefundApprovalPage({ refundId }: { refundId: string }) {
       })
       void navigate({ to: '/refunds/$refundId', params: { refundId } })
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Approval failed')
+      setErrorMsg(e instanceof Error ? e.message : t('errors.approvalFailed', 'Approval failed'))
     }
   }
 
@@ -86,7 +86,7 @@ export function RefundApprovalPage({ refundId }: { refundId: string }) {
       await rejectMutation.mutateAsync({ reason: comments.trim() })
       void navigate({ to: '/refunds/$refundId', params: { refundId } })
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Rejection failed')
+      setErrorMsg(e instanceof Error ? e.message : t('errors.rejectionFailed', 'Rejection failed'))
     }
   }
 
@@ -95,7 +95,7 @@ export function RefundApprovalPage({ refundId }: { refundId: string }) {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold font-mono">{refund.refundNumber}</h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-muted-foreground">
             {t(
               'pages.approvalSubtitle',
               'Supervisor multi-level authorization and Segregation of Duties check',
@@ -185,7 +185,7 @@ export function RefundApprovalPage({ refundId }: { refundId: string }) {
                         : 'warning'
                   }
                 >
-                  {ap.decision}
+                  {t(`approvalDecisions.${ap.decision}`, ap.decision)}
                 </Badge>
               </div>
             ))}

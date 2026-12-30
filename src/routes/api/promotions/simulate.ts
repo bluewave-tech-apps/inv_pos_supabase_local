@@ -7,14 +7,16 @@ export const Route = createFileRoute('/api/promotions/simulate')({
       POST: async ({ request }) => {
         try {
           const body = await parseJsonBody(request)
-          const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
+          const { requireAuthorizedPromotionContext } = await import(
+            '@/modules/promotions/utils/promotion-request-guard.server'
+          )
           const { promotionCalculationService } = await import(
             '@/modules/promotions/services/promotion-calculation.service'
           )
-          const ctx = await getTenantContext()
+          const ctx = await requireAuthorizedPromotionContext('promotions.simulator.run', request)
           const result = await promotionCalculationService.calculate({
             ...(body as any),
-            companyId: String(body.companyId ?? ctx.companyId),
+            companyId: ctx.companyId.toString(),
             isSimulation: true,
           })
           return jsonOk(result)

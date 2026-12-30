@@ -20,6 +20,7 @@ export interface PosAuthorizationContext {
   isOfflineOperation?: boolean
   requireActiveTerminal?: boolean
   requireAssignedToTerminal?: boolean
+  skipThresholdLookup?: boolean
 }
 
 export class PosAuthorizationError extends Error {
@@ -158,12 +159,17 @@ export class PosAuthorizationService {
       }
     }
 
-    // 2. Check cross-terminal manager / super-admin bypass for terminal assignment checks
-    const adminRbac = await authorizeOperation({
-      employeeId: empId.toString(),
-      requiredPermission: 'pos.terminal.manage',
-      branchId: branchIdStr,
-    })
+    let cachedAdminAllowed: boolean | null = null
+    const isAdminBypassAllowed = async (): Promise<boolean> => {
+      if (cachedAdminAllowed !== null) return cachedAdminAllowed
+      const adminRbac = await authorizeOperation({
+        employeeId: empId.toString(),
+        requiredPermission: 'pos.terminal.manage',
+        branchId: branchIdStr,
+      })
+      cachedAdminAllowed = adminRbac.allowed
+      return cachedAdminAllowed
+    }
 
     if (terminal) {
       if (context.requireActiveTerminal && terminal.status !== 'ACTIVE') {
@@ -199,7 +205,7 @@ export class PosAuthorizationService {
         }
       }
 
-      if (context.requireAssignedToTerminal !== false && !adminRbac.allowed) {
+      if (context.requireAssignedToTerminal !== false && !(await isAdminBypassAllowed())) {
         const now = new Date()
         const assignment = await prisma.posTerminalEmployee.findFirst({
           where: {
@@ -246,7 +252,7 @@ export class PosAuthorizationService {
           if (
             !match.isDefault &&
             terminal.warehouseSelectionPolicy === 'DEFAULT_ONLY' &&
-            !adminRbac.allowed
+            !(await isAdminBypassAllowed())
           ) {
             return {
               allowed: false,
@@ -257,7 +263,7 @@ export class PosAuthorizationService {
           if (
             !match.isDefault &&
             terminal.warehouseSelectionPolicy === 'REQUIRE_APPROVAL_NON_DEFAULT' &&
-            !adminRbac.allowed
+            !(await isAdminBypassAllowed())
           ) {
             return {
               allowed: true,
@@ -277,10 +283,17 @@ export class PosAuthorizationService {
     }
 
     // 4. Evaluate discount & refund thresholds from hierarchical settings
-    const [discountCapSetting, refundCapSetting] = await Promise.all([
-      this.resolveNumericSetting(cid, 'CHECKOUT', 'max_cashier_discount_percent', terminal),
-      this.resolveNumericSetting(cid, 'GENERAL', 'max_cashier_refund_amount', terminal),
-    ])
+    const shouldLookupThresholds = !(
+      context.skipThresholdLookup === true &&
+      context.requestedDiscountPercent === undefined &&
+      context.requestedRefundAmount === undefined
+    )
+    const [discountCapSetting, refundCapSetting] = shouldLookupThresholds
+      ? await Promise.all([
+          this.resolveNumericSetting(cid, 'CHECKOUT', 'max_cashier_discount_percent', terminal),
+          this.resolveNumericSetting(cid, 'GENERAL', 'max_cashier_refund_amount', terminal),
+        ])
+      : [null, null]
 
     let requiresApproval = false
     let approvalOperationType: PosApprovalOperationType | undefined

@@ -16,6 +16,7 @@ export interface OpenTerminalSessionPayload {
   posTerminalId: string;
   openingFloat: string;
   notes?: string;
+  confirmFloatOverride?: boolean;
 }
 
 export interface UsePosActiveTerminalSessionOptions {
@@ -131,6 +132,7 @@ export function usePosActiveTerminalSession(
       previousTerminalIdRef.current = payload.posTerminalId;
       void queryClient.invalidateQueries({ queryKey: ['pos-terminals'] });
       void queryClient.invalidateQueries({ queryKey: ['pos-sessions'] });
+      void queryClient.invalidateQueries({ queryKey: ['pos-previous-closed-session'] });
     },
   });
 

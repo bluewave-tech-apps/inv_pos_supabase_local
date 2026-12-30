@@ -39,19 +39,19 @@ export function RefundCalculationSummary({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
-        <div className="flex justify-between text-slate-600 dark:text-slate-400">
+        <div className="flex justify-between text-muted-foreground">
           <span>{t('fields.subtotal', 'Subtotal')}</span>
           <span className="font-mono">{fmt(subtotal)}</span>
         </div>
-        <div className="flex justify-between text-slate-600 dark:text-slate-400">
+        <div className="flex justify-between text-muted-foreground">
           <span>{t('fields.discount', 'Pro-rated Discount')}</span>
           <span className="font-mono text-rose-600">-{fmt(discountAmount)}</span>
         </div>
-        <div className="flex justify-between text-slate-600 dark:text-slate-400">
+        <div className="flex justify-between text-muted-foreground">
           <span>{t('fields.promotionClawback', 'Promotion Clawback')}</span>
           <span className="font-mono text-rose-600">-{fmt(promotionClawbackAmount)}</span>
         </div>
-        <div className="flex justify-between text-slate-600 dark:text-slate-400">
+        <div className="flex justify-between text-muted-foreground">
           <span>{t('fields.tax', 'Tax Refund')}</span>
           <span className="font-mono">+{fmt(taxAmount)}</span>
         </div>
@@ -62,13 +62,13 @@ export function RefundCalculationSummary({
           </span>
         </div>
         {approvedAmount !== undefined && Number(approvedAmount) > 0 && (
-          <div className="flex justify-between text-xs text-slate-500 pt-1">
+          <div className="flex justify-between text-xs text-muted-foreground pt-1">
             <span>{t('fields.approvedAmount', 'Approved Amount')}</span>
             <span className="font-mono">{fmt(approvedAmount)}</span>
           </div>
         )}
         {refundedAmount !== undefined && Number(refundedAmount) > 0 && (
-          <div className="flex justify-between text-xs text-slate-500">
+          <div className="flex justify-between text-xs text-muted-foreground">
             <span>{t('fields.refundedAmount', 'Settled Payout Amount')}</span>
             <span className="font-mono">{fmt(refundedAmount)}</span>
           </div>

@@ -58,10 +58,26 @@ import { posAuthorizationService } from './pos-authorization.service';
 import { posAuditService } from './pos-audit.service';
 import { getPosGiftCardAdapter } from '../adapters/pos-gift-card.adapter';
 import { salesChannelExecutionService } from '@/modules/sales-channels/services/sales-channel-execution.service';
+import { salesChannelPaymentService } from '@/modules/sales-channels/services/sales-channel-payment.service';
+import { salesChannelResolutionService } from '@/modules/sales-channels/services/sales-channel-resolution.service';
+import { inferEffectivePaymentMethodEnum } from '../utils/pos-payment-methods';
+import type { PaymentMethod } from '../types/pos.types';
+import { priceOverridePolicyService } from '@/modules/pricing/services/price-override-policy.service';
+import { minimumSellingPriceService } from '@/modules/pricing/services/minimum-selling-price.service';
+import { priceChangeAuditService } from '@/modules/pricing/services/price-change-audit.service';
+import { computeApprovalContextHash } from '@/modules/pricing/utils/pricing-governance-math';
 import { countLockService, StockCountLockActiveError } from '@/modules/stock-count/services/count-lock.service';
 import type { PosJsonObject, PosSuspendedCartDto, PosCurrencyInfo } from '../types/pos.types';
 import { encodeZatcaTlvBase64 } from '../utils/tlv-qr';
 import { POS_SETTING_DEFAULTS } from './pos-settings.service';
+import { TaxCalculationService } from '@/modules/taxes/services/tax-calculation.service';
+import { TaxSnapshotService } from '@/modules/taxes/services/tax-snapshot.service';
+import type {
+  TaxCalculationLineResult,
+  TaxCalculationResult,
+  TaxDocumentSummaryItem,
+  TaxLineBreakdownItem,
+} from '@/modules/taxes/types/tax.types';
 
 export interface POSCheckoutOptions {
   enforceRbac?: boolean;
@@ -104,6 +120,7 @@ export interface POSCheckoutResult {
     couponCode?: string | null;
   }>;
   promotionFallbackUsed?: boolean;
+  taxSummary?: TaxDocumentSummaryItem[];
   printPayload: {
     receiptNumber: string;
     companyName: string;
@@ -157,15 +174,21 @@ export interface POSCheckoutResult {
       manualDiscount?: string;
       tax: string;
       taxRatePercent?: string;
+      taxInclusive?: boolean;
+      taxes?: TaxLineBreakdownItem[];
       total: string;
       warehouseId?: string;
     }>;
     subtotal: string;
     tax: string;
+    taxSummary?: TaxDocumentSummaryItem[];
     discount: string;
     total: string;
     payments: Array<{
       method: string;
+      code?: string | null;
+      name?: string | null;
+      nameAr?: string | null;
       amount: string;
       reference?: string | null;
     }>;
@@ -174,6 +197,8 @@ export interface POSCheckoutResult {
     qrCodeTlv?: string | null;
   };
 }
+
+const SUSPENDED_PROMO_PREFIX = 'PROMO::';
 
 function parseJsonObject(val: unknown): PosJsonObject {
   if (val && typeof val === 'object' && !Array.isArray(val)) {
@@ -237,6 +262,8 @@ export class PosSalesService {
       approvalId: string;
       expectedOperationTypes: string[];
       requesterEmployeeId: bigint;
+      expectedInventoryItemId?: bigint | null;
+      expectedContextHash?: string | null;
     }
   ) {
     const repo = (tx as unknown as { posActionApproval?: typeof prisma.posActionApproval })
@@ -262,11 +289,44 @@ export class PosSalesService {
         `Approval #${params.approvalId} is ${approval.status}; APPROVED status is required.`
       );
     }
+    if ((approval as any).consumedAt) {
+      throw new Error(`Approval #${params.approvalId} has already been consumed.`);
+    }
     if (approval.expiresAt && approval.expiresAt.getTime() < Date.now()) {
       throw new Error(`Approval #${params.approvalId} has expired.`);
     }
+    if (
+      params.expectedInventoryItemId &&
+      (approval as any).inventoryItemId != null &&
+      BigInt((approval as any).inventoryItemId) !== params.expectedInventoryItemId
+    ) {
+      throw new Error(
+        `Approval #${params.approvalId} is bound to a different inventory item and cannot be reused.`
+      );
+    }
+    if (
+      params.expectedContextHash &&
+      (approval as any).approvalContextHash &&
+      (approval as any).approvalContextHash !== params.expectedContextHash
+    ) {
+      throw new Error(
+        `Approval #${params.approvalId} context mismatch (item, quantity, customer, or price changed after approval).`
+      );
+    }
     if (approval.approverEmployeeId && approval.approverEmployeeId === params.requesterEmployeeId) {
       throw new Error('Separation of Duties violation: cashier cannot self-approve their own override.');
+    }
+
+    if (typeof (repo as any).updateMany === 'function') {
+      await (repo as any).updateMany({
+        where: { id: params.approvalId, consumedAt: null },
+        data: { consumedAt: new Date() },
+      });
+    } else if (typeof (repo as any).update === 'function') {
+      await (repo as any).update({
+        where: { id: params.approvalId },
+        data: { consumedAt: new Date() },
+      });
     }
 
     return approval;
@@ -302,7 +362,15 @@ export class PosSalesService {
           },
         },
         paymentAllocations: {
-          include: { paymentTransaction: true },
+          include: {
+            paymentTransaction: {
+              include: {
+                paymentMethodRef: {
+                  select: { id: true, code: true, name: true, nameAr: true, legacyEnumValue: true },
+                },
+              },
+            },
+          },
         },
       },
     });
@@ -403,6 +471,29 @@ export class PosSalesService {
           ? BigInt(actorEmployeeId)
           : session.cashierEmployeeId;
         const now = new Date();
+
+        // Enforce POS terminal channel lock & user channel access (Scenario A)
+        if (effectiveSalesChannelId) {
+          if (
+            validated.salesChannelId &&
+            terminal.salesChannelId &&
+            validated.salesChannelId !== terminal.salesChannelId
+          ) {
+            await salesChannelResolutionService.assertUserChannelAccess(tx, {
+              companyId,
+              employeeId: cashierEmpId,
+              salesChannelId: validated.salesChannelId,
+              posTerminalId: terminal.id,
+            });
+          } else if (typeof (tx as any)?.salesChannel?.findFirst === 'function') {
+            await salesChannelResolutionService.assertUserChannelAccess(tx, {
+              companyId,
+              employeeId: cashierEmpId,
+              salesChannelId: effectiveSalesChannelId,
+              posTerminalId: terminal.id,
+            });
+          }
+        }
 
         // Enforce RBAC/ABAC access check when executed from HTTP/API layer or requested
         if (options?.enforceRbac) {
@@ -527,9 +618,77 @@ export class PosSalesService {
           }
         }
 
+        // Resolve canonical Sales Channel payment methods (primary source of truth when configured)
+        type ResolvedTenderLine = {
+          effectiveEnum: PaymentMethod;
+          paymentMethodId: string | null;
+          salesChannelPaymentMethodId: string | null;
+          code: string | null;
+          name: string | null;
+          nameAr: string | null;
+          requiresReference: boolean;
+        };
+
+        const scPmRepo = (
+          tx as unknown as { salesChannelPaymentMethod?: typeof prisma.salesChannelPaymentMethod }
+        ).salesChannelPaymentMethod;
+        let channelHasConfiguredMethods = false;
+        if (effectiveSalesChannelId && scPmRepo && typeof scPmRepo.count === 'function') {
+          const configuredCount = await scPmRepo.count({
+            where: { companyId, salesChannelId: effectiveSalesChannelId },
+          });
+          channelHasConfiguredMethods = configuredCount > 0;
+        }
+
+        const resolvedPayments: ResolvedTenderLine[] = [];
+        for (const pay of validated.payments) {
+          if (channelHasConfiguredMethods && effectiveSalesChannelId) {
+            const matched = await salesChannelPaymentService.assertPaymentMethodAllowed({
+              companyId,
+              salesChannelId: effectiveSalesChannelId,
+              salesChannelPaymentMethodId: pay.salesChannelPaymentMethodId ?? null,
+              paymentMethodId: pay.paymentMethodId ?? null,
+              paymentMethodCodeOrEnum: pay.paymentMethodCode ?? pay.paymentMethod,
+              db: tx,
+            });
+            const effectiveEnum = inferEffectivePaymentMethodEnum(
+              matched.code,
+              matched.legacyEnumValue as PaymentMethod
+            );
+            if (matched.requiresReference && !pay.paymentReference?.trim()) {
+              throw new Error(
+                `Payment method ${matched.name || matched.code} requires a payment reference.`
+              );
+            }
+            resolvedPayments.push({
+              effectiveEnum,
+              paymentMethodId: matched.paymentMethodId,
+              salesChannelPaymentMethodId: matched.salesChannelPaymentMethodId,
+              code: matched.code,
+              name: matched.name,
+              nameAr: matched.nameAr,
+              requiresReference: matched.requiresReference,
+            });
+          } else {
+            const effectiveEnum = inferEffectivePaymentMethodEnum(
+              pay.paymentMethodCode ?? pay.paymentMethod,
+              pay.paymentMethod as PaymentMethod
+            );
+            resolvedPayments.push({
+              effectiveEnum,
+              paymentMethodId: pay.paymentMethodId ?? null,
+              salesChannelPaymentMethodId: pay.salesChannelPaymentMethodId ?? null,
+              code: pay.paymentMethodCode ?? pay.paymentMethod,
+              name: null,
+              nameAr: null,
+              requiresReference: false,
+            });
+          }
+        }
+
         // Validate terminal payment capability toggles & PosTerminalPaymentMethod configuration
-        const hasCashTender = validated.payments.some((p) => p.paymentMethod === 'CASH');
-        const hasCardTender = validated.payments.some((p) => p.paymentMethod === 'CARD');
+        const hasCashTender = resolvedPayments.some((rp) => rp.effectiveEnum === 'CASH');
+        const hasCardTender = resolvedPayments.some((rp) => rp.effectiveEnum === 'CARD');
         if (hasCashTender && terminal.allowCashSales === false) {
           throw new Error(`CASH tender is disabled on terminal ${terminal.terminalCode}.`);
         }
@@ -546,27 +705,39 @@ export class PosSalesService {
           });
           if (configuredMethods.length > 0) {
             const methodMap = new Map(configuredMethods.map((m) => [m.paymentMethod, m]));
-            for (const pay of validated.payments) {
-              const cfg = methodMap.get(pay.paymentMethod as any);
-              if (!cfg || !cfg.isEnabled) {
+            for (let i = 0; i < validated.payments.length; i++) {
+              const pay = validated.payments[i];
+              const resolved = resolvedPayments[i];
+              const cfg =
+                methodMap.get(resolved.effectiveEnum as any) ??
+                methodMap.get(pay.paymentMethod as any);
+              if (channelHasConfiguredMethods) {
+                // Intersect with explicit terminal rule if one exists for this effective method
+                if (!cfg) continue;
+                if (!cfg.isEnabled) {
+                  throw new Error(
+                    `Payment method ${resolved.name || resolved.code || pay.paymentMethod} is disabled for terminal ${terminal.terminalCode}.`
+                  );
+                }
+              } else if (!cfg || !cfg.isEnabled) {
                 throw new Error(
                   `Payment method ${pay.paymentMethod} is disabled or not configured for terminal ${terminal.terminalCode}.`
                 );
               }
               if (cfg.requiresReference && !pay.paymentReference?.trim()) {
                 throw new Error(
-                  `Payment method ${pay.paymentMethod} requires a payment reference on terminal ${terminal.terminalCode}.`
+                  `Payment method ${resolved.name || resolved.code || pay.paymentMethod} requires a payment reference on terminal ${terminal.terminalCode}.`
                 );
               }
               const amtDec = toDecimal(pay.amount);
               if (cfg.minAmount !== null && amtDec.lt(new Decimal(cfg.minAmount.toString()))) {
                 throw new Error(
-                  `Payment method ${pay.paymentMethod} minimum amount is ${cfg.minAmount.toString()}.`
+                  `Payment method ${resolved.name || resolved.code || pay.paymentMethod} minimum amount is ${cfg.minAmount.toString()}.`
                 );
               }
               if (cfg.maxAmount !== null && amtDec.gt(new Decimal(cfg.maxAmount.toString()))) {
                 throw new Error(
-                  `Payment method ${pay.paymentMethod} maximum amount is ${cfg.maxAmount.toString()}.`
+                  `Payment method ${resolved.name || resolved.code || pay.paymentMethod} maximum amount is ${cfg.maxAmount.toString()}.`
                 );
               }
             }
@@ -583,7 +754,8 @@ export class PosSalesService {
 
         for (let i = 0; i < validated.payments.length; i++) {
           const pay = validated.payments[i];
-          if (pay.paymentMethod === 'GIFT_CARD') {
+          const resolved = resolvedPayments[i];
+          if (resolved.effectiveEnum === 'GIFT_CARD') {
             if (!pay.paymentReference || !pay.paymentReference.trim()) {
               throw new Error('GIFT_CARD payment requires a card number in paymentReference.');
             }
@@ -737,6 +909,7 @@ export class PosSalesService {
           resolvedQuantityTierId: bigint | null;
           resolvedPriceSource: string | null;
           resolvedSnapshot: unknown;
+          resolvedTaxInclusive: boolean | null;
         }> = [];
 
         for (let idx = 0; idx < validated.items.length; idx++) {
@@ -809,24 +982,17 @@ export class PosSalesService {
             }
             if (policy === 'REQUIRE_APPROVAL_NON_DEFAULT') {
               const approvalId = itemInput.approvalId || validated.approvalId;
-              if (approvalId) {
-                await this.verifyApprovedActionIfPresent(tx, {
-                  companyId,
-                  approvalId,
-                  expectedOperationTypes: ['STOCK_OVERRIDE'],
-                  requesterEmployeeId: cashierEmpId,
-                });
-              } else if (validated.approvedByEmployeeId) {
-                posAuthorizationService.assertSeparationOfDuties(
-                  cashierEmpId,
-                  validated.approvedByEmployeeId,
-                  'non-default warehouse selection'
-                );
-              } else {
+              if (!approvalId) {
                 throw new Error(
-                  `Selecting non-default warehouse #${requestedWhId.toString()} requires supervisor approval.`
+                  `Selecting non-default warehouse #${requestedWhId.toString()} requires verified supervisor approval.`
                 );
               }
+              await this.verifyApprovedActionIfPresent(tx, {
+                companyId,
+                approvalId,
+                expectedOperationTypes: ['STOCK_OVERRIDE'],
+                requesterEmployeeId: cashierEmpId,
+              });
             }
           }
 
@@ -844,6 +1010,7 @@ export class PosSalesService {
           let resolvedQuantityTierId: bigint | null = null;
           let resolvedPriceSource: string | null = itemInput.priceSource ?? null;
           let resolvedSnapshot: unknown = itemInput.pricingSnapshot ?? null;
+          let resolvedTaxInclusive: boolean | null = null;
 
           if (
             isRealDatabase &&
@@ -883,7 +1050,25 @@ export class PosSalesService {
                   );
                 }
 
-                // Authorize manual price override via Approval ID, Supervisor SoD, or direct RBAC permission
+                // Validate against unified multi-scope PriceOverridePolicy
+                const overrideValidation = await priceOverridePolicyService.validateLineOverride({
+                  companyId,
+                  employeeId: cashierEmpId,
+                  salesChannelId: effectiveSalesChannelId,
+                  categoryId: itemRecord.productVariant.product?.categoryId?.toString() ?? null,
+                  productId: itemRecord.productVariant.productId.toString(),
+                  variantId: itemRecord.productVariantId?.toString() ?? null,
+                  customerId: validated.customerId ?? null,
+                  quantity: formatDecimal4(itemInput.quantity),
+                  unitOfMeasureId: itemInput.unitOfMeasureId,
+                  currencyId: Number(currencyId ?? 1),
+                  referenceUnitPrice: authUnitPrice.toFixed(4),
+                  requestedUnitPrice: clientUnitPrice.toFixed(4),
+                  overrideReason: itemInput.manualPriceReason ?? null,
+                  isPosChannel: true,
+                });
+
+                // Authorize manual price override via verified Approval ID or within policy limit + RBAC
                 const overrideApprovalId = itemInput.approvalId || validated.approvalId;
                 if (overrideApprovalId) {
                   await this.verifyApprovedActionIfPresent(tx, {
@@ -891,21 +1076,22 @@ export class PosSalesService {
                     approvalId: overrideApprovalId,
                     expectedOperationTypes: ['PRICE_OVERRIDE'],
                     requesterEmployeeId: cashierEmpId,
-                  });
-                } else if (validated.approvedByEmployeeId) {
-                  posAuthorizationService.assertSeparationOfDuties(
-                    cashierEmpId,
-                    validated.approvedByEmployeeId,
-                    'price override'
-                  );
-                  await posAuthorizationService.assertAccess({
-                    companyId,
-                    employeeId: validated.approvedByEmployeeId,
-                    requiredPermission: 'pos.price.override',
-                    terminalId: terminal.id,
-                    requireAssignedToTerminal: false,
+                    expectedInventoryItemId: itemRecord.id,
+                    expectedContextHash: overrideValidation.approvalContextHash,
                   });
                 } else {
+                  if (overrideValidation.status === 'BLOCKED') {
+                    throw new Error(
+                      overrideValidation.blockingError ||
+                        `Price override on item ${itemRecord.inventoryCode} is blocked by policy.`
+                    );
+                  }
+                  if (overrideValidation.requiresApproval) {
+                    throw new Error(
+                      overrideValidation.blockingError ||
+                        `Price override on item ${itemRecord.inventoryCode} exceeds allowed limit and requires supervisor approval.`
+                    );
+                  }
                   const cashierOverrideAuth = await posAuthorizationService.evaluate({
                     companyId,
                     employeeId: cashierEmpId,
@@ -935,6 +1121,7 @@ export class PosSalesService {
                 ? BigInt(authPrice.quantityTierId)
                 : null;
               resolvedSnapshot = authPrice.snapshot ?? resolvedSnapshot;
+              resolvedTaxInclusive = authPrice.taxInclusive ?? null;
             } else if (
               authPrice.status === 'MISSING_PRICE' &&
               requirePriceList &&
@@ -962,6 +1149,7 @@ export class PosSalesService {
             resolvedQuantityTierId,
             resolvedPriceSource,
             resolvedSnapshot,
+            resolvedTaxInclusive,
           });
         }
 
@@ -984,7 +1172,7 @@ export class PosSalesService {
               quantity_reserved: Prisma.Decimal;
             }> = await tx.$queryRaw`
               SELECT quantity_on_hand, quantity_reserved
-              FROM public.stock_balances
+              FROM stock_balances
               WHERE company_id = ${companyId}
                 AND inventory_item_id = ${invItemId}
                 AND warehouse_id = ${whId}
@@ -1053,8 +1241,17 @@ export class PosSalesService {
 
               if (
                 options?.allowOfflineStockOverride &&
-                (validated.approvalId || validated.approvedByEmployeeId)
+                (entry.itemInput.approvalId || validated.approvalId)
               ) {
+                const offlineApprovalId = entry.itemInput.approvalId || validated.approvalId;
+                if (offlineApprovalId) {
+                  await this.verifyApprovedActionIfPresent(tx, {
+                    companyId,
+                    approvalId: offlineApprovalId,
+                    expectedOperationTypes: ['STOCK_OVERRIDE'],
+                    requesterEmployeeId: cashierEmpId,
+                  });
+                }
                 entry.requiresNegativeOverride = true;
               } else if (policy === 'ALLOW_NEGATIVE') {
                 entry.requiresNegativeOverride = true;
@@ -1067,24 +1264,17 @@ export class PosSalesService {
                 entry.requiresNegativeOverride = true;
               } else if (policy === 'MANAGER_APPROVAL') {
                 const approvalId = entry.itemInput.approvalId || validated.approvalId;
-                if (approvalId) {
-                  await this.verifyApprovedActionIfPresent(tx, {
-                    companyId,
-                    approvalId,
-                    expectedOperationTypes: ['STOCK_OVERRIDE'],
-                    requesterEmployeeId: cashierEmpId,
-                  });
-                } else if (validated.approvedByEmployeeId) {
-                  posAuthorizationService.assertSeparationOfDuties(
-                    cashierEmpId,
-                    validated.approvedByEmployeeId,
-                    'stock override'
-                  );
-                } else {
+                if (!approvalId) {
                   throw new Error(
-                    `Insufficient stock for item ${entry.itemRecord.inventoryCode} in warehouse #${entry.requestedWarehouseId.toString()}: requested ${qty.toFixed(4)}, sellable available ${remainingAvail.toFixed(4)} (requires manager approval).`
+                    `Insufficient stock for item ${entry.itemRecord.inventoryCode} in warehouse #${entry.requestedWarehouseId.toString()}: requested ${qty.toFixed(4)}, sellable available ${remainingAvail.toFixed(4)} (requires verified manager approval).`
                   );
                 }
+                await this.verifyApprovedActionIfPresent(tx, {
+                  companyId,
+                  approvalId,
+                  expectedOperationTypes: ['STOCK_OVERRIDE'],
+                  requesterEmployeeId: cashierEmpId,
+                });
                 entry.requiresNegativeOverride = true;
               } else if (policy === 'ALTERNATIVE_WAREHOUSE') {
                 const candidateIds = Array.from(
@@ -1148,6 +1338,7 @@ export class PosSalesService {
             warehouseId: defaultWarehouseId.toString(),
             posTerminalId: terminal.id,
             channel: validated.channel ?? 'POS',
+            salesChannelId: effectiveSalesChannelId,
             customerId: validated.customerId ?? null,
             customerGroupId: customer?.customerGroupId
               ? customer.customerGroupId.toString()
@@ -1223,62 +1414,223 @@ export class PosSalesService {
           priceListItemId?: bigint | null;
           quantityTierId?: bigint | null;
           originalUnitPrice?: Decimal | null;
+          minimumSellingPriceSnapshot?: Decimal | null;
           pricingSnapshot?: Prisma.InputJsonValue;
           isGiftLine: boolean;
           sourcePromotionId?: bigint | null;
           sourcePromotionVersionId?: bigint | null;
+          taxableAmount: Decimal;
+          taxInclusive: boolean;
+          taxRateEffective: Decimal;
+          taxCalculationVersion: string;
+          taxLineResult: TaxCalculationLineResult | null;
         }> = [];
+
+        const useCentralizedTaxEngine =
+          isRealDatabase &&
+          typeof (tx as unknown as { taxSetting?: { findUnique?: unknown } }).taxSetting
+            ?.findUnique === 'function';
+
+        const lineDiscountsByLineId = new Map<
+          string,
+          { promoDiscDec: Decimal; manualDiscDec: Decimal; combinedDiscDec: Decimal }
+        >();
+        for (const entry of loadedItems) {
+          const promoAlloc = promoCalcResult?.lineAllocations.find(
+            (la) => la.lineId === entry.lineId
+          );
+          const promoDiscDec = toDecimal(promoAlloc?.discountAmount ?? '0');
+          const manualDiscDec = toDecimal(entry.itemInput.discountAmount ?? '0');
+          const grossLineDec = toDecimal(entry.itemInput.quantity).times(
+            toDecimal(entry.itemInput.unitPrice)
+          );
+          const combinedDiscDec = Decimal.min(grossLineDec, promoDiscDec.plus(manualDiscDec));
+          lineDiscountsByLineId.set(entry.lineId, {
+            promoDiscDec,
+            manualDiscDec,
+            combinedDiscDec,
+          });
+        }
+
+        let authoritativeTaxResult: TaxCalculationResult | null = null;
+        const authTaxLineByLineId = new Map<string, TaxCalculationLineResult>();
+        if (useCentralizedTaxEngine) {
+          const taxableEntries = loadedItems.filter((entry) =>
+            Boolean(entry.itemRecord.productVariant?.productId)
+          );
+          if (taxableEntries.length > 0) {
+            authoritativeTaxResult = await TaxCalculationService.calculateDocument(
+              {
+                companyId: companyId.toString(),
+                transactionDate: now.toISOString().slice(0, 10),
+                transactionType: 'POS_SALE',
+                currencyCode: resolvedCurrencyInfo.code,
+                customerId: validated.customerId ?? null,
+                customerGroupId: attachedCustomerRecord?.customerGroupId?.toString() ?? null,
+                salesChannelId: effectiveSalesChannelId ?? null,
+                branchId: branchId.toString(),
+                lines: taxableEntries.map((entry) => {
+                  const disc = lineDiscountsByLineId.get(entry.lineId)!;
+                  return {
+                    lineId: entry.lineId,
+                    productId: entry.itemRecord.productVariant.productId.toString(),
+                    productVariantId: entry.itemRecord.productVariantId?.toString() ?? null,
+                    productCategoryId:
+                      entry.itemRecord.productVariant?.product?.categoryId?.toString() ?? null,
+                    quantity: formatDecimal4(entry.itemInput.quantity),
+                    unitPrice: formatDecimal4(entry.itemInput.unitPrice),
+                    lineDiscountAmount: formatDecimal4(disc.combinedDiscDec),
+                    pricingModeOverride:
+                      entry.resolvedTaxInclusive === true ? 'INCLUSIVE' : undefined,
+                    isGiftLine: false,
+                    manualTaxOverride: entry.itemInput.manualTaxOverride ?? null,
+                  };
+                }),
+              },
+              tx as any
+            );
+            for (const tLine of authoritativeTaxResult.lines) {
+              authTaxLineByLineId.set(tLine.lineId, tLine);
+            }
+          }
+        }
 
         for (const entry of loadedItems) {
           const { lineId, idx, itemInput, itemRecord } = entry;
-          const promoAlloc = promoCalcResult?.lineAllocations.find(
-            (la) => la.lineId === lineId
-          );
-          const promoDiscDec = toDecimal(promoAlloc?.discountAmount ?? '0');
-          const manualDiscDec = toDecimal(itemInput.discountAmount ?? '0');
+          const discInfo = lineDiscountsByLineId.get(lineId)!;
+          const promoDiscDec = discInfo.promoDiscDec;
+          const manualDiscDec = discInfo.manualDiscDec;
+          const combinedDiscDec = discInfo.combinedDiscDec;
           const grossLineDec = toDecimal(itemInput.quantity).times(toDecimal(itemInput.unitPrice));
-          const combinedDiscDec = Decimal.min(
-            grossLineDec,
-            promoDiscDec.plus(manualDiscDec)
-          );
 
-          const lineCalc = calculateTransactionLine({
-            quantity: itemInput.quantity,
-            unitPrice: itemInput.unitPrice,
-            discountAmount: combinedDiscDec.toFixed(4),
-            taxRatePercent: itemInput.taxRatePercent,
-            taxAmount: itemInput.taxAmount,
-          });
+          const authTaxLine = authTaxLineByLineId.get(lineId) ?? null;
 
-          const grossDec = toDecimal(lineCalc.grossAmount);
-          const discountDec = toDecimal(lineCalc.discountAmount);
-          const taxDec = toDecimal(lineCalc.taxAmount);
-          const lineTotalDec = toDecimal(lineCalc.lineTotal);
+          let grossDec: Decimal;
+          let discountDec: Decimal;
+          let taxDec: Decimal;
+          let lineTotalDec: Decimal;
+          let taxableAmountDec: Decimal;
+          let taxInclusiveFlag: boolean;
+          let taxRateEffectiveDec: Decimal;
+          let taxCalcVersion: string;
+
+          if (authTaxLine) {
+            grossDec = grossLineDec;
+            discountDec = combinedDiscDec;
+            taxableAmountDec = toDecimal(authTaxLine.taxableAmount);
+            taxDec = toDecimal(authTaxLine.taxAmount);
+            lineTotalDec = toDecimal(authTaxLine.lineTotal);
+            taxInclusiveFlag = authTaxLine.pricingMode === 'INCLUSIVE';
+            taxRateEffectiveDec = toDecimal(authTaxLine.effectiveTaxRatePercent);
+            taxCalcVersion = authoritativeTaxResult?.calculationVersion ?? '1.0';
+          } else if (useCentralizedTaxEngine) {
+            const netDec = Decimal.max(new Decimal(0), grossLineDec.minus(combinedDiscDec));
+            grossDec = grossLineDec;
+            discountDec = combinedDiscDec;
+            taxableAmountDec = netDec;
+            taxDec = new Decimal(0);
+            lineTotalDec = netDec;
+            taxInclusiveFlag = false;
+            taxRateEffectiveDec = new Decimal(0);
+            taxCalcVersion = '1.0';
+          } else {
+            const hasTaxRate = toDecimal(itemInput.taxRatePercent ?? '0').gt(0);
+            const lineCalc = calculateTransactionLine({
+              quantity: itemInput.quantity,
+              unitPrice: itemInput.unitPrice,
+              discountAmount: combinedDiscDec.toFixed(4),
+              taxRatePercent: itemInput.taxRatePercent,
+              taxAmount: hasTaxRate ? undefined : itemInput.taxAmount,
+            });
+            grossDec = toDecimal(lineCalc.grossAmount);
+            discountDec = toDecimal(lineCalc.discountAmount);
+            taxDec = toDecimal(lineCalc.taxAmount);
+            lineTotalDec = toDecimal(lineCalc.lineTotal);
+            taxableAmountDec = Decimal.max(new Decimal(0), grossDec.minus(discountDec));
+            taxInclusiveFlag = false;
+            taxRateEffectiveDec = toDecimal(itemInput.taxRatePercent ?? '0');
+            taxCalcVersion = '1.0';
+          }
+
+          // Minimum Selling Price protection (post-discount, pre-tax net unit price)
+          let minPriceSnapshot: string | null = null;
+          let minPriceAuditMeta: PosJsonObject = {};
+          const minProductId = itemRecord.productVariant?.productId?.toString();
+          if (minProductId) {
+            let minCheck: Awaited<
+              ReturnType<typeof minimumSellingPriceService.validateNetSellingPrice>
+            > | null = null;
+            try {
+              minCheck = await minimumSellingPriceService.validateNetSellingPrice({
+                companyId,
+                productId: minProductId,
+                productVariantId: itemRecord.productVariantId?.toString() ?? null,
+                salesChannelId: effectiveSalesChannelId ?? null,
+                unitOfMeasureId: String(itemInput.unitOfMeasureId),
+                currencyId: Number(currencyId ?? 1),
+                unitPrice: formatDecimal4(itemInput.unitPrice),
+                quantity: formatDecimal4(itemInput.quantity),
+                lineDiscountAmount: formatDecimal4(manualDiscDec),
+                allocatedPromotionDiscountAmount: formatDecimal4(promoDiscDec),
+                hasManualOverride: entry.resolvedPriceSource === 'MANUAL_OVERRIDE',
+              });
+            } catch {
+              minCheck = null;
+            }
+            if (minCheck) {
+              minPriceSnapshot = minCheck.effectiveMinimumPrice;
+              if (minCheck.action === 'ALLOWED_PROMO_BELOW_MIN') {
+                minPriceAuditMeta = {
+                  minimumSellingPriceCheck: {
+                    action: minCheck.action,
+                    effectiveMinimumPrice: minCheck.effectiveMinimumPrice,
+                    netUnitPricePreTax: minCheck.netUnitPricePreTax,
+                    shortfallAmount: minCheck.shortfallAmount,
+                    warnings: minCheck.warnings,
+                  },
+                };
+              }
+              if (minCheck.action === 'BLOCK_MISSING' || minCheck.action === 'BLOCK_HARD') {
+                throw new Error(
+                  minCheck.action === 'BLOCK_MISSING'
+                    ? `Minimum Selling Price is required before selling item ${itemRecord.inventoryCode}.`
+                    : `Net unit price ${minCheck.netUnitPricePreTax} for item ${itemRecord.inventoryCode} is below minimum selling price ${minCheck.effectiveMinimumPrice}.`
+                );
+              }
+              if (minCheck.requiresApproval) {
+                const minApprovalId = itemInput.approvalId || validated.approvalId;
+                if (!minApprovalId) {
+                  throw new Error(
+                    `Net unit price ${minCheck.netUnitPricePreTax} for item ${itemRecord.inventoryCode} is below minimum selling price ${minCheck.effectiveMinimumPrice} and requires verified supervisor approval.`
+                  );
+                }
+                await this.verifyApprovedActionIfPresent(tx, {
+                  companyId,
+                  approvalId: minApprovalId,
+                  expectedOperationTypes: ['MINIMUM_PRICE_EXCEPTION', 'PRICE_OVERRIDE'],
+                  requesterEmployeeId: cashierEmpId,
+                  expectedInventoryItemId: itemRecord.id,
+                });
+              }
+            }
+          }
 
           // Discount governance check for manual discount > 20%
           if (grossDec.greaterThan(0) && manualDiscDec.greaterThan(0)) {
             const discountRatio = manualDiscDec.dividedBy(grossDec);
             if (discountRatio.greaterThan(new Decimal('0.20'))) {
               const discApprovalId = itemInput.approvalId || validated.approvalId;
-              if (discApprovalId) {
-                await this.verifyApprovedActionIfPresent(tx, {
-                  companyId,
-                  approvalId: discApprovalId,
-                  expectedOperationTypes: ['MANUAL_DISCOUNT'],
-                  requesterEmployeeId: cashierEmpId,
-                });
-              } else {
-                if (!validated.approvedByEmployeeId) {
-                  throw new Error(
-                    `Line ${idx + 1} discount exceeds 20% threshold and requires supervisor approval.`
-                  );
-                }
-                transactionAuditService.enforceSeparationOfDuties({
-                  creatorEmployeeId: cashierEmpId.toString(),
-                  approverEmployeeId: validated.approvedByEmployeeId,
-                  documentType: 'POS_DISCOUNT_OVERRIDE',
-                });
+              if (!discApprovalId) {
+                throw new Error(
+                  `Line ${idx + 1} discount exceeds 20% threshold and requires verified supervisor approval.`
+                );
               }
+              await this.verifyApprovedActionIfPresent(tx, {
+                companyId,
+                approvalId: discApprovalId,
+                expectedOperationTypes: ['MANUAL_DISCOUNT'],
+                requesterEmployeeId: cashierEmpId,
+              });
             }
           }
 
@@ -1299,6 +1651,7 @@ export class PosSalesService {
           const baseSnapshot = parseJsonObject(entry.resolvedSnapshot);
           const snapshotPayload: PosJsonObject = {
             ...baseSnapshot,
+            ...minPriceAuditMeta,
             priceSource: entry.resolvedPriceSource ?? itemInput.priceSource ?? null,
             manualPriceReason: itemInput.manualPriceReason ?? null,
             approvedByEmployeeId: validated.approvedByEmployeeId ?? itemInput.approvedByUserId ?? null,
@@ -1336,10 +1689,16 @@ export class PosSalesService {
             priceListItemId: entry.resolvedPriceListItemId,
             quantityTierId: entry.resolvedQuantityTierId,
             originalUnitPrice: entry.resolvedBasePrice ?? toDecimal(itemInput.unitPrice),
+            minimumSellingPriceSnapshot: minPriceSnapshot ? new Decimal(minPriceSnapshot) : null,
             pricingSnapshot: snapshotPayload as Prisma.InputJsonValue,
             isGiftLine: false,
             sourcePromotionId: null,
             sourcePromotionVersionId: null,
+            taxableAmount: taxableAmountDec,
+            taxInclusive: taxInclusiveFlag,
+            taxRateEffective: taxRateEffectiveDec,
+            taxCalculationVersion: taxCalcVersion,
+            taxLineResult: authTaxLine,
           });
         }
 
@@ -1400,6 +1759,11 @@ export class PosSalesService {
               isGiftLine: true,
               sourcePromotionId: BigInt(gift.promotionId),
               sourcePromotionVersionId: BigInt(gift.promotionVersionId),
+              taxableAmount: new Decimal(0),
+              taxInclusive: false,
+              taxRateEffective: new Decimal(0),
+              taxCalculationVersion: authoritativeTaxResult?.calculationVersion ?? '1.0',
+              taxLineResult: null,
             });
           }
         }
@@ -1413,10 +1777,12 @@ export class PosSalesService {
           }))
         );
 
-        const subtotalDec = toDecimal(docTotals.subtotal);
         const discountTotalDec = toDecimal(docTotals.discountTotal);
         const taxTotalDec = toDecimal(docTotals.taxTotal);
         const grandTotalDec = toDecimal(docTotals.grandTotal);
+        const subtotalDec = authoritativeTaxResult
+          ? toDecimal(authoritativeTaxResult.taxableSubtotal).plus(discountTotalDec)
+          : toDecimal(docTotals.subtotal);
         const totalPromoDiscDec = computedLines.reduce(
           (acc, l) => acc.plus(l.promotionDiscountAmount),
           new Decimal(0)
@@ -1474,6 +1840,8 @@ export class PosSalesService {
           await salesChannelExecutionService.validateChannelCheckoutRules(tx, {
             companyId: companyId.toString(),
             channelId: effectiveSalesChannelId,
+            actorEmployeeId: cashierEmpId,
+            posTerminalId: terminal.id,
             customerId: validated.customerId ?? null,
             orderTotal: formatDecimal4(grandTotalDec),
             currencyId,
@@ -1482,9 +1850,14 @@ export class PosSalesService {
               warehouseId: it.warehouseId ?? defaultWarehouseId.toString(),
               quantity: it.quantity,
             })),
-            payments: validated.payments.map((p) => ({
-              paymentMethodCode: p.paymentMethodCode ?? p.paymentMethod,
-              salesChannelPaymentMethodId: p.salesChannelPaymentMethodId ?? null,
+            payments: validated.payments.map((p, idx) => ({
+              paymentMethod: p.paymentMethod,
+              paymentMethodCode: p.paymentMethodCode ?? resolvedPayments[idx]?.code ?? p.paymentMethod,
+              paymentMethodId: p.paymentMethodId ?? resolvedPayments[idx]?.paymentMethodId ?? null,
+              salesChannelPaymentMethodId:
+                p.salesChannelPaymentMethodId ??
+                resolvedPayments[idx]?.salesChannelPaymentMethodId ??
+                null,
               amount: p.amount,
             })),
           });
@@ -1557,6 +1930,9 @@ export class PosSalesService {
                 originalUnitPrice: l.originalUnitPrice
                   ? new Prisma.Decimal(l.originalUnitPrice.toFixed(4))
                   : null,
+                minimumSellingPriceSnapshot: l.minimumSellingPriceSnapshot
+                  ? new Prisma.Decimal(l.minimumSellingPriceSnapshot.toFixed(4))
+                  : null,
                 pricingResolvedAt: l.pricingSnapshot ? now : null,
                 pricingSnapshot: l.pricingSnapshot ?? undefined,
                 isGiftLine: l.isGiftLine,
@@ -1564,6 +1940,13 @@ export class PosSalesService {
                 sourcePromotionVersionId: l.sourcePromotionVersionId ?? null,
                 promotionDiscountAmount: new Prisma.Decimal(formatDecimal4(l.promotionDiscountAmount)),
                 manualDiscountAmount: new Prisma.Decimal(formatDecimal4(l.manualDiscountAmount)),
+                taxableAmount: new Prisma.Decimal(formatDecimal4(l.taxableAmount)),
+                taxInclusive: l.taxInclusive,
+                taxRateEffective: new Prisma.Decimal(l.taxRateEffective.toFixed(6)),
+                taxCalculationVersion: l.taxCalculationVersion,
+                taxSnapshot: l.taxLineResult
+                  ? (l.taxLineResult as unknown as Prisma.InputJsonValue)
+                  : undefined,
               })),
             },
           },
@@ -1571,6 +1954,76 @@ export class PosSalesService {
             lines: true,
           },
         });
+
+        if (authoritativeTaxResult && useCentralizedTaxEngine) {
+          const snapshotLines = computedLines
+            .map((l, idx) =>
+              l.taxLineResult && createdInvoice.lines[idx]
+                ? {
+                    salesInvoiceLineId: createdInvoice.lines[idx].id.toString(),
+                    lineResult: l.taxLineResult,
+                  }
+                : null
+            )
+            .filter(
+              (
+                item
+              ): item is { salesInvoiceLineId: string; lineResult: TaxCalculationLineResult } =>
+                item !== null
+            );
+
+          if (snapshotLines.length > 0) {
+            await TaxSnapshotService.persistSnapshots(tx as any, {
+              companyId: companyId.toString(),
+              documentType: 'POS_INVOICE',
+              currencyCode: resolvedCurrencyInfo.code,
+              calculationVersion: authoritativeTaxResult.calculationVersion,
+              lockSnapshots: true,
+              lines: snapshotLines,
+            });
+          }
+        }
+
+        for (let i = 0; i < loadedItems.length; i++) {
+          const entry = loadedItems[i];
+          if (
+            entry.resolvedPriceSource === 'MANUAL_OVERRIDE' ||
+            entry.itemInput.isManualPriceOverride
+          ) {
+            const refPrice = entry.resolvedBasePrice?.toFixed(4) ?? null;
+            const reqPrice = formatDecimal4(entry.itemInput.unitPrice);
+            const isDecrease =
+              refPrice != null ? toDecimal(reqPrice).lt(toDecimal(refPrice)) : true;
+            await priceChangeAuditService.recordEventInTx(tx, {
+              companyId,
+              eventType: isDecrease ? 'MANUAL_PRICE_DECREASE' : 'MANUAL_PRICE_INCREASE',
+              actorEmployeeId: cashierEmpId,
+              salesChannelId: effectiveSalesChannelId ?? null,
+              customerId: validated.customerId ?? null,
+              productId: entry.itemRecord.productVariant?.productId ?? null,
+              productVariantId: entry.itemRecord.productVariantId ?? null,
+              salesInvoiceId: createdInvoice.id,
+              originalReferencePrice: refPrice,
+              requestedPrice: reqPrice,
+              approvedPrice:
+                validated.approvedByEmployeeId || validated.approvalId || entry.itemInput.approvalId
+                  ? reqPrice
+                  : null,
+              finalPrice: reqPrice,
+              minimumSellingPrice:
+                computedLines[i]?.minimumSellingPriceSnapshot?.toFixed(4) ?? null,
+              priceListId: entry.resolvedPriceListId ?? null,
+              overrideReason: entry.itemInput.manualPriceReason ?? null,
+              approvalRequestId: entry.itemInput.approvalId || validated.approvalId || null,
+              approvalSource:
+                validated.approvedByEmployeeId || validated.approvalId || entry.itemInput.approvalId
+                  ? 'POS_ACTION_APPROVAL'
+                  : null,
+              approverEmployeeId: validated.approvedByEmployeeId ?? null,
+              correlationId: `${validated.idempotencyKey}-line-${i}`,
+            });
+          }
+        }
 
         // 8. Post Stock Deduction via TransactionPostingEngine or Reserve for Deferred Delivery
         const isDeferredDelivery = Boolean(
@@ -1714,13 +2167,15 @@ export class PosSalesService {
 
         for (let pIdx = 0; pIdx < validated.payments.length; pIdx++) {
           const paymentInput = validated.payments[pIdx];
+          const resolvedPay = resolvedPayments[pIdx];
+          const effectiveEnum = resolvedPay?.effectiveEnum ?? paymentInput.paymentMethod;
           const tenderedAmt = toDecimal(paymentInput.amount);
           const allocAmt = Decimal.min(remainingInvoiceToAllocate, tenderedAmt);
           remainingInvoiceToAllocate = Decimal.max(0, remainingInvoiceToAllocate.minus(allocAmt));
 
           if (allocAmt.lte(0)) continue;
 
-          if (paymentInput.paymentMethod === 'STORE_CREDIT') {
+          if (effectiveEnum === 'STORE_CREDIT') {
             if (!validated.customerId) {
               throw new Error('Customer ID is required to pay with STORE_CREDIT.');
             }
@@ -1732,7 +2187,7 @@ export class PosSalesService {
             );
           }
 
-          if (paymentInput.paymentMethod === 'GIFT_CARD') {
+          if (effectiveEnum === 'GIFT_CARD') {
             const authInfo = authorizedGiftCards[giftCardIdx++];
             await giftCardAdapter.captureRedemption({
               companyId: companyId.toString(),
@@ -1760,7 +2215,8 @@ export class PosSalesService {
               branchId,
               paymentNumber: paySeq.documentNumber,
               paymentType: 'CUSTOMER_PAYMENT',
-              paymentMethod: paymentInput.paymentMethod as any,
+              paymentMethod: effectiveEnum as any,
+              ...(resolvedPay?.paymentMethodId ? { paymentMethodId: resolvedPay.paymentMethodId } : {}),
               salesChannelId: effectiveSalesChannelId,
               status: 'COMPLETED',
               customerId: validated.customerId ? BigInt(validated.customerId) : null,
@@ -1776,7 +2232,7 @@ export class PosSalesService {
 
           paymentIds.push(paymentTx.id.toString());
 
-          if (paymentInput.paymentMethod === 'CASH') {
+          if (effectiveEnum === 'CASH') {
             totalNetCashReceived = totalNetCashReceived.plus(allocAmt);
             lastCashPaymentId = paymentTx.id;
           }
@@ -1822,7 +2278,7 @@ export class PosSalesService {
         if (activeRegisterSessionId && regSessionRepo && typeof regSessionRepo.update === 'function') {
           if (isRealDatabase) {
             await tx.$queryRaw`
-              SELECT id FROM public.pos_register_sessions WHERE id = ${activeRegisterSessionId} FOR UPDATE
+              SELECT id FROM pos_register_sessions WHERE id = ${activeRegisterSessionId} FOR UPDATE
             `;
           }
           const curReg = await regSessionRepo.findUnique({ where: { id: activeRegisterSessionId } });
@@ -1895,6 +2351,14 @@ export class PosSalesService {
               totalAmount: formatDecimal4(grandTotalDec),
               paidAmount: formatDecimal4(netPaidAmount),
               inventoryTransactionId: stockPostResult.transactionId || '',
+              ...(authoritativeTaxResult
+                ? {
+                    taxBreakdown: TaxSnapshotService.buildTaxEventBreakdownPayload(
+                      authoritativeTaxResult,
+                      false
+                    ),
+                  }
+                : {}),
             },
           },
           tx
@@ -1965,6 +2429,14 @@ export class PosSalesService {
                 grandTotal: Number(formatDecimal4(grandTotalDec)),
                 cashierEmployeeId: cashierEmpId.toString(),
                 customerId: validated.customerId ?? undefined,
+                ...(authoritativeTaxResult
+                  ? {
+                      taxBreakdown: TaxSnapshotService.buildTaxEventBreakdownPayload(
+                        authoritativeTaxResult,
+                        false
+                      ),
+                    }
+                  : {}),
               },
             },
           });
@@ -2024,6 +2496,7 @@ export class PosSalesService {
               couponCode: p.couponCode ?? null,
             })) ?? [],
           promotionFallbackUsed: promoCalcResult?.fallbackUsed ?? false,
+          taxSummary: authoritativeTaxResult?.taxSummary ?? [],
           printPayload: {
             receiptNumber: createdInvoice.invoiceNumber,
             companyName: terminal.company.commercialName || terminal.company.legalName,
@@ -2066,11 +2539,10 @@ export class PosSalesService {
               reprintRequiresManager: resolvedReceiptConfig.reprintRequiresManager,
             },
             lines: computedLines.map((l) => {
-              const lineGross = l.quantity.times(l.unitPrice);
-              const taxableBase = lineGross.minus(l.discountAmount);
-              const inferredTaxPct =
-                taxableBase.gt(0) && l.taxAmount.gt(0)
-                  ? l.taxAmount.div(taxableBase).times(100).toFixed(2)
+              const inferredTaxPct = l.taxLineResult
+                ? l.taxRateEffective.toFixed(2)
+                : l.taxableAmount.gt(0) && l.taxAmount.gt(0)
+                  ? l.taxAmount.div(l.taxableAmount).times(100).toFixed(2)
                   : '0';
               return {
                 name: l.itemName,
@@ -2083,16 +2555,22 @@ export class PosSalesService {
                 manualDiscount: formatDecimal4(l.manualDiscountAmount),
                 tax: formatDecimal4(l.taxAmount),
                 taxRatePercent: inferredTaxPct,
+                taxInclusive: l.taxInclusive,
+                taxes: l.taxLineResult?.taxes ?? [],
                 total: formatDecimal4(l.lineTotal),
                 warehouseId: l.fulfilledWarehouseId.toString(),
               };
             }),
             subtotal: formatDecimal4(subtotalDec),
             tax: formatDecimal4(taxTotalDec),
+            taxSummary: authoritativeTaxResult?.taxSummary ?? [],
             discount: formatDecimal4(discountTotalDec),
             total: formatDecimal4(grandTotalDec),
-            payments: validated.payments.map((p) => ({
-              method: p.paymentMethod,
+            payments: validated.payments.map((p, idx) => ({
+              method: resolvedPayments[idx]?.effectiveEnum ?? p.paymentMethod,
+              code: resolvedPayments[idx]?.code ?? p.paymentMethodCode ?? p.paymentMethod,
+              name: resolvedPayments[idx]?.name ?? null,
+              nameAr: resolvedPayments[idx]?.nameAr ?? null,
               amount: formatDecimal4(toDecimal(p.amount)),
               reference: p.paymentReference ?? null,
             })),
@@ -2227,6 +2705,13 @@ export class PosSalesService {
       validated.cartReference?.trim() ||
       `HOLD-${terminal.terminalCode}-${Date.now().toString(36).toUpperCase()}`;
 
+    const persistedCodes = [
+      ...(validated.couponCodes ?? []),
+      ...(validated.promotionCodes ?? []).map(
+        (p) => `${SUSPENDED_PROMO_PREFIX}${p.trim().toUpperCase()}`
+      ),
+    ];
+
     const created = await prisma.$transaction(async (tx) => {
       const cart = await tx.posSuspendedCart.create({
         data: {
@@ -2239,7 +2724,7 @@ export class PosSalesService {
           createdByEmployeeId: BigInt(employeeId),
           cartReference: refCode,
           status: 'SUSPENDED',
-          couponCodes: validated.couponCodes,
+          couponCodes: persistedCodes,
           notes: validated.notes ?? null,
           expiresAt: validated.expiresAt ? new Date(validated.expiresAt) : null,
           lines: {
@@ -2522,9 +3007,14 @@ export class PosSalesService {
   }
 
   private mapSuspendedCart(c: any): PosSuspendedCartDto {
-    const couponCodes = Array.isArray(c.couponCodes)
+    const rawCodes = Array.isArray(c.couponCodes)
       ? (c.couponCodes as unknown[]).map((x) => String(x))
       : [];
+    const couponCodes = rawCodes.filter((code) => !code.startsWith(SUSPENDED_PROMO_PREFIX));
+    const promotionCodes = rawCodes
+      .filter((code) => code.startsWith(SUSPENDED_PROMO_PREFIX))
+      .map((code) => code.slice(SUSPENDED_PROMO_PREFIX.length))
+      .filter(Boolean);
     return {
       id: c.id,
       companyId: c.companyId.toString(),
@@ -2542,6 +3032,7 @@ export class PosSalesService {
       cartReference: c.cartReference,
       status: c.status,
       couponCodes,
+      promotionCodes,
       notes: c.notes ?? null,
       expiresAt: c.expiresAt ? c.expiresAt.toISOString() : null,
       resumedAt: c.resumedAt ? c.resumedAt.toISOString() : null,
@@ -2605,7 +3096,15 @@ export class PosSalesService {
           },
         },
         paymentAllocations: {
-          include: { paymentTransaction: true },
+          include: {
+            paymentTransaction: {
+              include: {
+                paymentMethodRef: {
+                  select: { id: true, code: true, name: true, nameAr: true, legacyEnumValue: true },
+                },
+              },
+            },
+          },
         },
       },
     });
@@ -3754,6 +4253,12 @@ export class PosSalesService {
 
     const payments = activeAllocations.map((alloc: any) => ({
       method: alloc.paymentTransaction?.paymentMethod || 'CASH',
+      code:
+        alloc.paymentTransaction?.paymentMethodRef?.code ??
+        alloc.paymentTransaction?.paymentMethod ??
+        null,
+      name: alloc.paymentTransaction?.paymentMethodRef?.name ?? null,
+      nameAr: alloc.paymentTransaction?.paymentMethodRef?.nameAr ?? null,
       amount: formatDecimal4(
         (alloc.paymentTransaction?.amount ?? alloc.allocatedAmount)?.toString() || '0'
       ),

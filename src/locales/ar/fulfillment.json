@@ -18,8 +18,11 @@
     "DRAFT": "مسودة",
     "PENDING_ALLOCATION": "بانتظار التخصيص",
     "ALLOCATED": "مخصص",
+    "WAITING_STOCK": "بانتظار توفر المخزون",
+    "RESERVED": "محجوز",
     "PICKING": "جاري الانتقاء",
     "PICKED": "تم الانتقاء",
+    "QUALITY_CHECK": "فحص الجودة",
     "QUALITY_INSPECTION": "فحص الجودة",
     "QUALITY_PASSED": "اجتاز الفحص",
     "QUALITY_FAILED": "فشل الفحص",
@@ -27,11 +30,14 @@
     "PACKED": "معبأ بالكامل",
     "READY_FOR_PICKUP": "جاهز للاستلام",
     "READY_FOR_DISPATCH": "جاهز للترحيل",
+    "PENDING_PROVIDER": "بانتظار شركة الشحن",
     "DISPATCHED": "تم الترحيل",
     "IN_TRANSIT": "قيد التوصيل",
     "DELIVERED": "تم التسليم",
     "DELIVERY_FAILED": "فشل التسليم",
     "AWAITING_REVIEW": "بانتظار المراجعة",
+    "PARTIALLY_FULFILLED": "منفذ جزئياً",
+    "COMPLETED": "مكتمل",
     "RETURNED": "مرتجع",
     "CANCELLED": "ملغي"
   },
@@ -58,5 +64,1047 @@
     "photo": "صورة إثبات التسليم",
     "otp": "رمز التحقق OTP",
     "manualConfirmed": "تأكيد التسليم المباشر يدوياً"
+  },
+  "priorities": {
+    "LOW": "منخفضة",
+    "NORMAL": "عادية",
+    "HIGH": "عالية",
+    "URGENT": "عاجلة"
+  },
+  "pickingStatuses": {
+    "PENDING": "قيد الانتظار",
+    "ASSIGNED": "تم التعيين",
+    "IN_PROGRESS": "قيد التنفيذ",
+    "COMPLETED": "مكتمل",
+    "CANCELLED": "ملغي"
+  },
+  "qualityOutcomes": {
+    "PASSED": "اجتاز",
+    "PARTIALLY_PASSED": "اجتياز جزئي",
+    "FAILED": "مرفوض",
+    "PENDING_REINSPECTION": "بانتظار إعادة الفحص"
+  },
+  "packageTypes": {
+    "BOX": "صندوق",
+    "PALLET": "طبلية (باليت)",
+    "ENVELOPE": "مظروف",
+    "CRATE": "صندوق شحن خشبي",
+    "CUSTOM": "مخصص"
+  },
+  "exceptionTypes": {
+    "PICKING_SHORTAGE": "عجز أثناء الانتقاء",
+    "DAMAGED_STOCK": "مخزون تالف",
+    "QUALITY_FAILURE": "إخفاق فحص الجودة",
+    "RESERVATION_CONFLICT": "تعارض في الحجز",
+    "DELIVERY_FAILED": "فشل التوصيل",
+    "FLEETBASE_SYNC_FAILED": "فشل مزامنة Fleetbase",
+    "COUNT_LOCK_BLOCKED": "مقفل بسبب الجرد"
+  },
+  "exceptionSeverities": {
+    "LOW": "منخفضة",
+    "MEDIUM": "متوسطة",
+    "HIGH": "عالية",
+    "CRITICAL": "حرجة"
+  },
+  "exceptionStatuses": {
+    "OPEN": "مفتوح",
+    "INVESTIGATING": "قيد التحقق",
+    "RESOLVED": "تم الحل",
+    "IGNORED": "تم التجاهل"
+  },
+  "reviewStatuses": {
+    "APPROVED": "معتمد",
+    "REJECTED": "مرفوض"
+  },
+  "fleetbaseStatuses": {
+    "created": "تم الإنشاء",
+    "preparing": "جاري التحضير",
+    "ready": "جاهز",
+    "dispatched": "تم الترحيل",
+    "driver_assigned": "تم تعيين السائق",
+    "enroute": "في الطريق",
+    "in_transit": "قيد التوصيل",
+    "arrived": "وصل للموقع",
+    "completed": "مكتمل",
+    "delivered": "تم التسليم",
+    "canceled": "ملغي",
+    "cancelled": "ملغي",
+    "failed": "فشل",
+    "pending": "قيد الانتظار",
+    "active": "نشط"
+  },
+  "common": {
+    "allStatuses": "جميع الحالات",
+    "allWarehouses": "جميع المستودعات",
+    "cancel": "إلغاء",
+    "close": "إغلاق",
+    "back": "رجوع",
+    "refresh": "تحديث",
+    "actions": "الإجراءات",
+    "action": "الإجراء",
+    "status": "الحالة",
+    "priority": "الأولوية",
+    "warehouse": "المستودع",
+    "branch": "الفرع",
+    "salesOrder": "أمر البيع",
+    "fulfillmentNumber": "رقم أمر التنفيذ",
+    "shipmentNumber": "رقم الشحنة",
+    "fulfillmentRef": "مرجع التنفيذ",
+    "destination": "الوجهة",
+    "recipient": "المستلم",
+    "customer": "العميل",
+    "unassigned": "غير معين",
+    "system": "النظام",
+    "direct": "مباشر",
+    "directPickup": "استلام مباشر",
+    "na": "غير متاح",
+    "itemFallback": "صنف #{{id}}",
+    "warehouseFallback": "مستودع #{{id}}",
+    "unexpectedError": "حدث خطأ غير متوقع."
+  },
+  "errorBoundary": {
+    "defaultTitle": "خلل تشغيلي في قسم التنفيذ",
+    "defaultDescription": "حدث خطأ غير متوقع أثناء معالجة عملية التنفيذ هذه.",
+    "tryAgain": "إعادة المحاولة",
+    "fulfillmentDashboard": "لوحة التنفيذ والشحن",
+    "mainHome": "الصفحة الرئيسية"
+  },
+  "pages": {
+    "dashboard": {
+      "title": "مركز قيادة التنفيذ واللوجستيات",
+      "subtitle": "رؤية تشغيلية شاملة: التخصيص، الانتقاء، التعبئة، الترحيل، وإثبات التسليم (POD)",
+      "fleetbaseHubBtn": "مركز Fleetbase",
+      "settingsBtn": "الإعدادات",
+      "viewAllOrdersBtn": "عرض جميع الأوامر",
+      "workflowsTitle": "مسارات العمل التشغيلية",
+      "workflowsDesc": "انتقال مباشر إلى محطات المستودع ونقاط الترحيل والتسليم للميل الأخير",
+      "tiles": {
+        "allocationTitle": "قائمة التخصيص",
+        "allocationDesc": "تعيين المستودعات وحجز المخزون",
+        "pickingTitle": "موجات الانتقاء",
+        "pickingDesc": "مسح الباركود وانتقاء الأصناف",
+        "packingTitle": "محطات التعبئة",
+        "packingDesc": "تعبئة الطرود متعددة الكراتين",
+        "dispatchTitle": "مركز الترحيل",
+        "dispatchDesc": "تسليم الناقل والمزامنة مع 3PL",
+        "pickupTitle": "استلام العملاء",
+        "pickupDesc": "التحقق من OTP وتسليم الطرود",
+        "fleetbaseTitle": "مركز أسطول Fleetbase",
+        "fleetbaseDesc": "العناوين، أنواع الطلبات والأسطول المباشر",
+        "reviewTitle": "مراجعة التسليمات",
+        "reviewDesc": "تدقيق صور وتوقيعات إثبات التسليم",
+        "trackingTitle": "التتبع المباشر للأسطول",
+        "trackingDesc": "إحداثيات GPS المباشرة للسائقين",
+        "exceptionsTitle": "قائمة الاستثناءات",
+        "exceptionsDesc": "تذاكر التلف والعجز في المخزون"
+      }
+    },
+    "orders": {
+      "title": "سجل أوامر التنفيذ",
+      "subtitle": "القائمة الشاملة لطلبات العملاء الجارية في مراحل التحضير والترحيل",
+      "backToDashboard": "العودة إلى لوحة المعلومات",
+      "cardTitle": "أوامر التنفيذ",
+      "cardDesc": "قائمة مفلترة بجميع سجلات تنفيذ المستودعات التجارية",
+      "searchPlaceholder": "ابحث برقم الطلب أو أمر التنفيذ...",
+      "loading": "جاري تحميل الأوامر...",
+      "empty": "لا توجد أوامر تنفيذ مطابقة لمعايير البحث.",
+      "columns": {
+        "fulfillmentNo": "رقم أمر التنفيذ",
+        "salesOrderNo": "رقم أمر البيع",
+        "warehouse": "المستودع",
+        "channel": "القناة",
+        "priority": "الأولوية",
+        "status": "الحالة",
+        "createdDate": "تاريخ الإنشاء",
+        "action": "الإجراء"
+      },
+      "viewDetails": "عرض التفاصيل"
+    },
+    "orderDetail": {
+      "loading": "جاري تحميل تفاصيل أمر التنفيذ...",
+      "loadErrorTitle": "فشل تحميل أمر التنفيذ",
+      "loadErrorFallback": "حدث خطأ غير متوقع أثناء جلب بيانات التنفيذ.",
+      "retry": "إعادة المحاولة",
+      "backToOrders": "العودة إلى الأوامر",
+      "notFound": "أمر التنفيذ غير موجود",
+      "priorityBadge": "أولوية {{priority}}",
+      "salesOrderLabel": "أمر البيع:",
+      "customerSegment": " • العميل: {{name}}",
+      "sourceSegment": " • المصدر: {{source}}",
+      "creatingTask": "جاري إنشاء المهمة...",
+      "createPickingTask": "إنشاء مهمة انتقاء",
+      "goToPickingQueue": "الانتقال لقائمة الانتقاء",
+      "inspectQuality": "فحص الجودة",
+      "inspectQualityOptional": "فحص الجودة (اختياري)",
+      "reviewOverrideQuality": "مراجعة / تجاوز الجودة",
+      "openPackingStation": "فتح محطة التعبئة",
+      "createShipment": "إنشاء شحنة",
+      "viewShipments": "عرض الشحنات ({{count}})",
+      "meta": {
+        "warehouse": "المستودع",
+        "branch": "الفرع",
+        "packages": "الطرود",
+        "parcelsPacked": "{{count}} طرود معبأة",
+        "createdDate": "تاريخ الإنشاء"
+      },
+      "lines": {
+        "title": "بنود أمر التنفيذ",
+        "desc": "متابعة الكميات المحجوزة والمنتقاة والمقبولة بالجودة والمعبأة والمنصرفة لكل صنف",
+        "itemSku": "الصنف / SKU",
+        "uom": "وحدة القياس",
+        "requested": "المطلوب",
+        "reserved": "المحجوز",
+        "picked": "المنتقى",
+        "accepted": "المقبول",
+        "packed": "المعبأ",
+        "issued": "المنصرف",
+        "status": "الحالة",
+        "badges": {
+          "issued": "تم الصرف",
+          "packed": "معبأ",
+          "qcPassed": "اجتاز الجودة",
+          "fullyPicked": "منتقى بالكامل",
+          "partiallyPicked": "منتقى جزئياً",
+          "reserved": "محجوز",
+          "pending": "قيد الانتظار"
+        }
+      },
+      "pickingTasks": {
+        "title": "مهام الانتقاء ({{count}})",
+        "empty": "لم يتم إنشاء مهام انتقاء بعد.",
+        "openQueue": "فتح القائمة"
+      },
+      "packagesShipments": {
+        "title": "الطرود والشحنات ({{pkgCount}} طرد / {{shipCount}} شحنة)",
+        "packagesHeading": "الطرود",
+        "lockedSuffix": " • مقفل",
+        "shipmentsHeading": "الشحنات",
+        "codePrefix": "الرمز: {{code}}",
+        "dispatchLink": "ترحيل",
+        "noShipments": "لم يتم إنشاء شحنات بعد."
+      },
+      "statusHistory": {
+        "title": "سجل تغيّر الحالات"
+      },
+      "toasts": {
+        "pickingCreated": "تم إنشاء مهمة الانتقاء {{taskNumber}}",
+        "pickingCreateError": "فشل إنشاء مهمة الانتقاء"
+      }
+    },
+    "allocation": {
+      "title": "تخصيص المستودعات وحجز المخزون",
+      "subtitle": "إدارة تخصيصات المخزون بين المستودعات واعتماد طلبات التنفيذ بين الفروع",
+      "searchPlaceholder": "ابحث في أوامر التنفيذ...",
+      "loading": "جاري تحميل التخصيصات...",
+      "empty": "لا توجد تخصيصات تنفيذ نشطة.",
+      "columns": {
+        "fulfillmentNo": "رقم أمر التنفيذ",
+        "salesOrder": "أمر البيع",
+        "warehouse": "المستودع",
+        "branch": "الفرع",
+        "priority": "الأولوية",
+        "status": "الحالة",
+        "actions": "الإجراءات"
+      },
+      "authorizeBtn": "اعتماد",
+      "createPickTaskBtn": "إنشاء مهمة انتقاء",
+      "cancelReason": "تم الإلغاء بواسطة مشرف التنفيذ",
+      "toasts": {
+        "crossBranchAuthorized": "تم اعتماد التنفيذ بين الفروع",
+        "crossBranchError": "فشل اعتماد التنفيذ بين الفروع",
+        "cancelled": "تم إلغاء أمر التنفيذ {{fulfillmentNumber}}",
+        "cancelError": "فشل إلغاء أمر التنفيذ",
+        "pickingCreated": "تم إنشاء مهمة الانتقاء {{taskNumber}}",
+        "pickingCreateError": "فشل إنشاء مهمة الانتقاء"
+      }
+    },
+    "awaitingFulfillment": {
+      "errors": {
+        "orderNotFound": "الطلب غير موجود",
+        "allLinesAllocated": "جميع بنود هذا الطلب تم تنفيذها أو تخصيصها بالفعل."
+      },
+      "toasts": {
+        "allocated": "تم تخصيص أمر التنفيذ {{fulfillmentNumber}} ({{status}})",
+        "allocateError": "فشل تخصيص أمر التنفيذ"
+      }
+    },
+    "picking": {
+      "readyTitle": "أوامر تنفيذ جاهزة للانتقاء ({{count}})",
+      "readyDesc": "أوامر تنفيذ مخصصة / محجوزة بانتظار إنشاء مهام الانتقاء بالمستودع",
+      "columns": {
+        "fulfillmentNo": "رقم أمر التنفيذ",
+        "salesOrder": "أمر البيع",
+        "warehouse": "المستودع",
+        "status": "الحالة",
+        "action": "الإجراء"
+      },
+      "createPickingTask": "إنشاء مهمة انتقاء",
+      "toasts": {
+        "taskCreated": "تم إنشاء مهمة الانتقاء {{taskNumber}}",
+        "taskCreateError": "فشل إنشاء مهمة الانتقاء",
+        "pickingCompleted": "اكتمل الانتقاء — أمر التنفيذ جاهز للمرحلة التالية",
+        "pickingConfirmError": "فشل تأكيد مهمة الانتقاء",
+        "taskOpenError": "فشل فتح مهمة الانتقاء"
+      }
+    },
+    "quality": {
+      "awaitingTitle": "أوامر تنفيذ بانتظار فحص الجودة ({{count}})",
+      "awaitingDesc": "أوامر تنفيذ منتقاة وجاهزة لتدقيق الجودة أو إعادة الفحص قبل التعبئة",
+      "columns": {
+        "fulfillmentNo": "رقم أمر التنفيذ",
+        "salesOrder": "أمر البيع",
+        "warehouse": "المستودع",
+        "status": "الحالة",
+        "action": "الإجراء"
+      },
+      "inspectBtn": "فحص",
+      "overridePrompt": "أدخل مبرر تجاوز المشرف (10 أحرف على الأقل):",
+      "toasts": {
+        "notFound": "أمر التنفيذ #{{id}} غير موجود",
+        "loadError": "فشل تحميل أمر التنفيذ للفحص",
+        "recordedWithDetails": "تم تسجيل فحص الجودة {{inspectionNumber}} ({{outcome}})",
+        "recorded": "تم تسجيل فحص الجودة",
+        "recordError": "فشل تسجيل فحص الجودة",
+        "overrideApproved": "تم اعتماد تجاوز الجودة — أمر التنفيذ جاهز للتعبئة",
+        "overrideError": "فشل اعتماد تجاوز الجودة",
+        "overrideMinLength": "يجب أن لا يقل مبرر التجاوز عن 10 أحرف."
+      }
+    },
+    "packing": {
+      "backToQueue": "العودة لقائمة التعبئة",
+      "loadingStation": "جاري تحميل محطة التعبئة...",
+      "notFound": "أمر التنفيذ غير موجود.",
+      "awaitingPickingAlert": "يوجد {{count}} أمر تنفيذ محجوز يجب إكمال انتقائه بالمستودع قبل التعبئة.",
+      "goToPicking": "الانتقال للانتقاء",
+      "awaitingQcAlert": "يوجد {{count}} أمر تنفيذ منتقى يتطلب فحص الجودة قبل التعبئة.",
+      "goToQuality": "الانتقال للجودة",
+      "queueTitle": "قائمة محطة التعبئة",
+      "queueDescWithQc": "الطلبات المجتازة لفحص الجودة والجاهزة للتعبئة متعددة الطرود وإصدار ملصقات الباركود",
+      "queueDescNoQc": "الطلبات المنتقاة أو المجتازة للجودة والجاهزة للتعبئة متعددة الطرود وإصدار ملصقات الباركود",
+      "loadingQueue": "جاري تحميل قائمة التعبئة...",
+      "emptyTitle": "لا توجد طلبات جاهزة للتعبئة",
+      "emptyDescWithQc": "أكمل عمليات الانتقاء وفحص الجودة لتمرير الطلبات إلى محطة التعبئة.",
+      "emptyDescNoQc": "أكمل عمليات الانتقاء بالمستودع لتمرير الطلبات إلى محطة التعبئة.",
+      "columns": {
+        "fulfillmentNo": "رقم أمر التنفيذ",
+        "salesOrder": "أمر البيع",
+        "warehouse": "المستودع",
+        "priority": "الأولوية",
+        "status": "الحالة",
+        "actions": "الإجراءات",
+        "packages": "الطرود"
+      },
+      "openStationBtn": "فتح محطة التعبئة",
+      "packedReadyTitle": "تمت التعبئة — جاهز للشحن ({{count}})",
+      "packedReadyDesc": "أوامر تنفيذ مغلقة وجاهزة لإنشاء الشحنة وإخراج البضاعة وتسليم الترحيل",
+      "packagesCount": "{{count}} طرد",
+      "createShipmentBtn": "إنشاء شحنة",
+      "toasts": {
+        "packageCreatedWithNo": "تم إنشاء الطرد {{packageNumber}}",
+        "packageCreated": "تم إنشاء الطرد",
+        "packageCreateError": "فشل إنشاء الطرد",
+        "packingCompleted": "اكتملت التعبئة — جاهز لإنشاء الشحنة",
+        "packingCompleteError": "فشل إتمام التعبئة",
+        "loadAddressError": "فشل تحميل عنوان الشحن"
+      }
+    },
+    "shipments": {
+      "title": "إدارة الشحنات",
+      "subtitle": "متابعة الشحنات، والتحقق من استلام العملاء، وترحيل الطرود إلى Fleetbase",
+      "syncingFleetbase": "جاري مزامنة Fleetbase...",
+      "syncFleetbase": "مزامنة Fleetbase",
+      "fleetbaseHubBtn": "مركز أسطول Fleetbase",
+      "prompts": {
+        "enterCarrier": "أدخل شركة الشحن (مثل DHL أو ARAMEX):",
+        "enterTracking": "أدخل رقم التتبع:",
+        "enterAgent": "أدخل اسم مندوب الشحن:"
+      },
+      "toasts": {
+        "syncedCount": "تمت مزامنة {{count}} شحنة",
+        "completedSuffix": "اكتمل {{count}}",
+        "trackingBackfilledSuffix": "تم ربط {{count}} رمز تتبع",
+        "allUpToDate": "تم فحص {{count}} شحنة في Fleetbase — جميعها محدثة",
+        "syncWarnings": "أبلغت بعض طلبات Fleetbase عن أخطاء: {{error}}",
+        "syncAllError": "فشل مزامنة شحنات Fleetbase",
+        "singleSynced": "تمت مزامنة الشحنة {{shipmentNumber}} ({{status}})",
+        "singleAlreadyUpToDate": "الشحنة {{shipmentNumber}} محدثة بالفعل مع Fleetbase",
+        "singleSyncError": "فشل مزامنة الشحنة مع Fleetbase",
+        "giPosted": "تم ترحيل إخراج البضاعة بنجاح عبر محرك المخزون",
+        "giError": "فشل ترحيل إخراج البضاعة",
+        "courierDispatched": "تم ترحيل الشحنة وتسليمها لشركة الشحن",
+        "courierHandoverError": "فشل تسليم الشحنة لشركة الشحن",
+        "pickupVerified": "تم التحقق من استلام العميل وتسليم الطلب",
+        "pickupVerifyError": "فشل التحقق من الاستلام"
+      }
+    },
+    "dispatch": {
+      "title": "مركز الترحيل والتسليم",
+      "subtitle": "إدارة التسليم اليدوي والترحيل التلقائي إلى أسطول سائقين Fleetbase",
+      "fleetbaseHubBtn": "مركز أسطول Fleetbase",
+      "toasts": {
+        "giError": "فشل ترحيل إخراج البضاعة",
+        "dispatched": "تم ترحيل الطرد بنجاح",
+        "dispatchError": "فشل الترحيل"
+      }
+    },
+    "pickup": {
+      "title": "مكتب استلام العملاء",
+      "subtitle": "التحقق من هوية العميل ورموز الاستلام قبل تسليم الطلبات الجاهزة بالمتجر",
+      "toasts": {
+        "verified": "تم التحقق من الاستلام وتحديد الطلب كمُسلَّم!",
+        "verifyError": "فشل التحقق من الاستلام"
+      }
+    },
+    "tracking": {
+      "title": "التتبع المباشر لأسطول التوصيل",
+      "subtitle": "مزامنة فورية لحالات طلبات Fleetbase ورموز التتبع ومراقبة إحداثيات السائقين",
+      "syncing": "جاري المزامنة مع Fleetbase...",
+      "syncBtn": "مزامنة مع Fleetbase",
+      "listTitle": "توصيلات الأسطول",
+      "listDesc": "اختر توصيلة لعرض حالة Fleetbase المباشرة والخط الزمني وبيانات الموقع",
+      "tabs": {
+        "all": "الكل ({{count}})",
+        "active": "النشطة ({{count}})",
+        "completed": "المكتملة ({{count}})"
+      },
+      "searchPlaceholder": "ابحث برقم الشحنة، رمز التتبع، المدينة...",
+      "loading": "جاري تحميل الإرساليات...",
+      "empty": "لا توجد توصيلات مطابقة لعوامل التصفية الحالية.",
+      "toLabel": "إلى:",
+      "customerFallback": "العميل",
+      "trackLink": "تتبع",
+      "noSelection": "لم يتم اختيار شحنة لعرض التتبع.",
+      "toasts": {
+        "synced": "تمت مزامنة {{count}} شحنة مع Fleetbase",
+        "completedSuffix": " • اكتمل {{count}}",
+        "allUpToDate": "تم فحص {{count}} شحنة في Fleetbase — جميعها محدثة",
+        "syncError": "فشل المزامنة مع Fleetbase"
+      }
+    },
+    "review": {
+      "title": "قائمة مراجعة التسليمات",
+      "subtitle": "تدقيق إثبات التسليم (POD) قبل الإغلاق النهائي للطلب واعتماد استلام العميل",
+      "cardTitle": "شحنات بانتظار مراجعة المدير",
+      "cardDesc": "فحص الصور الملتقطة وتوقيعات المستلمين للتحقق من نجاح التسليم",
+      "loading": "جاري تحميل المراجعات المعلقة...",
+      "empty": "تمت مراجعة جميع التسليمات! لا توجد شحنات بانتظار المراجعة حالياً.",
+      "columns": {
+        "shipmentNo": "رقم الشحنة",
+        "fulfillmentRef": "مرجع التنفيذ",
+        "recipient": "المستلم",
+        "destination": "الوجهة",
+        "podEvidence": "مستندات POD",
+        "status": "الحالة",
+        "actions": "الإجراءات"
+      },
+      "directCustomer": "عميل مباشر",
+      "customerFallback": "العميل",
+      "evidence": {
+        "photo": "صورة",
+        "signature": "توقيع",
+        "otp": "OTP"
+      },
+      "reviewPodBtn": "مراجعة POD",
+      "toasts": {
+        "approved": "تم اعتماد التسليم بنجاح",
+        "rejected": "تم رفض نتيجة التسليم",
+        "reviewError": "فشل تنفيذ إجراء المراجعة"
+      }
+    },
+    "exceptions": {
+      "title": "قائمة استثناءات التنفيذ",
+      "subtitle": "التحقيق في المخزون التالف، وعجز الانتقاء، ومحاولات التوصيل الفاشلة",
+      "toasts": {
+        "resolved": "تم حل استثناء التنفيذ بنجاح",
+        "resolveError": "فشل حل الاستثناء"
+      }
+    },
+    "reports": {
+      "title": "تقارير أداء التنفيذ",
+      "subtitle": "معدلات إنتاجية المستودع والالتزام باتفاقيات الخدمة ومقاييس الميل الأخير",
+      "exportCsv": "تصدير التقرير (CSV)",
+      "kpis": {
+        "deliveryRateTitle": "نسبة نجاح التوصيل",
+        "deliveryRateDesc": "الطلبات التي تم تسليمها بنجاح",
+        "openExceptionsTitle": "الفروقات والاستثناءات المفتوحة",
+        "openExceptionsDesc": "تذاكر التلف أو العجز أو فشل التوصيل",
+        "todayThroughputTitle": "إنجاز اليوم",
+        "todayOrders": "{{count}} طلب",
+        "todayThroughputDesc": "تم إغلاقها والتحقق منها اليوم"
+      },
+      "breakdownTitle": "تفصيل مراحل مسار التشغيل",
+      "breakdownDesc": "عدد الطلبات حسب كل مرحلة في دورة التنفيذ"
+    },
+    "settings": {
+      "title": "إعدادات التنفيذ",
+      "subtitle": "تهيئة سياسات الشركة الخاصة بالتخصيص وفحص الجودة وإثبات التسليم والربط مع Fleetbase",
+      "toasts": {
+        "updated": "تم تحديث إعدادات التنفيذ بنجاح",
+        "updateError": "فشل تحديث الإعدادات"
+      }
+    },
+    "fleetbase": {
+      "title": "مركز أسطول Fleetbase",
+      "liveBridgeBadge": "ربط Docker مباشر",
+      "subtitle": "جسر الربط بين عمليات التنفيذ وترحيل السائقين المحليين وواجهة Fleetbase API",
+      "syncBtn": "مزامنة عمليات التوصيل",
+      "openPortalBtn": "فتح بوابة تتبع التوصيل",
+      "accountCardTitle": "حساب وبيئة Fleetbase المتصلة",
+      "hostBadge": "المضيف: {{host}}",
+      "keyBadge": "المفتاح: {{key}}",
+      "checkingCredentials": "جاري التحقق من بيانات اعتماد Fleetbase...",
+      "orgLabel": "المؤسسة",
+      "idLabel": "المعرّف: {{id}}",
+      "accountOwnerLabel": "مالك الحساب",
+      "contactRegionLabel": "التواصل والمنطقة",
+      "countryEgypt": "الدولة: مصر ({{code}})",
+      "timezoneLabel": "المنطقة الزمنية للأسطول",
+      "statusPrefix": "الحالة: {{status}}",
+      "tabs": {
+        "orderConfigs": "أنواع الطلبات ({{count}})",
+        "places": "العناوين والمواقع الداخلية ({{count}})",
+        "orders": "طلبات Fleetbase المباشرة ({{count}})"
+      },
+      "configs": {
+        "title": "تهيئات طلبات Fleetbase ومسارات العمل",
+        "desc": "قوالب مسارات العمل المهيأة في Fleetbase. عند ترحيل شحنة تنفيذ، يختار المشغّل أحد هذه المسارات.",
+        "loading": "جاري تحميل تهيئات الطلبات...",
+        "empty": "لم يتم إرجاع أي تهيئات طلبات من Fleetbase.",
+        "noDescription": "لا يوجد وصف متاح.",
+        "lifecycleFlow": "مراحل دورة العمل ({{count}} مراحل):"
+      },
+      "places": {
+        "title": "عناوين ومراكز Fleetbase الداخلية",
+        "desc": "المواقع المسجلة في Fleetbase المستخدمة كمراكز استلام ونقاط تسليم",
+        "searchPlaceholder": "ابحث في المواقع بالاسم، المدينة، الشارع...",
+        "loading": "جاري تحميل العناوين...",
+        "empty": "لا توجد مواقع مطابقة لبحثك.",
+        "columns": {
+          "placeName": "اسم الموقع / المركز",
+          "address": "العنوان النصي",
+          "cityProvince": "المدينة والمحافظة",
+          "country": "الدولة",
+          "coordinates": "الإحداثيات (Lng, Lat)",
+          "phone": "الهاتف"
+        },
+        "unnamedPlace": "موقع بدون اسم",
+        "notGeocoded": "غير محدد الإحداثيات"
+      },
+      "orders": {
+        "title": "مراقبة طلبات Fleetbase النشطة",
+        "desc": "الطلبات الفورية في Fleetbase مع حالة الترحيل الحالية والسائق المعين ورموز التتبع",
+        "loading": "جاري تحميل الطلبات المباشرة...",
+        "empty": "لا توجد طلبات حالياً في Fleetbase.",
+        "columns": {
+          "orderId": "معرّف طلب Fleetbase",
+          "workflowType": "نوع المسار",
+          "pickupHub": "مركز الاستلام",
+          "destination": "الوجهة",
+          "status": "الحالة",
+          "assignedDriver": "السائق المعين",
+          "trackingCode": "رمز التتبع",
+          "action": "الإجراء"
+        },
+        "refPrefix": "المرجع: {{ref}}",
+        "openTrackingTitle": "فتح صفحة تتبع Fleetbase للرمز {{code}}",
+        "trackBtn": "تتبع"
+      },
+      "toasts": {
+        "refreshing": "جاري تحديث بيانات Fleetbase...",
+        "refreshed": "تم تحديث بيانات اتصال Fleetbase"
+      }
+    }
+  },
+  "components": {
+    "kpiCards": {
+      "pendingAllocation": "بانتظار التخصيص",
+      "activePicking": "عمليات انتقاء نشطة",
+      "readyForPacking": "جاهز للتعبئة",
+      "readyForDispatch": "جاهز للترحيل",
+      "inTransitDeliveries": "توصيلات قيد النقل",
+      "awaitingPodReview": "بانتظار مراجعة POD",
+      "openExceptions": "استثناءات مفتوحة",
+      "deliveredToday": "تم تسليمها اليوم"
+    },
+    "statusChart": {
+      "title": "توزيع حالات التنفيذ",
+      "description": "التوزيع الحالي لأوامر التنفيذ النشطة والمكتملة في خط العمليات (إجمالي {{total}})",
+      "loading": "جاري تحميل توزيع الحالات...",
+      "empty": "لا توجد أوامر تنفيذ نشطة للعرض.",
+      "ordersCount": "{{count}} طلب",
+      "segmentTooltip": "{{status}}: {{count}} ({{pct}}%)"
+    },
+    "ordersAwaitingTable": {
+      "title": "طلبات بانتظار التنفيذ",
+      "subtitle": "أوامر البيع المؤكدة التي تتطلب تخصيص مخزون المستودع والتحضير",
+      "searchPlaceholder": "ابحث برقم الطلب أو اسم العميل...",
+      "loading": "جاري تحميل أوامر البيع المؤكدة...",
+      "emptyTitle": "لا توجد طلبات بانتظار التنفيذ",
+      "emptyDesc": "جميع أوامر البيع المؤكدة لديها أوامر تنفيذ نشطة.",
+      "columns": {
+        "orderNo": "رقم الطلب",
+        "customer": "العميل",
+        "orderDate": "تاريخ الطلب",
+        "items": "الأصناف",
+        "totalValue": "إجمالي القيمة",
+        "warehouseCandidate": "المستودع المقترح",
+        "actions": "الإجراءات"
+      },
+      "itemSingle": "صنف {{count}}",
+      "itemPlural": "{{count}} أصناف",
+      "allocateBtn": "تخصيص"
+    },
+    "allocationModal": {
+      "title": "تخصيص الطلب: {{orderNumber}}",
+      "description": "اختر مستودع التنفيذ والأولوية. سيتم حجز المخزون ذرياً عبر خدمة حجز المخزون.",
+      "warehouseLabel": "مستودع التنفيذ",
+      "warehousePlaceholder": "اختر المستودع...",
+      "centralBadge": "مركزي",
+      "priorityLabel": "أولوية التنفيذ",
+      "branchLabel": "الفرع:",
+      "fullStock": "المخزون الكامل متوفر",
+      "partialStock": "مخزون جزئي (سيتم إنشاء طلبات متأخرة)",
+      "linesLabel": "بنود الطلب المطلوب تخصيصها",
+      "multiWarehouseHint": "يمتد هذا الطلب عبر عدة مستودعات. سيتم تضمين البنود المعينة للمستودع المحدد فقط في دفعة التنفيذ هذه.",
+      "columns": {
+        "skuItem": "الصنف / SKU",
+        "warehouse": "المستودع",
+        "ordered": "المطلوب",
+        "fulfilled": "المنفذ",
+        "allocated": "المخصص",
+        "toAllocate": "للتخصيص",
+        "status": "الحالة"
+      },
+      "submitting": "جاري التخصيص والحجز...",
+      "confirm": "تأكيد التخصيص"
+    },
+    "crossBranchDialog": {
+      "title": "مطلوب اعتماد التنفيذ بين الفروع",
+      "description": "أمر التنفيذ #{{fulfillmentNumber}} صادر من فرع {{sourceBranch}} ولكنه يتطلب مخزوناً من {{targetWarehouse}} التابع لنطاق فرع مختلف.",
+      "defaultSourceBranch": "الفرع المصدر",
+      "defaultTargetWarehouse": "المستودع المستهدف",
+      "reasonLabel": "مبرر الاعتماد",
+      "reasonPlaceholder": "مثال: عجز في المخزون المحلي، معتمد من المدير الإقليمي...",
+      "reasonMinError": "يجب إدخال مبرر لا يقل عن 5 أحرف.",
+      "submitting": "جاري الاعتماد...",
+      "authorizeBtn": "اعتماد التنفيذ بين الفروع"
+    },
+    "pickingTable": {
+      "title": "قائمة مهام الانتقاء بالمستودع",
+      "description": "تعيين وتنفيذ مسح مواقع التخزين، وتسجيل أرقام التشغيلات/السيريال، وتوثيق العجز",
+      "searchPlaceholder": "ابحث برقم المهمة أو الطلب...",
+      "loading": "جاري تحميل مهام الانتقاء...",
+      "emptyTitle": "لا توجد مهام انتقاء",
+      "emptyDesc": "قم بتخصيص أوامر التنفيذ لتوليد مهام الانتقاء.",
+      "columns": {
+        "taskNo": "رقم المهمة",
+        "fulfillmentNo": "رقم أمر التنفيذ",
+        "warehouse": "المستودع",
+        "items": "الأصناف",
+        "assignee": "المسؤول",
+        "status": "الحالة",
+        "actions": "الإجراءات"
+      },
+      "itemsCount": "{{count}} أصناف",
+      "resumeBtn": "استئناف",
+      "startPickBtn": "بدء الانتقاء",
+      "doneBtn": "مكتمل"
+    },
+    "pickingModal": {
+      "title": "تنفيذ الانتقاء: {{taskNumber}}",
+      "description": "امسح باركود المواقع، وتحقق من الكميات، وسجل الأرقام التسلسلية، وأبلغ عن أي فروقات.",
+      "columns": {
+        "itemSku": "الصنف / SKU",
+        "locationBin": "الموقع / الرف",
+        "reqQty": "الكمية المطلوبة",
+        "pickedQty": "الكمية المنتقاة",
+        "shortage": "العجز"
+      },
+      "batchPrefix": "التشغيلة: {{batch}}",
+      "generalFloor": "الأرضية العامة",
+      "scanningTitle": "مسح الباركود والسيريال: {{productName}}",
+      "locationLabel": "الموقع: {{location}}",
+      "submitting": "جاري حفظ نتائج الانتقاء...",
+      "completeBtn": "إتمام الانتقاء"
+    },
+    "barcodeScanner": {
+      "defaultPlaceholder": "امسح الباركود أو الرقم التسلسلي...",
+      "addBtn": "إضافة",
+      "capturedSerials": "الأرقام التسلسلية الممسوحة ({{count}})",
+      "capturedSerialsWithTarget": "الأرقام التسلسلية الممسوحة ({{count}} / {{target}})",
+      "targetReached": "تم بلوغ المستهدف"
+    },
+    "qualityTable": {
+      "title": "سجلات فحص الجودة",
+      "description": "نتائج تدقيق البضائع المنتقاة، وإعادة الفحص متعدد الجولات، وتجاوزات المشرفين",
+      "searchPlaceholder": "ابحث في الفحوصات...",
+      "loading": "جاري تحميل الفحوصات...",
+      "emptyTitle": "لا توجد فحوصات جودة مسجلة",
+      "emptyDesc": "ستظهر أوامر التنفيذ المنتقاة هنا لإجراء فحوصات الجودة.",
+      "overriddenBadge": "تم التجاوز",
+      "columns": {
+        "inspectionNo": "رقم الفحص",
+        "fulfillmentNo": "رقم أمر التنفيذ",
+        "round": "الجولة",
+        "auditor": "المدقق",
+        "outcome": "النتيجة",
+        "date": "التاريخ",
+        "actions": "الإجراءات"
+      },
+      "roundBadge": "الجولة {{round}}",
+      "overrideBtn": "تجاوز"
+    },
+    "qualityForm": {
+      "title": "فحص الجودة: #{{fulfillmentNumber}}",
+      "description": "تدقيق الأصناف المنتقاة بحثاً عن العيوب وسلامة التغليف والمطابقة قبل التعبئة.",
+      "columns": {
+        "itemProduct": "الصنف / المنتج",
+        "picked": "المنتقى",
+        "checked": "المفحوص",
+        "passed": "المقبول",
+        "failed": "المرفوض"
+      },
+      "submitting": "جاري إرسال التدقيق...",
+      "submitBtn": "اعتماد الفحص"
+    },
+    "packingStation": {
+      "title": "محطة التعبئة: #{{fulfillmentNumber}}",
+      "description": "تعبئة الأصناف المنتقاة أو المجتازة للجودة في حاويات شحن بباركود وتسجيل الأوزان والأبعاد الفعلية",
+      "progressLabel": "تقدم التعبئة",
+      "progressUnits": "{{packed}} / {{total}} وحدة",
+      "completePackingBtn": "إتمام التعبئة",
+      "newPackageTitle": "إعداد طرد جديد",
+      "containerType": "نوع الحاوية",
+      "grossWt": "الوزن الإجمالي (كجم)",
+      "lengthCm": "الطول (سم)",
+      "widthHeightCm": "العرض × الارتفاع (سم)",
+      "widthPlaceholder": "عرض",
+      "heightPlaceholder": "ارتفاع",
+      "selectItemsLabel": "اختر الأصناف لهذا الطرد",
+      "columns": {
+        "product": "المنتج",
+        "packable": "القابل للتعبئة",
+        "alreadyPacked": "المعبأ مسبقاً",
+        "qtyInPkg": "الكمية في الطرد"
+      },
+      "sourceQc": "فحص الجودة",
+      "sourcePicked": "منتقى",
+      "createPackageBtn": "إنشاء الطرد والباركود",
+      "createdPackagesTitle": "الطرود المنشأة ({{count}})",
+      "noPackages": "لم يتم إنشاء أي طرود بعد. استخدم النموذج لتعبئة الأصناف في الحاويات.",
+      "specifyQuantityError": "يرجى تحديد كمية صنف واحد على الأقل للتعبئة."
+    },
+    "barcodeLabel": {
+      "printLabel": "طباعة الملصق"
+    },
+    "shipmentsTable": {
+      "title": "إدارة الشحنات",
+      "description": "تتبع الشحنات، ونسخ عناوين الوجهة المحفوظة، وإخراج البضاعة، وترحيل الميل الأخير",
+      "searchPlaceholder": "ابحث برقم الشحنة، الطلب، التتبع...",
+      "loading": "جاري تحميل الشحنات...",
+      "empty": "لا توجد شحنات مطابقة للمعايير.",
+      "columns": {
+        "shipmentNo": "رقم الشحنة",
+        "type": "النوع",
+        "fulfillmentRef": "مرجع التنفيذ",
+        "destination": "الوجهة",
+        "goodsIssue": "إخراج البضاعة",
+        "status": "الحالة",
+        "carrierTracking": "الناقل / التتبع",
+        "actions": "الإجراءات"
+      },
+      "giPosted": "تم الترحيل",
+      "giPending": "معلق",
+      "openTrackingTitle": "فتح صفحة تتبع Fleetbase للرمز {{code}}",
+      "postGiBtn": "ترحيل الإخراج",
+      "verifyPickupBtn": "تحقق من الاستلام",
+      "fleetbaseBtn": "Fleetbase",
+      "dispatchBtn": "ترحيل",
+      "syncTooltip": "مزامنة الحالة ورمز التتبع من Fleetbase",
+      "syncBtn": "مزامنة",
+      "openLiveTrackingTooltip": "فتح في التتبع المباشر للأسطول"
+    },
+    "createShipmentModal": {
+      "title": "إنشاء شحنة لأمر التنفيذ {{fulfillmentNumber}}",
+      "description": "تسجيل طريقة التوصيل ونسخة عنوان المستلم الثابتة قبل ترحيل إخراج البضاعة والشحن.",
+      "shipmentType": "نوع الشحنة",
+      "carrierCode": "رمز شركة الشحن (اختياري)",
+      "carrierPlaceholder": "مثال: DHL، ARAMEX",
+      "deliveryFee": "رسوم التوصيل",
+      "fleetbasePlaceTitle": "اختر عنوان Fleetbase مسجل (محدد الإحداثيات مسبقاً)",
+      "linkedBadge": "مرتبط: {{id}}",
+      "clearPlaceTooltip": "إلغاء ربط موقع Fleetbase",
+      "placeSearchPlaceholder": "تصفية مواقع Fleetbase بالاسم، المدينة، الشارع...",
+      "loadingPlaces": "جاري تحميل مواقع Fleetbase...",
+      "choosePlaces": "اختر من بين {{count}} موقع Fleetbase",
+      "recipientName": "اسم المستلم *",
+      "recipientPhone": "هاتف المستلم *",
+      "country": "الدولة *",
+      "countryPlaceholder": "EG",
+      "city": "المدينة *",
+      "district": "الحي / المنطقة",
+      "street": "الشارع *",
+      "building": "المبنى",
+      "postalCode": "الرمز البريدي",
+      "deliveryInstructions": "تعليمات التوصيل",
+      "instructionsPlaceholder": "ملاحظات اختيارية للتسليم",
+      "internalNotes": "ملاحظات الشحنة الداخلية",
+      "submitting": "جاري إنشاء الشحنة...",
+      "submitBtn": "إنشاء الشحنة",
+      "validation": {
+        "recipientRequired": "اسم المستلم مطلوب",
+        "phoneMinLength": "يجب أن لا يقل هاتف المستلم عن 6 أحرف",
+        "countryMinLength": "الدولة مطلوبة (حرفان على الأقل)",
+        "cityRequired": "المدينة مطلوبة",
+        "streetRequired": "الشارع مطلوب"
+      },
+      "toasts": {
+        "created": "تم إنشاء الشحنة {{shipmentNumber}}",
+        "createdWithCode": "تم إنشاء الشحنة {{shipmentNumber}} (رمز الاستلام: {{code}})",
+        "createError": "فشل إنشاء الشحنة"
+      }
+    },
+    "dispatchCenter": {
+      "queueTitle": "قائمة الترحيل",
+      "queueDesc": "الطرود الجاهزة للتسليم إلى شركة الشحن (3PL) أو الترحيل عبر الأسطول الداخلي",
+      "filterPlaceholder": "تصفية القائمة...",
+      "loadingQueue": "جاري تحميل القائمة...",
+      "emptyQueue": "تم ترحيل جميع الطلبات! لا توجد شحنات منتظرة في قائمة الترحيل حالياً.",
+      "giPosted": "تم ترحيل الإخراج",
+      "giPending": "الإخراج معلق",
+      "refPrefix": "المرجع: {{ref}}",
+      "recipientLabel": "المستلم:",
+      "destinationLabel": "الوجهة:",
+      "handoverTitle": "تنفيذ التسليم والترحيل",
+      "handoverSelectedDesc": "تسجيل التسليم للشحنة #{{shipmentNumber}}",
+      "handoverEmptyDesc": "اختر شحنة من القائمة لبدء الترحيل",
+      "addressLabel": "العنوان:",
+      "goodsIssueLabel": "إخراج البضاعة:",
+      "giReady": "جاهز (تم الترحيل)",
+      "giAutoPost": "سيتم الترحيل تلقائياً عند التأكيد",
+      "dispatchFleetbaseBtn": "ترحيل إلى تطبيق Fleetbase",
+      "manualDivider": "أو تسليم يدوي لشركة الشحن",
+      "carrierLabel": "الناقل / مزود الخدمات اللوجستية",
+      "carriers": {
+        "dhl": "دي إتش إل إكسبرس (DHL Express)",
+        "aramex": "أرامكس (Aramex)",
+        "smsa": "سمسا إكسبرس (SMSA Express)",
+        "fleetbase": "أسطول Fleetbase المحلي",
+        "internal": "سائق داخلي"
+      },
+      "trackingLabel": "رقم التتبع / البوليصة *",
+      "trackingPlaceholder": "مثال: TRK-9812739182",
+      "driverNameLabel": "اسم السائق / المندوب *",
+      "driverNamePlaceholder": "الاسم الكامل للسائق أو المندوب",
+      "notesLabel": "ملاحظات التسليم (اختياري)",
+      "notesPlaceholder": "رقم لوحة المركبة، رقم البيان، إلخ.",
+      "submitting": "جاري تنفيذ التسليم...",
+      "confirmBtn": "تأكيد الترحيل والتسليم",
+      "selectPrompt": "انقر على طرد في القائمة لبدء إجراءات التسليم والترحيل.",
+      "errors": {
+        "trackingAndRecipientRequired": "رقم التتبع واسم المستلم مطلوبان لإتمام الترحيل.",
+        "dispatchFailed": "فشل الترحيل."
+      }
+    },
+    "pickupModal": {
+      "title": "التحقق من استلام العميل",
+      "description": "تحقق من رمز الاستلام المكون من 6 أحرف الخاص بالعميل وسجّل التسليم",
+      "shipmentLabel": "الشحنة:",
+      "fulfillmentRefLabel": "مرجع التنفيذ:",
+      "customerLabel": "العميل:",
+      "codeLabel": "رمز التحقق الخاص بالعميل *",
+      "codePlaceholder": "مثال: 7X8K2M",
+      "codeHint": "أدخل الرمز الذي تلقاه العميل عبر رسالة SMS أو البريد الإلكتروني",
+      "idDocLabel": "رقم الهوية / جواز السفر / الهاتف (اختياري)",
+      "idDocPlaceholder": "بيانات الهوية أو مستند التواصل",
+      "notesLabel": "ملاحظات التسليم (اختياري)",
+      "notesPlaceholder": "أي ملاحظات حول الحالة أو التحقق من الهوية",
+      "submitting": "جاري التحقق...",
+      "confirmBtn": "تحقق وأكمل التسليم",
+      "errors": {
+        "codeRequired": "رمز التحقق من الاستلام مطلوب.",
+        "verifyFailed": "فشل التحقق. يرجى مراجعة الرمز."
+      }
+    },
+    "trackingMap": {
+      "title": "بيانات التتبع المباشر - #{{shipmentNumber}}",
+      "fleetbasePrefix": "Fleetbase: {{status}}",
+      "description": "حالة Fleetbase الفورية ورمز التتبع ومراقبة المسار",
+      "orderSuffix": "• الطلب: {{orderId}}",
+      "activeDelivery": "توصيل نشط",
+      "driverFallback": "السائق #{{id}}",
+      "awaitingGpsTitle": "بانتظار إحداثيات GPS المباشرة من سائق Fleetbase",
+      "awaitingGpsAssigned": "معين للسائق {{driverName}}. ستظهر الإحداثيات المباشرة فور إرسال تطبيق السائق لإشارة GPS.",
+      "awaitingGpsUnassigned": "تمت مزامنة الطلب مع Fleetbase وبانتظار إحداثيات GPS من السائق.",
+      "completedMaskedTitle": "اكتمل التسليم — تم إخفاء الإحداثيات",
+      "pendingMaskedTitle": "تم إخفاء إحداثيات التتبع",
+      "maskedDesc": "تتوفر بيانات موقع السائق فقط أثناء التوصيل النشط. يتم إخفاء الإحداثيات قبل الترحيل وبعد التسليم حفاظاً على خصوصية السائق.",
+      "pickupHubLabel": "مركز الاستلام",
+      "originHubFallback": "مركز الانطلاق",
+      "destinationLabel": "الوجهة",
+      "speedLabel": "السرعة",
+      "speedUnit": "{{speed}} كم/س",
+      "headingLabel": "الاتجاه",
+      "lastUpdateLabel": "آخر تحديث",
+      "timelineTitle": "الخط الزمني لتتبع Fleetbase ({{count}})",
+      "syncedAt": "تمت المزامنة {{time}}"
+    },
+    "fleetbaseDispatchModal": {
+      "title": "الترحيل إلى تطبيق أسطول Fleetbase",
+      "subtitle": "الشحنة #{{shipmentNumber}} • {{recipientName}}",
+      "destinationLabel": "الوجهة",
+      "orderTypeLabel": "نوع طلب Fleetbase (مطلوب)",
+      "orderTypePlaceholder": "اختر نوع مسار عمل Fleetbase",
+      "pickupOriginLabel": "عنوان الانطلاق (موقع Fleetbase)",
+      "pickupOriginPlaceholder": "اختر مستودع / مركز الانطلاق",
+      "dropoffLabel": "عنوان التسليم (موقع Fleetbase مسجل)",
+      "dropoffPlaceholder": "اختر موقع Fleetbase محدد الإحداثيات أو استخدم عنوان الشحنة",
+      "snapshotOption": "استخدام نسخة عنوان الشحنة (تحديد/إنشاء في Fleetbase)",
+      "geoVerified": "موثق جغرافياً",
+      "autoDispatchTitle": "ترحيل تلقائي فوري",
+      "autoDispatchDesc": "إشعار سائقي Fleetbase المتاحين لقبول الطلب",
+      "notesLabel": "تعليمات السائق / ملاحظات الترحيل",
+      "notesPlaceholder": "ملاحظات مناولة اختيارية لسائق Fleetbase...",
+      "submitting": "جاري الإنشاء في Fleetbase...",
+      "submitBtn": "اعتماد وإرسال إلى Fleetbase",
+      "errors": {
+        "noShipment": "لم يتم اختيار شحنة",
+        "dispatchFailed": "فشل ترحيل الطلب إلى Fleetbase"
+      },
+      "toasts": {
+        "sent": "تم إرسال الطلب إلى Fleetbase بنجاح (طلب #{{orderId}})",
+        "sentWithTracking": "تم إرسال الطلب إلى Fleetbase بنجاح (طلب #{{orderId}} • التتبع: {{trackingNumber}})"
+      }
+    },
+    "reviewModal": {
+      "title": "مراجعة المدير للتسليم",
+      "description": "تدقيق إثبات التسليم (POD) للشحنة #{{shipmentNumber}}",
+      "recipientLabel": "المستلم:",
+      "destinationLabel": "الوجهة:",
+      "recordedAtLabel": "تاريخ التسجيل:",
+      "evidenceTitle": "مستندات الإثبات الملتقطة",
+      "deliveryPhoto": "صورة التسليم",
+      "photoAlt": "صورة إثبات التسليم",
+      "noPhoto": "لم يتم التقاط صورة",
+      "recipientSignature": "توقيع المستلم",
+      "signatureAlt": "توقيع إثبات التسليم",
+      "noSignature": "لم يتم التقاط توقيع",
+      "driverNotesLabel": "ملاحظات السائق:",
+      "rejectTitle": "رفض تأكيد التسليم",
+      "reasonCodeLabel": "رمز سبب الرفض *",
+      "reasons": {
+        "photoInvalid": "صورة غير صالحة / مشوشة / موقع خاطئ",
+        "signatureIllegible": "توقيع غير مقروء أو مزور",
+        "wrongRecipient": "مستلم غير مخول",
+        "parcelDamaged": "أبلغ العميل عن تلف الطرد",
+        "disputedDelivery": "اعترض العميل على التسليم",
+        "other": "خلل تشغيلي آخر"
+      },
+      "rejectionNotesLabel": "ملاحظات الرفض التفصيلية *",
+      "rejectionNotesPlaceholder": "اشرح سبب رفض نتيجة التسليم هذه...",
+      "rejectingBtn": "جاري الرفض...",
+      "confirmRejectionBtn": "تأكيد الرفض",
+      "rejectDeliveryBtn": "رفض التسليم",
+      "approveDeliveryBtn": "اعتماد التسليم",
+      "errors": {
+        "approvalFailed": "فشل الاعتماد.",
+        "reasonAndNotesRequired": "رمز سبب الرفض والملاحظات التفصيلية مطلوبان.",
+        "rejectionFailed": "فشل الرفض."
+      }
+    },
+    "podModal": {
+      "titleReadOnly": "تفاصيل إثبات التسليم (POD)",
+      "titleEdit": "تسجيل إثبات التسليم (POD)",
+      "description": "الشحنة #{{shipmentNumber}} - التقاط توقيع المستلم والصورة وتأكيد رمز التحقق (OTP)",
+      "recipientNameLabel": "الاسم الكامل للمستلم",
+      "recipientNamePlaceholder": "الاسم الكامل للشخص المستلم للطرد",
+      "otpLabel": "رمز التحقق للتسليم (OTP) للعميل (اختياري / قابل للتهيئة)",
+      "otpPlaceholder": "مثال: 8492",
+      "signatureLabel": "توقيع العميل",
+      "clearBtn": "مسح",
+      "signatureAlt": "توقيع العميل",
+      "photoLabel": "صورة موقع التسليم / الطرد",
+      "photoAlt": "إثبات التسليم",
+      "changePhotoBtn": "تغيير الصورة",
+      "photoUploadHint": "ارفع صورة الطرد عند باب العميل أو أثناء استلامه",
+      "noPhotoRecorded": "لم يتم تسجيل صورة",
+      "manualConfirmLabel": "تأكيد تسليم الطرد مباشرة للمستلم المخول",
+      "remarksLabel": "ملاحظات التسليم",
+      "remarksPlaceholder": "تم التسليم للأمن، تسليم عند الباب، إلخ.",
+      "submitting": "جاري الإرسال...",
+      "confirmDeliveryBtn": "تأكيد التسليم",
+      "submitError": "فشل إرسال إثبات التسليم."
+    },
+    "exceptionsTable": {
+      "title": "قائمة استثناءات التنفيذ",
+      "description": "تتبع وحل الفروقات التشغيلية: المخزون التالف، وعجز الانتقاء، وإخفاقات التوصيل",
+      "searchPlaceholder": "ابحث في الاستثناءات أو الطلبات...",
+      "openOnly": "المفتوحة فقط",
+      "loading": "جاري تحميل الاستثناءات...",
+      "empty": "لا توجد استثناءات. جميع عمليات التنفيذ تسير بسلاسة!",
+      "columns": {
+        "fulfillmentNo": "رقم أمر التنفيذ",
+        "type": "النوع",
+        "severity": "الخطورة",
+        "status": "الحالة",
+        "description": "الوصف",
+        "reportedBy": "أبلغ عنه",
+        "action": "الإجراء"
+      },
+      "resolvedPrefix": "تم الحل:",
+      "resolutionNotesPlaceholder": "ملاحظات الحل...",
+      "resolveBtn": "حل",
+      "errors": {
+        "notesRequired": "ملاحظات الحل مطلوبة.",
+        "resolveFailed": "فشل حل الاستثناء."
+      }
+    },
+    "dlqTable": {
+      "title": "قائمة مراقبة الرسائل الفاشلة (DLQ)",
+      "description": "تنبيهات Webhook التكاملية والأحداث الخلفية التي تتطلب فحصاً يدوياً أو إعادة جدولة",
+      "refreshBtn": "تحديث القائمة",
+      "loading": "جاري تحميل القائمة...",
+      "empty": "لا توجد أحداث فاشلة أو معلقة. تمت معالجة جميع الإشعارات بنجاح!",
+      "columns": {
+        "eventId": "معرّف الحدث",
+        "type": "النوع",
+        "status": "الحالة",
+        "failureReason": "سبب الفشل",
+        "receivedAt": "تاريخ الاستلام",
+        "action": "الإجراء"
+      },
+      "unknownFailure": "خطأ معالجة غير معروف",
+      "retryBtn": "إعادة المحاولة"
+    },
+    "settingsForm": {
+      "allocationSectionTitle": "قواعد التخصيص والمستودع",
+      "allocationSectionDesc": "تهيئة أولويات حجز المخزون ومتطلبات التعبئة متعددة الطرود",
+      "allowPartialTitle": "السماح بالتنفيذ الجزئي",
+      "allowPartialDesc": "السماح للمستودعات بتخصيص وترحيل البنود المتوفرة عند نفاد بعض الأصناف",
+      "autoAllocateTitle": "تخصيص الطلبات تلقائياً عند التأكيد",
+      "autoAllocateDesc": "حجز مخزون المستودع تلقائياً فور تأكيد أوامر البيع",
+      "requireQcTitle": "اشتراط فحص الجودة (بوابة QC)",
+      "requireQcDesc": "اشتراط اجتياز البضائع المنتقاة لفحص الجودة قبل التعبئة والشحن",
+      "enforcePackingTitle": "إلزامية أبعاد التعبئة متعددة الطرود",
+      "enforcePackingDesc": "اشتراط إدخال وزن الصندوق والطول والعرض والارتفاع قبل طباعة ملصقات الشحن",
+      "podSectionTitle": "قواعد إثبات التسليم (POD) والمراجعة",
+      "podSectionDesc": "اختر طرق التحقق المفعلة التي يجمعها السائقون وموظفو الترحيل",
+      "enableReviewTitle": "تفعيل مسار مراجعة التسليم",
+      "enableReviewDesc": "تدخل الشحنات المُسلَّمة قائمة بانتظار المراجعة قبل الإغلاق النهائي للطلب",
+      "requireRecipientName": "اشتراط الاسم الكامل للمستلم",
+      "requireSignature": "اشتراط توقيع العميل",
+      "requirePhoto": "اشتراط صورة التسليم",
+      "requireOtp": "اشتراط رمز التحقق (OTP)",
+      "fleetbaseSectionTitle": "التكامل مع منصة أسطول Fleetbase",
+      "fleetbaseSectionDesc": "مزامنة الطرود الجاهزة مع الترحيل الخارجي وتتبع بيانات السائقين",
+      "enableFleetbaseTitle": "تفعيل المزامنة مع منصة Fleetbase",
+      "enableFleetbaseDesc": "مزامنة الشحنات الصادرة عند وصول حالتها إلى جاهز للترحيل",
+      "autoDispatchTitle": "ترحيل تلقائي عند المزامنة",
+      "autoDispatchDesc": "بدء البحث عن سائق أسطول تلقائياً دون الضغط على زر الترحيل اليدوي",
+      "fleetbaseHostLabel": "مضيف واجهة Fleetbase API",
+      "fleetbaseHostPlaceholder": "https://api.fleetbase.io أو نقطة نهاية مستضافة ذاتياً",
+      "submitting": "جاري حفظ الإعدادات...",
+      "saveBtn": "حفظ إعدادات التنفيذ"
+    }
   }
 }

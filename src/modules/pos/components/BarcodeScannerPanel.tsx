@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Barcode, CheckCircle2, AlertTriangle, Loader2, ScanLine } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -22,6 +23,7 @@ export function BarcodeScannerPanel({
   branchId,
   onScanSuccess,
 }: BarcodeScannerPanelProps) {
+  const { t } = useTranslation('pos');
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [code, setCode] = useState('');
   const [isScanning, setIsScanning] = useState(false);
@@ -53,7 +55,10 @@ export function BarcodeScannerPanel({
         ) ?? results[0];
 
       if (!exact) {
-        setLastFeedback({ type: 'error', message: `No item matched barcode/SKU "${query}"` });
+        setLastFeedback({
+          type: 'error',
+          message: t('registerOps.scanner.noMatch', { query }),
+        });
         return;
       }
 
@@ -114,7 +119,11 @@ export function BarcodeScannerPanel({
 
       setLastFeedback({
         type: 'success',
-        message: `Scanned ${exact.name} (${exact.sku}) @ ${resolvedPrice}`,
+        message: t('registerOps.scanner.scannedSuccess', {
+          name: exact.name,
+          sku: exact.sku,
+          price: resolvedPrice,
+        }),
       });
       setCode('');
       onScanSuccess?.(exact.name, query);
@@ -122,7 +131,7 @@ export function BarcodeScannerPanel({
     } catch (err) {
       setLastFeedback({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Barcode lookup failed',
+        message: err instanceof Error ? err.message : t('registerOps.scanner.lookupFailed'),
       });
     } finally {
       setIsScanning(false);
@@ -135,28 +144,28 @@ export function BarcodeScannerPanel({
         <CardTitle className="text-sm font-semibold flex items-center justify-between">
           <span className="flex items-center gap-2">
             <ScanLine className="h-4 w-4 text-primary" />
-            Barcode / SKU Scanner
+            {t('registerOps.scanner.title')}
           </span>
           <Badge variant="outline" className="text-[11px]">
-            HID Ready
+            {t('registerOps.scanner.hidReady')}
           </Badge>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <form onSubmit={handleScan} className="flex gap-2">
           <div className="relative flex-1">
-            <Barcode className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Barcode className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               ref={inputRef}
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              placeholder="Scan barcode or type SKU and press Enter..."
-              className="pl-9 font-mono"
+              placeholder={t('registerOps.scanner.placeholder')}
+              className="ps-9 font-mono"
               autoFocus
             />
           </div>
           <Button type="submit" disabled={isScanning || !code.trim()}>
-            {isScanning ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Add'}
+            {isScanning ? <Loader2 className="h-4 w-4 animate-spin" /> : t('registerOps.scanner.addButton')}
           </Button>
         </form>
 

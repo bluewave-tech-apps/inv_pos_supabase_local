@@ -5,8 +5,11 @@
  */
 
 import { prisma } from '@/lib/db/prisma';
-import type { Prisma } from '@/generated/prisma/client';
-import type { FulfillmentStatus, ShipmentStatus } from '../types/fulfillment.types';
+import type {
+  Prisma,
+  FulfillmentStatus,
+  ShipmentStatus,
+} from '@/generated/prisma/client';
 
 export interface LogFulfillmentStatusParams {
   companyId: string | bigint;
@@ -38,13 +41,8 @@ export class FulfillmentAuditService {
     tx?: Prisma.TransactionClient
   ): Promise<void> {
     const client = tx ?? prisma;
-    const db = client as unknown as {
-      fulfillmentStatusHistory: {
-        create: (args: unknown) => Promise<unknown>;
-      };
-    };
 
-    await db.fulfillmentStatusHistory.create({
+    await client.fulfillmentStatusHistory.create({
       data: {
         companyId: BigInt(params.companyId),
         fulfillmentId: BigInt(params.fulfillmentId),
@@ -68,13 +66,8 @@ export class FulfillmentAuditService {
     tx?: Prisma.TransactionClient
   ): Promise<void> {
     const client = tx ?? prisma;
-    const db = client as unknown as {
-      shipmentStatusHistory: {
-        create: (args: unknown) => Promise<unknown>;
-      };
-    };
 
-    await db.shipmentStatusHistory.create({
+    await client.shipmentStatusHistory.create({
       data: {
         companyId: BigInt(params.companyId),
         shipmentId: BigInt(params.shipmentId),

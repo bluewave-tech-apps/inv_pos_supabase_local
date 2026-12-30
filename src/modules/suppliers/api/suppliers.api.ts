@@ -4,22 +4,31 @@
  * @module modules/suppliers/api/suppliers.api
  */
 
-import { createServerFn } from '@tanstack/react-start';
-import { z } from 'zod';
-import { getTenantContext } from '@/modules/products/api/tenant-context.server';
-import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server';
-import { SupplierService } from '../services/supplier.service';
-import { SupplierCategoryService } from '../services/supplier-category.service';
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
 import {
-  CreateSupplierRequestSchema,
-  UpdateSupplierRequestSchema,
-  TransitionSupplierStatusRequestSchema,
-  SupplierFilterSchema,
   CreateSupplierCategoryRequestSchema,
-} from '../schemas/supplier.schema';
+  CreateSupplierRequestSchema,
+  SupplierFilterSchema,
+  TransitionSupplierStatusRequestSchema,
+  UpdateSupplierRequestSchema,
+} from '../schemas/supplier.schema'
+import { SupplierService } from '../services/supplier.service'
+import { SupplierCategoryService } from '../services/supplier-category.service'
+import { parseBigIntId, requireAuthorizedSupplierContext } from '../utils/supplier-auth.server'
 
-const getSupplierService = () => new SupplierService();
-const getCategoryService = () => new SupplierCategoryService();
+const getSupplierService = () => new SupplierService()
+const getCategoryService = () => new SupplierCategoryService()
+
+export function resolveTransitionStatusPermission(toStatus: string): string {
+  if (toStatus === 'ACTIVE') {
+    return 'suppliers.supplier.approve'
+  }
+  if (toStatus === 'SUSPENDED' || toStatus === 'BLOCKED') {
+    return 'suppliers.supplier.suspend'
+  }
+  return 'suppliers.supplier.edit'
+}
 
 /**
  * Create a new supplier in DRAFT status
@@ -27,22 +36,17 @@ const getCategoryService = () => new SupplierCategoryService();
 export const createSupplierServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateSupplierRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      await authorizeOperation({
-        requiredPermission: 'suppliers.supplier.create',
-        employeeId: ctx.employeeId.toString(),
-        throwOnDenied: true,
-      });
-    }
+    const ctx = await requireAuthorizedSupplierContext('suppliers.supplier.create', {
+      isMutation: true,
+    })
     return await getSupplierService().createSupplier(
       {
         ...data,
         companyId: ctx.companyId.toString(),
       },
-      ctx.employeeId ? ctx.employeeId.toString() : undefined
-    );
-  });
+      ctx.employeeId.toString(),
+    )
+  })
 
 /**
  * Update supplier details
@@ -50,19 +54,17 @@ export const createSupplierServerFn = createServerFn({ method: 'POST' })
 export const updateSupplierServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => UpdateSupplierRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      await authorizeOperation({
-        requiredPermission: 'suppliers.supplier.edit',
-        employeeId: ctx.employeeId.toString(),
-        throwOnDenied: true,
-      });
-    }
+    const ctx = await requireAuthorizedSupplierContext('suppliers.supplier.edit', {
+      isMutation: true,
+    })
     return await getSupplierService().updateSupplier(
-      data,
-      ctx.employeeId ? ctx.employeeId.toString() : undefined
-    );
-  });
+      {
+        ...data,
+        companyId: ctx.companyId.toString(),
+      },
+      ctx.employeeId.toString(),
+    )
+  })
 
 /**
  * Transition supplier lifecycle status
@@ -70,23 +72,16 @@ export const updateSupplierServerFn = createServerFn({ method: 'POST' })
 export const transitionSupplierStatusServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => TransitionSupplierStatusRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      let requiredPerm = 'suppliers.supplier.edit';
-      if (data.toStatus === 'ACTIVE') {
-        requiredPerm = 'suppliers.supplier.approve';
-      } else if (data.toStatus === 'SUSPENDED') {
-        requiredPerm = 'suppliers.supplier.suspend';
-      }
-      await authorizeOperation({
-        requiredPermission: requiredPerm,
-        employeeId: ctx.employeeId.toString(),
-        throwOnDenied: true,
-      });
-    }
-    const employeeId = ctx.employeeId ? ctx.employeeId.toString() : '1';
-    return await getSupplierService().transitionStatus(data, employeeId);
-  });
+    const requiredPerm = resolveTransitionStatusPermission(data.toStatus)
+    const ctx = await requireAuthorizedSupplierContext(requiredPerm, {
+      isMutation: true,
+    })
+    return await getSupplierService().transitionStatus(
+      data,
+      ctx.employeeId.toString(),
+      ctx.companyId.toString(),
+    )
+  })
 
 /**
  * Get supplier details by ID
@@ -94,16 +89,10 @@ export const transitionSupplierStatusServerFn = createServerFn({ method: 'POST' 
 export const getSupplierServerFn = createServerFn({ method: 'GET' })
   .validator((id: unknown) => z.string().min(1).parse(id))
   .handler(async ({ data: id }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      await authorizeOperation({
-        requiredPermission: 'suppliers.supplier.view',
-        employeeId: ctx.employeeId.toString(),
-        throwOnDenied: true,
-      });
-    }
-    return await getSupplierService().getSupplierById(id);
-  });
+    const ctx = await requireAuthorizedSupplierContext('suppliers.supplier.view')
+    const supplierId = parseBigIntId(id, 'supplierId').toString()
+    return await getSupplierService().getSupplierById(supplierId, ctx.companyId.toString())
+  })
 
 /**
  * List suppliers with filtering and pagination
@@ -111,19 +100,12 @@ export const getSupplierServerFn = createServerFn({ method: 'GET' })
 export const listSuppliersServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => SupplierFilterSchema.parse(data || {}))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
-    if (ctx.employeeId) {
-      await authorizeOperation({
-        requiredPermission: 'suppliers.supplier.view',
-        employeeId: ctx.employeeId.toString(),
-        throwOnDenied: true,
-      });
-    }
+    const ctx = await requireAuthorizedSupplierContext('suppliers.supplier.view')
     return await getSupplierService().listSuppliers({
       ...data,
       companyId: ctx.companyId.toString(),
-    });
-  });
+    })
+  })
 
 /**
  * Get status transition history
@@ -131,8 +113,14 @@ export const listSuppliersServerFn = createServerFn({ method: 'GET' })
 export const getSupplierStatusHistoryServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
-    return await getSupplierService().getStatusHistory(supplierId);
-  });
+    const ctx = await requireAuthorizedSupplierContext('suppliers.supplier.view')
+    const safeId = parseBigIntId(supplierId, 'supplierId').toString()
+    const supplier = await getSupplierService().getSupplierById(safeId, ctx.companyId.toString())
+    if (!supplier) {
+      throw new Error('Supplier not found in your company')
+    }
+    return await getSupplierService().getStatusHistory(safeId, ctx.companyId.toString())
+  })
 
 /**
  * List supplier categories
@@ -140,12 +128,15 @@ export const getSupplierStatusHistoryServerFn = createServerFn({ method: 'GET' }
 export const listSupplierCategoriesServerFn = createServerFn({ method: 'GET' })
   .validator((search: unknown) => (typeof search === 'string' ? search : undefined))
   .handler(async ({ data: search }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.supplier.view',
+      'suppliers.category.manage',
+    ])
     return await getCategoryService().listCategories({
       companyId: ctx.companyId.toString(),
       search,
-    });
-  });
+    })
+  })
 
 /**
  * Create a new supplier category
@@ -153,10 +144,11 @@ export const listSupplierCategoriesServerFn = createServerFn({ method: 'GET' })
 export const createSupplierCategoryServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateSupplierCategoryRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.category.manage', {
+      isMutation: true,
+    })
     return await getCategoryService().createCategory({
       ...data,
       companyId: ctx.companyId.toString(),
-    });
-  });
-
+    })
+  })

@@ -6,6 +6,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { prisma } from '@/lib/db/prisma';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server';
 import { StockReservationsService } from '../services/stock-reservations.service';
@@ -21,12 +22,13 @@ const reservationService = new StockReservationsService();
 export const createStockReservationServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateReservationRequestSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({ isMutation: true });
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await reservationService.createReservation(
       {
         ...data,
@@ -39,46 +41,51 @@ export const createStockReservationServerFn = createServerFn({ method: 'POST' })
 export const fulfillStockReservationServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => FulfillReservationRequestSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({ isMutation: true });
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await reservationService.fulfillReservation(data, ctx.employeeId?.toString());
   });
 
 export const releaseStockReservationServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ReleaseReservationRequestSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({ isMutation: true });
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await reservationService.releaseReservation(data, ctx.employeeId?.toString());
   });
 
 export const expireOverdueReservationsServerFn = createServerFn({ method: 'POST' })
   .handler(async () => {
+    const ctx = await requireAuthenticatedContext({ isMutation: true });
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    return await reservationService.expireOverdueReservations();
+    return await reservationService.expireOverdueReservations(ctx.companyId);
   });
 
 export const getStockReservationByIdServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => GetReservationByIdRequestSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await reservationService.getReservationById(
       data.reservationId,
       ctx.companyId.toString()

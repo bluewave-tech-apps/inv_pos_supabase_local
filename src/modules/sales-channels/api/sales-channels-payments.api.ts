@@ -8,6 +8,7 @@ import { z } from 'zod'
 import {
   ConfigureChannelPaymentMethodsContractSchema,
   CreatePaymentMethodCatalogContractSchema,
+  UpdatePaymentMethodCatalogContractSchema,
 } from '../schemas/sales-channels-fulfillment.schema'
 
 const ChannelIdSchema = z.object({ channelId: z.string().uuid() })
@@ -83,6 +84,35 @@ export const createPaymentMethodCatalogServerFn = createServerFn({ method: 'POST
       actorEmployeeId: ctx.employeeId,
       authUserId: ctx.userId,
       enforceRbac: false,
+      data,
+    })
+  })
+
+export const updatePaymentMethodCatalogServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) =>
+    UpdatePaymentMethodCatalogContractSchema.extend({
+      channelId: z.string().uuid(),
+    }).parse(data)
+  )
+  .handler(async ({ data }) => {
+    const { requireAuthorizedSalesChannelContext } = await import(
+      '../utils/sales-channel-request-guard.server'
+    )
+    const { salesChannelPaymentService } = await import(
+      '../services/sales-channel-payment.service'
+    )
+
+    const ctx = await requireAuthorizedSalesChannelContext({
+      requiredPermission: 'sales_channels.payments.manage',
+      salesChannelId: data.channelId,
+    })
+
+    return salesChannelPaymentService.updateCatalogPaymentMethod({
+      companyId: ctx.companyId,
+      actorEmployeeId: ctx.employeeId,
+      authUserId: ctx.userId,
+      enforceRbac: false,
+      salesChannelId: data.channelId,
       data,
     })
   })

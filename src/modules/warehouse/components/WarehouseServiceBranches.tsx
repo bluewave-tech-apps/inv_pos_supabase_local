@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Building2,
   CheckCircle2,
@@ -49,6 +50,8 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
   onDeactivateService,
   isLoading = false,
 }) => {
+  const { t, i18n } = useTranslation('warehouse')
+  const isAr = i18n.language?.startsWith('ar')
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false)
   const [selectedBranchId, setSelectedBranchId] = useState('')
   const [selectedForReject, setSelectedForReject] = useState<WarehouseServiceBranchDTO | null>(null)
@@ -69,11 +72,11 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
         warehouseId,
         branchId: selectedBranchId,
       })
-      setSuccessMessage('Branch service authorization request submitted.')
+      setSuccessMessage(t('serviceBranch.requestSubmitted'))
       setIsRequestModalOpen(false)
       setSelectedBranchId('')
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to request service authorization')
+      setErrorMessage(err.message || t('serviceBranch.errRequest'))
     } finally {
       setIsSubmitting(false)
     }
@@ -88,9 +91,9 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
         serviceId: service.id,
         action: 'APPROVE',
       })
-      setSuccessMessage(`Approved service authorization for branch "${service.branchName}"`)
+      setSuccessMessage(t('serviceBranch.approvedToast', { branchName: service.branchName }))
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to approve service authorization')
+      setErrorMessage(err.message || t('serviceBranch.errApprove'))
     } finally {
       setIsSubmitting(false)
     }
@@ -100,7 +103,7 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
     e.preventDefault()
     if (!selectedForReject) return
     if (!rejectionReason.trim()) {
-      setErrorMessage('Formal rejection reason is required')
+      setErrorMessage(t('serviceBranch.errRejectReason'))
       return
     }
 
@@ -113,11 +116,13 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
         action: 'REJECT',
         rejectionReason: rejectionReason.trim(),
       })
-      setSuccessMessage(`Rejected service authorization for branch "${selectedForReject.branchName}"`)
+      setSuccessMessage(
+        t('serviceBranch.rejectedToast', { branchName: selectedForReject.branchName })
+      )
       setSelectedForReject(null)
       setRejectionReason('')
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to reject service authorization')
+      setErrorMessage(err.message || t('serviceBranch.errReject'))
     } finally {
       setIsSubmitting(false)
     }
@@ -126,7 +131,7 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
   const handleDeactivate = async (service: WarehouseServiceBranchDTO) => {
     if (
       !window.confirm(
-        `Are you sure you want to revoke service authorization for branch "${service.branchName}"?`
+        t('serviceBranch.confirmRevoke', { branchName: service.branchName })
       )
     ) {
       return
@@ -137,9 +142,9 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
     setSuccessMessage(null)
     try {
       await onDeactivateService(service.id)
-      setSuccessMessage(`Service authorization for branch "${service.branchName}" revoked.`)
+      setSuccessMessage(t('serviceBranch.revokedToast', { branchName: service.branchName }))
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to revoke service authorization')
+      setErrorMessage(err.message || t('serviceBranch.errRevoke'))
     } finally {
       setIsSubmitting(false)
     }
@@ -150,10 +155,10 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
       <div className="p-8 text-center border border-zinc-200 dark:border-zinc-800 rounded-xl bg-white dark:bg-zinc-900">
         <Building2 className="h-8 w-8 text-zinc-400 mx-auto mb-2" />
         <h4 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
-          Local Facility
+          {t('serviceBranch.localFacilityTitle')}
         </h4>
         <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
-          Warehouse {warehouseName} ({warehouseCode}) is classified as a Local branch facility. Central multi-branch service authorization applies only to company-level Central Warehouses.
+          {t('serviceBranch.localFacilityDesc', { warehouseName, warehouseCode })}
         </p>
       </div>
     )
@@ -164,10 +169,10 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            Authorized Service Branches
+            {t('serviceBranch.sectionTitle')}
           </h3>
           <p className="text-xs text-zinc-500">
-            Operating branches authorized to route store orders and replenishment from this Central Warehouse.
+            {t('serviceBranch.sectionSubtitle')}
           </p>
         </div>
 
@@ -176,8 +181,8 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
           onClick={() => setIsRequestModalOpen(true)}
           className="bg-purple-600 hover:bg-purple-700 text-white text-xs"
         >
-          <Plus className="h-3.5 w-3.5 mr-1" />
-          Authorize New Branch
+          <Plus className="h-3.5 w-3.5 me-1" />
+          {t('serviceBranch.authorizeNewBtn')}
         </Button>
       </div>
 
@@ -196,28 +201,28 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
       )}
 
       {isLoading ? (
-        <div className="p-8 text-center text-xs text-zinc-500">Loading service branches...</div>
+        <div className="p-8 text-center text-xs text-zinc-500">{t('serviceBranch.loading')}</div>
       ) : services.length === 0 ? (
         <div className="p-12 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl bg-zinc-50/50 dark:bg-zinc-900/50">
           <Building2 className="h-8 w-8 text-zinc-400 mx-auto mb-2" />
           <h4 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
-            No Service Authorizations
+            {t('serviceBranch.emptyTitle')}
           </h4>
           <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
-            This central warehouse has not authorized any branches yet. Click &quot;Authorize New Branch&quot; to establish service relationships.
+            {t('serviceBranch.emptyDesc')}
           </p>
         </div>
       ) : (
         <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-white dark:bg-zinc-900 shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead className="bg-zinc-50 dark:bg-zinc-800/60 border-b border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 font-semibold uppercase tracking-wider">
                 <tr>
-                  <th className="py-3 px-4">Operating Branch</th>
-                  <th className="py-3 px-4">Authorization Status</th>
-                  <th className="py-3 px-4">Approved By</th>
-                  <th className="py-3 px-4">Authorized On</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-4">{t('serviceBranch.operatingBranch')}</th>
+                  <th className="py-3 px-4">{t('serviceBranch.authStatus')}</th>
+                  <th className="py-3 px-4">{t('serviceBranch.approvedBy')}</th>
+                  <th className="py-3 px-4">{t('serviceBranch.authorizedOn')}</th>
+                  <th className="py-3 px-4 text-end">{t('serviceBranch.actionsCol')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -255,7 +260,7 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
                         ) : (
                           <XCircle className="h-3 w-3" />
                         )}
-                        {svc.approvalStatus}
+                        {t(`serviceBranch.approvalStatuses.${svc.approvalStatus}`, svc.approvalStatus)}
                       </span>
                       {svc.rejectionReason && (
                         <p className="text-[10px] text-red-600 mt-1 max-w-xs">
@@ -269,10 +274,12 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
                     </td>
 
                     <td className="py-3.5 px-4 text-zinc-500 text-[11px]">
-                      {svc.approvedAt ? new Date(svc.approvedAt).toLocaleDateString() : '—'}
+                      {svc.approvedAt
+                        ? new Date(svc.approvedAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US')
+                        : '—'}
                     </td>
 
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="py-3.5 px-4 text-end">
                       {svc.approvalStatus === 'PENDING' ? (
                         <div className="flex items-center justify-end gap-1.5">
                           <Button
@@ -282,8 +289,8 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
                             onClick={() => handleApprove(svc)}
                             className="h-7 text-xs border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950"
                           >
-                            <Check className="h-3.5 w-3.5 mr-1" />
-                            Approve
+                            <Check className="h-3.5 w-3.5 me-1" />
+                            {t('serviceBranch.approveBtn')}
                           </Button>
                           <Button
                             size="sm"
@@ -295,8 +302,8 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
                             }}
                             className="h-7 text-xs border-red-300 dark:border-red-800 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950"
                           >
-                            <X className="h-3.5 w-3.5 mr-1" />
-                            Reject
+                            <X className="h-3.5 w-3.5 me-1" />
+                            {t('serviceBranch.rejectBtn')}
                           </Button>
                         </div>
                       ) : (
@@ -307,8 +314,8 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
                           onClick={() => handleDeactivate(svc)}
                           className="h-7 text-xs text-zinc-500 hover:text-red-600"
                         >
-                          <PowerOff className="h-3.5 w-3.5 mr-1" />
-                          Revoke
+                          <PowerOff className="h-3.5 w-3.5 me-1" />
+                          {t('serviceBranch.revokeBtn')}
                         </Button>
                       )}
                     </td>
@@ -326,7 +333,7 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
           <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-sm text-zinc-900 dark:text-zinc-100">
-                Authorize Central Warehouse Access
+                {t('serviceBranch.modalTitle')}
               </h3>
               <button
                 onClick={() => setIsRequestModalOpen(false)}
@@ -337,14 +344,14 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
             </div>
 
             <p className="text-xs text-zinc-600 dark:text-zinc-400">
-              Grant branch permission to route store orders, stock reservations, and replenishment through Central Warehouse{' '}
+              {t('serviceBranch.modalDescPrefix')}{' '}
               <strong>{warehouseName}</strong>.
             </p>
 
             <form onSubmit={handleCreateRequest} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                  Select Operating Branch *
+                  {t('serviceBranch.selectBranchLabel')} *
                 </label>
                 <select
                   required
@@ -352,7 +359,7 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
                   onChange={(e) => setSelectedBranchId(e.target.value)}
                   className="w-full text-xs p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100"
                 >
-                  <option value="">Choose a branch...</option>
+                  <option value="">{t('serviceBranch.chooseBranchOption')}</option>
                   {availableBranches.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.branchCode} - {b.name}
@@ -368,7 +375,7 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
                   size="sm"
                   onClick={() => setIsRequestModalOpen(false)}
                 >
-                  Cancel
+                  {t('serviceBranch.cancel')}
                 </Button>
                 <Button
                   type="submit"
@@ -376,7 +383,7 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
                   disabled={isSubmitting || !selectedBranchId}
                   className="bg-purple-600 hover:bg-purple-700 text-white"
                 >
-                  {isSubmitting ? 'Submitting...' : 'Submit Authorization'}
+                  {isSubmitting ? t('serviceBranch.submitting') : t('serviceBranch.submitAuth')}
                 </Button>
               </div>
             </form>
@@ -390,26 +397,27 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
           <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
             <div className="flex items-center gap-2 text-red-600">
               <ShieldAlert className="h-5 w-5" />
-              <h3 className="font-semibold text-sm">Deny Branch Service Request</h3>
+              <h3 className="font-semibold text-sm">{t('serviceBranch.denyButton')}</h3>
             </div>
 
             <p className="text-xs text-zinc-600 dark:text-zinc-400">
-              Provide formal justification for denying branch{' '}
-              <strong>{selectedForReject.branchName}</strong> access to Central Warehouse{' '}
+              {t('serviceBranch.denyDescPrefix')}{' '}
+              <strong>{selectedForReject.branchName}</strong>{' '}
+              {t('serviceBranch.denyDescMiddle')}{' '}
               <strong>{warehouseName}</strong>.
             </p>
 
             <form onSubmit={handleConfirmReject} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                  Rejection Reason *
+                  {t('serviceBranch.rejectionReasonLabel')} *
                 </label>
                 <textarea
                   rows={3}
                   required
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
-                  placeholder="e.g. Branch lacks certified cold-chain transit to this hub."
+                  placeholder={t('serviceBranch.denyPlaceholder')}
                   className="w-full text-xs p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-red-500"
                 />
               </div>
@@ -421,7 +429,7 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
                   size="sm"
                   onClick={() => setSelectedForReject(null)}
                 >
-                  Cancel
+                  {t('serviceBranch.cancel')}
                 </Button>
                 <Button
                   type="submit"
@@ -429,7 +437,7 @@ export const WarehouseServiceBranches: React.FC<WarehouseServiceBranchesProps> =
                   disabled={isSubmitting}
                   className="bg-red-600 hover:bg-red-700 text-white"
                 >
-                  {isSubmitting ? 'Denying...' : 'Confirm Denial'}
+                  {isSubmitting ? t('serviceBranch.denying') : t('serviceBranch.confirmDenial')}
                 </Button>
               </div>
             </form>

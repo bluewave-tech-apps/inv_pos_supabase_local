@@ -1,7 +1,9 @@
 import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, ShieldAlert } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary'
@@ -10,8 +12,8 @@ import { PosAuditLogsViewer } from '@/modules/pos/components/admin/PosAuditLogsV
 export const Route = createFileRoute('/pos/admin/audit-logs')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'POS Immutable Audit Logs',
-      description: 'Inspect immutable POS administrative changes, PIN lockouts, approvals, overrides, and sync events.',
+      title: i18n.t('pos:adminSeo.auditLogsTitle'),
+      description: i18n.t('pos:adminSeo.auditLogsDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -21,6 +23,8 @@ export const Route = createFileRoute('/pos/admin/audit-logs')({
 })
 
 function PosAdminAuditLogsPage() {
+  const { t } = useTranslation('pos')
+
   return (
     <ScreenGuard screenKey="pos.admin.audit_logs">
       <div className="mx-auto max-w-7xl space-y-6 p-6 print:max-w-none print:p-0 print:space-y-0">
@@ -28,22 +32,22 @@ function PosAdminAuditLogsPage() {
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos/admin">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                POS Dashboard
+                <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+                {t('adminRoutes.common.posDashboard')}
               </Link>
             </Button>
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold">
                 <ShieldAlert className="h-5 w-5 text-primary" />
-                POS Security & Operational Audit Trail
+                {t('adminRoutes.auditLogs.title')}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Read-only database-enforced audit history accessible to authorized managers and POS auditors.
+                {t('adminRoutes.auditLogs.subtitle')}
               </p>
             </div>
           </div>
           <Button variant="outline" size="sm" asChild>
-            <Link to="/pos/admin/reports">Reports</Link>
+            <Link to="/pos/admin/reports">{t('adminRoutes.common.reports')}</Link>
           </Button>
         </div>
 

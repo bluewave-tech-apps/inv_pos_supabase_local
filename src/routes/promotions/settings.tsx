@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { PromotionSettingsForm } from '@/modules/promotions/components/PromotionSettingsForm'
@@ -15,8 +17,8 @@ import type { PromotionSettingsDto } from '@/modules/promotions/types/promotions
 export const Route = createFileRoute('/promotions/settings')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Promotion Settings & Governance',
-      description: 'Configure stacking limits, manual discount policies, coupon TTL/rate limits, gift policies, and return rules.',
+      title: i18n.t('promotions:meta.settingsTitle'),
+      description: i18n.t('promotions:meta.settingsDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -26,6 +28,7 @@ export const Route = createFileRoute('/promotions/settings')({
 })
 
 function PromotionSettingsRoute() {
+  const { t } = useTranslation('promotions')
   const [settings, setSettings] = useState<PromotionSettingsDto | null>(null)
   const [history, setHistory] = useState<any[]>([])
 
@@ -48,9 +51,9 @@ function PromotionSettingsRoute() {
     <ScreenGuard screenKey="promotions.governance.settings">
       <div className="p-6 max-w-6xl mx-auto space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Promotion Settings & Governance</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t('settings.routeTitle')}</h1>
           <p className="text-sm text-muted-foreground">
-            Company-wide guardrails for stacking caps, manual overrides, coupons, free gifts, and return policies.
+            {t('settings.routeSubtitle')}
           </p>
         </div>
 

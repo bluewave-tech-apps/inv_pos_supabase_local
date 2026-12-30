@@ -6,6 +6,7 @@
 import React, { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useTranslation } from 'react-i18next'
 import {
   Dialog,
   DialogContent,
@@ -35,6 +36,7 @@ export const StoreFormDialog: React.FC<StoreFormDialogProps> = ({
   currencies,
   onSubmit,
 }) => {
+  const { t } = useTranslation('stores')
   const isEditing = Boolean(store)
 
   const {
@@ -114,7 +116,9 @@ export const StoreFormDialog: React.FC<StoreFormDialogProps> = ({
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {isEditing ? `Edit Store: ${store?.name}` : 'Create New Operating Store'}
+            {isEditing
+              ? t('form.editTitle', { name: store?.name })
+              : t('form.createTitle')}
           </DialogTitle>
         </DialogHeader>
 
@@ -123,14 +127,14 @@ export const StoreFormDialog: React.FC<StoreFormDialogProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Operating Branch *
+                {t('fields.branch')} *
               </label>
               <select
                 disabled={isEditing}
                 {...register('branchId')}
                 className="w-full h-9 px-3 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm disabled:opacity-50"
               >
-                <option value="">Select Branch</option>
+                <option value="">{t('form.selectBranch')}</option>
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.branchCode} - {b.name}
@@ -144,11 +148,11 @@ export const StoreFormDialog: React.FC<StoreFormDialogProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Store Code *
+                {t('fields.storeCode')} *
               </label>
               <Input
                 disabled={isEditing}
-                placeholder="e.g. STR-CAIRO-01"
+                placeholder={t('form.placeholderCode')}
                 {...register('storeCode')}
                 className="font-mono text-sm"
               />
@@ -162,9 +166,9 @@ export const StoreFormDialog: React.FC<StoreFormDialogProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Store Name *
+                {t('fields.storeName')} *
               </label>
-              <Input placeholder="Downtown Retail Store" {...register('name')} />
+              <Input placeholder={t('form.placeholderName')} {...register('name')} />
               {errors.name && (
                 <p className="text-red-500 text-xs mt-1">{errors.name.message}</p>
               )}
@@ -172,15 +176,15 @@ export const StoreFormDialog: React.FC<StoreFormDialogProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Store Type *
+                {t('form.storeTypeLabel')} *
               </label>
               <select
                 {...register('storeType')}
                 className="w-full h-9 px-3 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm"
               >
-                <option value="RETAIL">Retail Storefront</option>
-                <option value="ONLINE">Online Store</option>
-                <option value="WHOLESALE">Wholesale Showroom</option>
+                <option value="RETAIL">{t('form.typeRetail')}</option>
+                <option value="ONLINE">{t('form.typeOnline')}</option>
+                <option value="WHOLESALE">{t('form.typeWholesale')}</option>
               </select>
             </div>
           </div>
@@ -189,7 +193,7 @@ export const StoreFormDialog: React.FC<StoreFormDialogProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Operating Currency *
+                {t('form.operatingCurrency')} *
               </label>
               <select
                 {...register('currencyId')}
@@ -205,16 +209,16 @@ export const StoreFormDialog: React.FC<StoreFormDialogProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Phone Number
+                {t('fields.phone')}
               </label>
-              <Input placeholder="+201000000000" {...register('phone')} />
+              <Input placeholder={t('form.placeholderPhone')} {...register('phone')} />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Store Email
+                {t('form.storeEmail')}
               </label>
-              <Input placeholder="store@example.com" type="email" {...register('email')} />
+              <Input placeholder={t('form.placeholderEmail')} type="email" {...register('email')} />
               {errors.email && (
                 <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>
               )}
@@ -224,11 +228,11 @@ export const StoreFormDialog: React.FC<StoreFormDialogProps> = ({
           {/* Description */}
           <div>
             <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-              Description
+              {t('fields.description')}
             </label>
             <textarea
               rows={2}
-              placeholder="Store location description, operating schedule, or regional notes..."
+              placeholder={t('form.placeholderDescription')}
               {...register('description')}
               className="w-full p-2.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm"
             />
@@ -237,7 +241,7 @@ export const StoreFormDialog: React.FC<StoreFormDialogProps> = ({
           {/* Operational Policy Toggles */}
           <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 p-3 bg-zinc-50 dark:bg-zinc-800/50 space-y-2">
             <h4 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider">
-              Operational Governance & Capabilities
+              {t('form.governanceSection')}
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -246,7 +250,7 @@ export const StoreFormDialog: React.FC<StoreFormDialogProps> = ({
                   {...register('allowPosSales')}
                   className="rounded border-zinc-300 text-blue-600 focus:ring-blue-500"
                 />
-                <span>Allow POS Terminal Checkout</span>
+                <span>{t('form.togglePosSales')}</span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -255,16 +259,16 @@ export const StoreFormDialog: React.FC<StoreFormDialogProps> = ({
                   {...register('allowOnlineOrders')}
                   className="rounded border-zinc-300 text-purple-600 focus:ring-purple-500"
                 />
-                <span>Allow Online / E-commerce Orders</span>
+                <span>{t('form.toggleOnlineOrders')}</span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   {...register('allowReturns')}
-                  className="rounded border-zinc-300 text-amber-600 focus:ring-amber-500"
+                  className="rounded border-zinc-300 text-amber-600 focus:ring-ring"
                 />
-                <span>Allow Customer Returns Receipt</span>
+                <span>{t('form.toggleReturns')}</span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -274,7 +278,7 @@ export const StoreFormDialog: React.FC<StoreFormDialogProps> = ({
                   className="rounded border-zinc-300 text-red-600 focus:ring-red-500"
                 />
                 <span className="text-red-700 dark:text-red-400 font-medium">
-                  Allow Negative Stock Sales
+                  {t('form.toggleNegativeStock')}
                 </span>
               </label>
 
@@ -285,7 +289,7 @@ export const StoreFormDialog: React.FC<StoreFormDialogProps> = ({
                   className="rounded border-zinc-300 text-emerald-600 focus:ring-emerald-500"
                 />
                 <span className="font-medium text-emerald-800 dark:text-emerald-300">
-                  Set as Primary Default Store for Branch
+                  {t('form.toggleDefault')}
                 </span>
               </label>
             </div>
@@ -298,14 +302,14 @@ export const StoreFormDialog: React.FC<StoreFormDialogProps> = ({
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
             >
-              Cancel
+              {t('form.cancel')}
             </Button>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting
-                ? 'Saving...'
+                ? t('form.saving')
                 : isEditing
-                ? 'Update Store Profile'
-                : 'Create Store'}
+                ? t('form.updateProfile')
+                : t('form.createStore')}
             </Button>
           </DialogFooter>
         </form>

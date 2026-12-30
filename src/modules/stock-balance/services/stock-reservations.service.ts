@@ -35,6 +35,9 @@ export class StockReservationsService implements IStockReservationsService {
     externalTx?: Prisma.TransactionClient
   ): Promise<ReservationDTO> {
     const validated = CreateReservationRequestSchema.parse(requestInput);
+    if (!validated.companyId) {
+      throw new Error('Company context is required for stock reservation.');
+    }
     const companyIdBigInt = BigInt(validated.companyId);
     const actorEmpIdBigInt = actorEmployeeId ? BigInt(actorEmployeeId) : null;
     const expiresAtDate = new Date(validated.expiresAt);
@@ -90,7 +93,7 @@ export class StockReservationsService implements IStockReservationsService {
         if (locId !== null) {
           lockedRows = await tx.$queryRaw`
             SELECT id, location_id, batch_id, quantity_on_hand, quantity_reserved, is_negative_override, version 
-            FROM public.stock_balances 
+            FROM stock_balances 
             WHERE company_id = ${companyIdBigInt}
               AND inventory_item_id = ${itemId}
               AND warehouse_id = ${whId}
@@ -104,7 +107,7 @@ export class StockReservationsService implements IStockReservationsService {
           // Auto-allocate across available locations/batches in the warehouse, largest available first
           lockedRows = await tx.$queryRaw`
             SELECT id, location_id, batch_id, quantity_on_hand, quantity_reserved, is_negative_override, version 
-            FROM public.stock_balances 
+            FROM stock_balances 
             WHERE company_id = ${companyIdBigInt}
               AND inventory_item_id = ${itemId}
               AND warehouse_id = ${whId}
@@ -119,7 +122,7 @@ export class StockReservationsService implements IStockReservationsService {
           // Perform diagnostic inspection to explain why
           const diagnosticRows: any[] = await tx.$queryRaw`
             SELECT id, location_id, stock_status, quantity_on_hand, quantity_reserved
-            FROM public.stock_balances
+            FROM stock_balances
             WHERE company_id = ${companyIdBigInt}
               AND inventory_item_id = ${itemId}
               AND warehouse_id = ${whId}
@@ -207,7 +210,7 @@ export class StockReservationsService implements IStockReservationsService {
           // Increment reserved quantity in stock_balances
           const newReserved = reserved.plus(allocFromRow);
           await tx.$executeRaw`
-            UPDATE public.stock_balances
+            UPDATE stock_balances
             SET quantity_reserved = ${newReserved.toFixed(4)}::numeric,
                 version = version + 1,
                 updated_at = now()
@@ -263,6 +266,15 @@ export class StockReservationsService implements IStockReservationsService {
       throw new Error(`Reservation #${validated.reservationId} not found.`);
     }
 
+    if (
+      reservation.referenceType === 'SALES_ORDER' ||
+      reservation.referenceType === 'FULFILLMENT'
+    ) {
+      throw new Error(
+        `Reservation #${reservation.reservationNumber} is linked to ${reservation.referenceType} (${reservation.referenceId ?? 'N/A'}) and cannot be fulfilled directly from Stock Reservations. Please fulfill it through the Warehouse Fulfillment workflow.`
+      );
+    }
+
     if (reservation.status !== 'ACTIVE' && reservation.status !== 'PARTIALLY_FULFILLED') {
       throw new Error(
         `Reservation #${reservation.reservationNumber} cannot be fulfilled in ${reservation.status} status.`
@@ -298,31 +310,33 @@ export class StockReservationsService implements IStockReservationsService {
       });
     }
 
-    // 1. Post physical dispatch via posting engine first
-    await this.postingEngine.postTransaction(
-      {
-        companyId: reservation.companyId.toString(),
-        warehouseId: reservation.lines[0].warehouseId.toString(),
-        transactionType: 'SALES_ISSUE',
-        referenceType: 'STOCK_RESERVATION',
-        referenceId: reservation.reservationNumber,
-        notes: validated.notes || `Fulfillment of reservation #${reservation.reservationNumber}`,
-        idempotencyKey: validated.idempotencyKey,
-        lines: postingLines.map((p) => ({
-          inventoryItemId: p.lineRecord.inventoryItemId.toString(),
-          warehouseId: p.lineRecord.warehouseId.toString(),
-          locationId: p.lineRecord.locationId ? p.lineRecord.locationId.toString() : null,
-          batchId: p.lineRecord.batchId ? p.lineRecord.batchId.toString() : null,
-          stockStatus: 'AVAILABLE' as const,
-          quantity: p.qtyToFulfill.toFixed(4),
-          direction: 'OUT' as const,
-        })),
-      },
-      actorEmployeeId
-    );
-
-    // 2. Decrement reserved balance and update reservation records in ACID transaction
+    // Execute physical dispatch + reservation balance release atomically in one transaction
     return await prisma.$transaction(async (tx) => {
+      // 1. Post physical dispatch via posting engine inside the same ACID transaction
+      await this.postingEngine.postTransaction(
+        {
+          companyId: reservation.companyId.toString(),
+          warehouseId: reservation.lines[0].warehouseId.toString(),
+          transactionType: 'SALES_ISSUE',
+          referenceType: 'STOCK_RESERVATION',
+          referenceId: reservation.reservationNumber,
+          notes: validated.notes || `Fulfillment of reservation #${reservation.reservationNumber}`,
+          idempotencyKey: validated.idempotencyKey,
+          lines: postingLines.map((p) => ({
+            inventoryItemId: p.lineRecord.inventoryItemId.toString(),
+            warehouseId: p.lineRecord.warehouseId.toString(),
+            locationId: p.lineRecord.locationId ? p.lineRecord.locationId.toString() : null,
+            batchId: p.lineRecord.batchId ? p.lineRecord.batchId.toString() : null,
+            stockStatus: 'AVAILABLE' as const,
+            quantity: p.qtyToFulfill.toFixed(4),
+            direction: 'OUT' as const,
+          })),
+        },
+        actorEmployeeId,
+        tx
+      );
+
+      // 2. Decrement reserved balance and update reservation records
       for (const p of postingLines) {
         const line = p.lineRecord;
         const qty = p.qtyToFulfill;
@@ -330,7 +344,7 @@ export class StockReservationsService implements IStockReservationsService {
         // Decrement reserved quantity from stock_balances
         const lockedRows: any[] = await tx.$queryRaw`
           SELECT id, quantity_on_hand, quantity_reserved
-          FROM public.stock_balances
+          FROM stock_balances
           WHERE company_id = ${reservation.companyId}
             AND inventory_item_id = ${line.inventoryItemId}
             AND warehouse_id = ${line.warehouseId}
@@ -344,7 +358,7 @@ export class StockReservationsService implements IStockReservationsService {
           const currentReserved = new Decimal(lockedRows[0].quantity_reserved.toString());
           const newReserved = Decimal.max(0, currentReserved.minus(qty));
           await tx.$executeRaw`
-            UPDATE public.stock_balances
+            UPDATE stock_balances
             SET quantity_reserved = ${newReserved.toFixed(4)}::numeric,
                 version = version + 1,
                 updated_at = now()
@@ -436,7 +450,7 @@ export class StockReservationsService implements IStockReservationsService {
         // Decrement reserved in stock_balances
         const lockedRows: any[] = await tx.$queryRaw`
           SELECT id, quantity_reserved
-          FROM public.stock_balances
+          FROM stock_balances
           WHERE company_id = ${reservation.companyId}
             AND inventory_item_id = ${line.inventoryItemId}
             AND warehouse_id = ${line.warehouseId}
@@ -450,7 +464,7 @@ export class StockReservationsService implements IStockReservationsService {
           const currentReserved = new Decimal(lockedRows[0].quantity_reserved.toString());
           const newReserved = Decimal.max(0, currentReserved.minus(releaseQty));
           await tx.$executeRaw`
-            UPDATE public.stock_balances
+            UPDATE stock_balances
             SET quantity_reserved = ${newReserved.toFixed(4)}::numeric,
                 version = version + 1,
                 updated_at = now()
@@ -503,7 +517,7 @@ export class StockReservationsService implements IStockReservationsService {
   /**
    * Sweep and expire overdue reservations
    */
-  async expireOverdueReservations(): Promise<{
+  async expireOverdueReservations(companyId?: bigint): Promise<{
     expiredCount: number;
     releasedBalancesCount: number;
   }> {
@@ -511,6 +525,7 @@ export class StockReservationsService implements IStockReservationsService {
 
     const overdueReservations = await prisma.stockReservation.findMany({
       where: {
+        ...(companyId !== undefined ? { companyId } : {}),
         status: { in: ['ACTIVE', 'PARTIALLY_FULFILLED', 'PARTIALLY_RELEASED'] },
         expiresAt: { lt: now },
       },
@@ -530,7 +545,7 @@ export class StockReservationsService implements IStockReservationsService {
           if (remainingToRelease.isPositive()) {
             const lockedRows: any[] = await tx.$queryRaw`
               SELECT id, quantity_reserved
-              FROM public.stock_balances
+              FROM stock_balances
               WHERE company_id = ${res.companyId}
                 AND inventory_item_id = ${line.inventoryItemId}
                 AND warehouse_id = ${line.warehouseId}
@@ -544,7 +559,7 @@ export class StockReservationsService implements IStockReservationsService {
               const currentReserved = new Decimal(lockedRows[0].quantity_reserved.toString());
               const newReserved = Decimal.max(0, currentReserved.minus(remainingToRelease));
               await tx.$executeRaw`
-                UPDATE public.stock_balances
+                UPDATE stock_balances
                 SET quantity_reserved = ${newReserved.toFixed(4)}::numeric,
                     version = version + 1,
                     updated_at = now()

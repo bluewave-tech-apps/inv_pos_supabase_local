@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   flexRender,
   getCoreRowModel,
@@ -38,6 +39,8 @@ import { printWithPageSize } from '../../utils/pos-print'
 import { PosPrintableReportLayout } from '../reports/PosPrintableReportLayout'
 
 export const PosAuditLogsViewer: React.FC = () => {
+  const { t, i18n } = useTranslation('pos')
+  const isAr = i18n.language.startsWith('ar')
   const [eventType, setEventType] = useState('')
   const [targetEntityType, setTargetEntityType] = useState('ALL')
   const [fromDate, setFromDate] = useState('')
@@ -62,19 +65,21 @@ export const PosAuditLogsViewer: React.FC = () => {
     () => [
       {
         accessorKey: 'createdAt',
-        header: 'Timestamp',
+        header: t('adminCore.auditLogs.colTimestamp'),
         cell: ({ row }) => (
-          <span className="font-mono text-xs">{new Date(row.original.createdAt).toLocaleString()}</span>
+          <span className="font-mono text-xs">
+            {new Date(row.original.createdAt).toLocaleString(isAr ? 'ar-EG' : 'en-US')}
+          </span>
         ),
       },
       {
         accessorKey: 'eventType',
-        header: 'Event',
+        header: t('adminCore.auditLogs.colEvent'),
         cell: ({ row }) => <Badge variant="outline">{row.original.eventType}</Badge>,
       },
       {
         accessorKey: 'targetEntityType',
-        header: 'Target Entity',
+        header: t('adminCore.auditLogs.colTargetEntity'),
         cell: ({ row }) => (
           <div className="text-xs">
             <div className="font-medium">{row.original.targetEntityType}</div>
@@ -84,16 +89,17 @@ export const PosAuditLogsViewer: React.FC = () => {
       },
       {
         accessorKey: 'actorName',
-        header: 'Actor',
+        header: t('adminCore.auditLogs.colActor'),
         cell: ({ row }) => (
           <span className="text-sm">
-            {row.original.actorName || (row.original.actorEmployeeId ? `#${row.original.actorEmployeeId}` : 'System')}
+            {row.original.actorName ||
+              (row.original.actorEmployeeId ? `#${row.original.actorEmployeeId}` : t('adminCore.auditLogs.systemActor'))}
           </span>
         ),
       },
       {
         accessorKey: 'reason',
-        header: 'Notes / Reason',
+        header: t('adminCore.auditLogs.colNotes'),
         cell: ({ row }) => (
           <span className="max-w-xs truncate text-xs text-muted-foreground">
             {row.original.reason || '—'}
@@ -115,7 +121,7 @@ export const PosAuditLogsViewer: React.FC = () => {
         ),
       },
     ],
-    []
+    [t, isAr]
   )
 
   const table = useReactTable({
@@ -129,7 +135,7 @@ export const PosAuditLogsViewer: React.FC = () => {
       <Card className="print:hidden">
         <CardContent className="grid grid-cols-1 gap-3 pt-6 sm:grid-cols-2 lg:grid-cols-6">
           <Input
-            placeholder="Filter Event Type (e.g. POS_DEVICE...)"
+            placeholder={t('adminCore.auditLogs.filterEventPlaceholder')}
             value={eventType}
             onChange={(e) => setEventType(e.target.value)}
           />
@@ -138,7 +144,7 @@ export const PosAuditLogsViewer: React.FC = () => {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">All POS Entities</SelectItem>
+              <SelectItem value="ALL">{t('adminCore.auditLogs.allEntities')}</SelectItem>
               <SelectItem value="POS_TERMINAL">POS_TERMINAL</SelectItem>
               <SelectItem value="POS_REGISTER_SESSION">POS_REGISTER_SESSION</SelectItem>
               <SelectItem value="POS_SESSION">POS_SESSION</SelectItem>
@@ -151,8 +157,8 @@ export const PosAuditLogsViewer: React.FC = () => {
           <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
           <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
           <Button variant="outline" onClick={() => void refetch()} disabled={isFetching}>
-            <RefreshCw className={`mr-1.5 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-            Refresh Logs
+            <RefreshCw className={`me-1.5 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+            {t('adminCore.auditLogs.refreshLogs')}
           </Button>
           <Button
             variant="outline"
@@ -163,30 +169,30 @@ export const PosAuditLogsViewer: React.FC = () => {
               )
             }
           >
-            <Printer className="mr-1.5 h-4 w-4" />
-            Print / Save PDF
+            <Printer className="me-1.5 h-4 w-4" />
+            {t('adminCore.auditLogs.printPdf')}
           </Button>
         </CardContent>
       </Card>
 
       <PosPrintableReportLayout
-        reportTitle="Immutable POS Security & Action Audit Trail"
-        reportSubtitle={`Read-only append-only log (${data?.total ?? 0} total matching events)`}
+        reportTitle={t('adminCore.auditLogs.title')}
+        reportSubtitle={t('adminCore.auditLogs.subtitleShort', { total: data?.total ?? 0 })}
         filtersSummary={[
-          { label: 'Entity', value: targetEntityType },
-          ...(eventType.trim() ? [{ label: 'Event', value: eventType.trim() }] : []),
-          ...(fromDate ? [{ label: 'From', value: fromDate }] : []),
-          ...(toDate ? [{ label: 'To', value: toDate }] : []),
+          { label: t('adminCore.auditLogs.filterEntity'), value: targetEntityType },
+          ...(eventType.trim() ? [{ label: t('adminCore.auditLogs.filterEvent'), value: eventType.trim() }] : []),
+          ...(fromDate ? [{ label: t('adminCore.auditLogs.filterFrom'), value: fromDate }] : []),
+          ...(toDate ? [{ label: t('adminCore.auditLogs.filterTo'), value: toDate }] : []),
         ]}
       >
         <Card className="print:border-0 print:shadow-none">
           <CardHeader className="print:hidden">
             <CardTitle className="flex items-center gap-2 text-base">
               <ShieldAlert className="h-4 w-4 text-primary" />
-              Immutable POS Security & Action Audit Trail
+              {t('adminCore.auditLogs.title')}
             </CardTitle>
             <CardDescription>
-              Read-only database-enforced append-only log ({data?.total ?? 0} total matching events).
+              {t('adminCore.auditLogs.subtitleFull', { total: data?.total ?? 0 })}
             </CardDescription>
           </CardHeader>
           <CardContent className="print:p-0">
@@ -206,7 +212,7 @@ export const PosAuditLogsViewer: React.FC = () => {
                 {table.getRowModel().rows.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={columns.length} className="text-center text-muted-foreground">
-                      No POS audit events recorded for filter criteria.
+                      {t('adminCore.auditLogs.empty')}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -238,17 +244,17 @@ export const PosAuditLogsViewer: React.FC = () => {
             <div className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-2 rounded bg-muted/40 p-3">
                 <div>
-                  <span className="text-muted-foreground">Actor: </span>
-                  <span className="font-medium">{selectedLog.actorName ?? 'System'}</span>
+                  <span className="text-muted-foreground">{t('adminCore.auditLogs.dialogActor')} </span>
+                  <span className="font-medium">{selectedLog.actorName ?? t('adminCore.auditLogs.systemActor')}</span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Timestamp: </span>
+                  <span className="text-muted-foreground">{t('adminCore.auditLogs.dialogTimestamp')} </span>
                   <span className="font-mono">{selectedLog.createdAt}</span>
                 </div>
               </div>
               {selectedLog.oldValues && (
                 <div>
-                  <div className="mb-1 font-semibold">Previous Values</div>
+                  <div className="mb-1 font-semibold">{t('adminCore.auditLogs.previousValues')}</div>
                   <pre className="max-h-40 overflow-auto rounded bg-muted p-3 font-mono text-[11px]">
                     {JSON.stringify(selectedLog.oldValues, null, 2)}
                   </pre>
@@ -256,7 +262,7 @@ export const PosAuditLogsViewer: React.FC = () => {
               )}
               {selectedLog.newValues && (
                 <div>
-                  <div className="mb-1 font-semibold">Recorded Payload / New Values</div>
+                  <div className="mb-1 font-semibold">{t('adminCore.auditLogs.newValues')}</div>
                   <pre className="max-h-56 overflow-auto rounded bg-muted p-3 font-mono text-[11px]">
                     {JSON.stringify(selectedLog.newValues, null, 2)}
                   </pre>

@@ -11,11 +11,21 @@ export const QUERY_CACHE_KEY = 'tanstack_query_client_v1'
 export const QUERY_CACHE_BUSTER = 'invpos-pwa-v1'
 export const QUERY_CACHE_MAX_AGE_MS = 1000 * 60 * 60 * 24 // 24 hours
 
-const EXCLUDED_QUERY_PREFIXES = ['auth', 'session', 'current-user', 'login', 'password']
+const ALLOWED_PERSISTED_QUERY_PREFIXES = new Set([
+  'products',
+  'pos-catalog',
+  'pos-products',
+  'pos-effective-settings',
+  'pos-terminal-payment-methods',
+  'categories',
+  'brands',
+  'units',
+  'lookups',
+])
 
 export function shouldPersistQueryKey(queryKey: readonly unknown[]): boolean {
   const first = String(queryKey[0] ?? '').toLowerCase()
-  return !EXCLUDED_QUERY_PREFIXES.some((prefix) => first.includes(prefix))
+  return ALLOWED_PERSISTED_QUERY_PREFIXES.has(first)
 }
 
 export function createIdbQueryPersister(): Persister {

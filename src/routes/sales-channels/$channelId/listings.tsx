@@ -2,18 +2,20 @@ import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { getSalesChannelDetailServerFn } from '@/modules/sales-channels/api/sales-channels-core.api'
 import { ChannelListingsWorkspace } from '@/modules/sales-channels/components/listings/ChannelListingsWorkspace'
 import { SalesChannelErrorFallback } from '@/modules/sales-channels/components/SalesChannelErrorBoundary'
+import { getLocalizedChannelName } from '@/modules/sales-channels/utils/sales-channels-i18n'
 
 export const Route = createFileRoute('/sales-channels/$channelId/listings')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Channel Product Listings',
-      description:
-        'Manage published products and variants, overrides, external SKUs, and bulk publishing workflows.',
+      title: i18n.t('sales-channels:seo.listingsTitle'),
+      description: i18n.t('sales-channels:seo.listingsDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -23,11 +25,15 @@ export const Route = createFileRoute('/sales-channels/$channelId/listings')({
 })
 
 function SalesChannelListingsRoute() {
+  const { t, i18n: activeI18n } = useTranslation('sales-channels')
   const { channelId } = Route.useParams()
   const detailQuery = useQuery({
     queryKey: ['sales-channels', 'detail', channelId],
     queryFn: () => getSalesChannelDetailServerFn({ data: { channelId } }),
   })
+  const channelName = detailQuery.data
+    ? getLocalizedChannelName(detailQuery.data, activeI18n.language)
+    : undefined
 
   return (
     <ScreenGuard screenKey="sales_channels.listings">
@@ -38,13 +44,13 @@ function SalesChannelListingsRoute() {
             params={{ channelId }}
             className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to {detailQuery.data?.name ?? 'Channel Command Hub'}
+            <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+            {t('routes.subpage.backTo', { name: channelName ?? t('screens.detail') })}
           </Link>
           <h1 className="text-2xl font-bold tracking-tight">
-            {detailQuery.data
-              ? `${detailQuery.data.name} — Product & Variant Listings`
-              : 'Channel Product Listings'}
+            {channelName
+              ? t('routes.listings.titleWithChannel', { name: channelName })
+              : t('routes.listings.titleFallback')}
           </h1>
         </div>
 

@@ -4,7 +4,7 @@
  * @module modules/suppliers/schemas/supplier-product.schema
  */
 
-import { z } from 'zod';
+import { z } from 'zod'
 
 export const CreateSupplierProductSchema = z.object({
   supplierId: z.string().min(1, 'Supplier ID is required'),
@@ -22,7 +22,7 @@ export const CreateSupplierProductSchema = z.object({
   leadTimeDays: z.number().int().min(0, 'Lead time days must be 0 or greater').default(7),
   isPreferred: z.boolean().default(false),
   notes: z.string().max(500).nullish(),
-});
+})
 
 export const UpdateSupplierProductSchema = z.object({
   id: z.string().min(1, 'Mapping ID is required'),
@@ -40,7 +40,7 @@ export const UpdateSupplierProductSchema = z.object({
   isPreferred: z.boolean().optional(),
   isActive: z.boolean().optional(),
   notes: z.string().max(500).nullish(),
-});
+})
 
-export type CreateSupplierProductInput = z.input<typeof CreateSupplierProductSchema>;
-export type UpdateSupplierProductInput = z.input<typeof UpdateSupplierProductSchema>;
+export type CreateSupplierProductInput = z.input<typeof CreateSupplierProductSchema>
+export type UpdateSupplierProductInput = z.input<typeof UpdateSupplierProductSchema>

@@ -10,6 +10,17 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import {
+  formatLocaleCurrency,
+  formatLocaleNumber,
+  getIntlLocale,
+} from '@/lib/i18n/format';
+import {
+  getLocalizedSalesEntityName,
+  translateSalesEnum,
+  translateSalesValidationError,
+} from '@/modules/sales/utils/sales-i18n';
 import {
   AlertTriangle,
   Building2,
@@ -43,6 +54,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -52,6 +73,10 @@ import {
   getSalesOrderStockAvailabilityServerFn,
   resolveSalesOrderLinePriceServerFn,
 } from '../api/sales-orders.api';
+import { getEffectiveOverrideLimitPreviewServerFn } from '@/modules/pricing/api/price-override-policy.api';
+import { resolveEffectiveSalesChannelServerFn } from '@/modules/sales-channels/api/sales-channel-assignments.api';
+import { simulatePromotionsServerFn } from '@/modules/promotions/api/calculation.api';
+import { DiscountBreakdownCard } from '@/modules/promotions/components/DiscountBreakdownCard';
 import {
   SalesOrderCreateFormSchema,
   type SalesOrderCreateFormValues,
@@ -122,11 +147,13 @@ export interface SalesOrderWizardLine {
   basePrice?: string | null;
   priceSource?: string | null;
   pricingSnapshot?: unknown | null;
+  manualPriceReason?: string | null;
 }
 
 export interface SalesOrderCreatePayload {
   customerId: string;
   branchId?: string;
+  salesChannelId?: string;
   orderDate: string;
   deliveryDate?: string;
   notes?: string;
@@ -215,7 +242,7 @@ export function SalesOrderWizard({
   branches,
   warehouses,
   items,
-  currency = { id: 1, code: 'EGP', symbol: '$', decimalPlaces: 2 },
+  currency = { id: 1, code: 'EGP', symbol: 'EGP', decimalPlaces: 2 },
   policy = {
     allowBackorders: false,
     insufficientStockPolicy: 'REJECT_ORDER',
@@ -227,6 +254,7 @@ export function SalesOrderWizard({
   onSubmitOrder,
   onCancel,
 }: SalesOrderWizardProps) {
+  const { t, i18n } = useTranslation('sales');
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
   const firstItem = items[0];
   const firstWarehouse = warehouses[0];
@@ -237,6 +265,7 @@ export function SalesOrderWizard({
     defaultValues: {
       customerId: customers[0]?.id ?? '',
       branchId: '',
+      salesChannelId: '',
       orderDate: todayStr,
       deliveryDate: '',
       notes: '',
@@ -267,8 +296,78 @@ export function SalesOrderWizard({
 
   const watchedCustomerId = useWatch({ control: form.control, name: 'customerId' });
   const watchedBranchId = useWatch({ control: form.control, name: 'branchId' });
+  const watchedSalesChannelId = useWatch({ control: form.control, name: 'salesChannelId' });
   const watchedOrderDate = useWatch({ control: form.control, name: 'orderDate' });
   const watchedLines = useWatch({ control: form.control, name: 'lines' });
+
+  const effectiveChannelQuery = useQuery({
+    queryKey: ['sales-channels', 'effective', watchedBranchId],
+    queryFn: () =>
+      resolveEffectiveSalesChannelServerFn({
+        data: { branchId: watchedBranchId || undefined },
+      }),
+    staleTime: 60_000,
+  });
+
+  const effectiveOverridePolicyQuery = useQuery({
+    queryKey: ['pricing', 'effective-override-policy', watchedSalesChannelId],
+    queryFn: () =>
+      getEffectiveOverrideLimitPreviewServerFn({
+        data: {
+          salesChannelId: watchedSalesChannelId || null,
+        },
+      }),
+    staleTime: 60_000,
+  });
+
+  const promoLinesPayload = useMemo(
+    () =>
+      (watchedLines ?? [])
+        .filter((l) => Boolean(l?.inventoryItemId))
+        .map((l, idx) => {
+          const itemMeta = items.find((it) => it.id === l.inventoryItemId);
+          return {
+            lineId: `so_wiz_line_${idx}`,
+            inventoryItemId: l.inventoryItemId,
+            productId: itemMeta?.productId ?? null,
+            variantId: itemMeta?.variantId ?? null,
+            quantity: l.orderedQuantity || '1',
+            unitPrice: l.unitPrice || '0.00',
+          };
+        }),
+    [watchedLines, items]
+  );
+
+  const promoPreviewQuery = useQuery({
+    queryKey: [
+      'sales-order',
+      'promo-preview',
+      watchedBranchId,
+      watchedCustomerId,
+      watchedSalesChannelId,
+      promoLinesPayload.map((l) => `${l.inventoryItemId}:${l.quantity}:${l.unitPrice}`).join('|'),
+    ],
+    queryFn: () =>
+      simulatePromotionsServerFn({
+        data: {
+          branchId: watchedBranchId || '1',
+          channel: 'DIRECT_SALES',
+          salesChannelId: watchedSalesChannelId || null,
+          customerId: watchedCustomerId || null,
+          lines: promoLinesPayload,
+        },
+      }),
+    enabled: promoLinesPayload.length > 0 && Boolean(watchedBranchId),
+    staleTime: 15_000,
+  });
+
+  useEffect(() => {
+    const res = effectiveChannelQuery.data;
+    if (!res) return;
+    if (!watchedSalesChannelId && res.resolvedChannelId) {
+      form.setValue('salesChannelId', res.resolvedChannelId, { shouldDirty: false });
+    }
+  }, [effectiveChannelQuery.data, form, watchedSalesChannelId]);
 
   // Track lines whose unitPrice was manually edited by the user, plus async price resolution state
   const manualPriceFieldIdsRef = useRef<Set<string>>(new Set());
@@ -335,6 +434,7 @@ export function SalesOrderWizard({
             quantity: qtyVal,
             customerId: params.customerId || undefined,
             branchId: params.branchId || undefined,
+            salesChannelId: watchedSalesChannelId || undefined,
           },
         });
 
@@ -403,20 +503,31 @@ export function SalesOrderWizard({
     }
   }, [fields, resolveLinePrice, watchedBranchId, watchedCustomerId, watchedLines]);
 
-  // Re-resolve non-manual line prices when Customer or Branch changes
+  // Re-resolve non-manual line prices when Customer, Branch, or Sales Channel changes;
+  // prompt if Customer changed while manual price overrides exist
+  const [customerRepricePromptOpen, setCustomerRepricePromptOpen] = useState(false);
   const prevContextRef = useRef({
     customerId: customers[0]?.id ?? '',
     branchId: '',
+    salesChannelId: '',
   });
   useEffect(() => {
     const prev = prevContextRef.current;
-    if (prev.customerId === watchedCustomerId && prev.branchId === watchedBranchId) {
+    const customerChanged = prev.customerId !== watchedCustomerId;
+    const branchChanged = prev.branchId !== (watchedBranchId ?? '');
+    const channelChanged = prev.salesChannelId !== (watchedSalesChannelId ?? '');
+    if (!customerChanged && !branchChanged && !channelChanged) {
       return;
     }
     prevContextRef.current = {
       customerId: watchedCustomerId,
       branchId: watchedBranchId ?? '',
+      salesChannelId: watchedSalesChannelId ?? '',
     };
+
+    if (customerChanged && manualPriceFieldIdsRef.current.size > 0) {
+      setCustomerRepricePromptOpen(true);
+    }
 
     fields.forEach((field, idx) => {
       const line = watchedLines?.[idx];
@@ -428,7 +539,27 @@ export function SalesOrderWizard({
         branchId: watchedBranchId,
       });
     });
-  }, [fields, resolveLinePrice, watchedBranchId, watchedCustomerId, watchedLines]);
+  }, [fields, resolveLinePrice, watchedBranchId, watchedCustomerId, watchedLines, watchedSalesChannelId]);
+
+  const handleConfirmOverwriteManualOverrides = () => {
+    setCustomerRepricePromptOpen(false);
+    fields.forEach((field, idx) => {
+      const line = watchedLines?.[idx];
+      if (!line?.inventoryItemId) return;
+      if (manualPriceFieldIdsRef.current.has(field.id)) {
+        void resolveLinePrice(
+          field.id,
+          {
+            inventoryItemId: line.inventoryItemId,
+            quantity: line.orderedQuantity || '1',
+            customerId: watchedCustomerId,
+            branchId: watchedBranchId,
+          },
+          { force: true }
+        );
+      }
+    });
+  };
 
   // Aggregate requested quantities per (inventoryItemId, warehouseId) across all lines
   const pairTotals = useMemo(() => {
@@ -467,7 +598,7 @@ export function SalesOrderWizard({
       const whStock = itemStock?.warehouses.find((w) => w.warehouseId === line?.warehouseId);
 
       const isStockTracked = itemStock?.isStockTracked ?? itemOption?.isStockTracked ?? true;
-      const uomCode = itemStock?.uomCode ?? itemOption?.uomCode ?? 'UNIT';
+      const uomCode = itemStock?.uomCode ?? itemOption?.uomCode ?? t('common.unitFallback');
       const allowNegativeStock =
         whStock?.allowNegativeStock ?? whOption?.allowNegativeStock ?? false;
 
@@ -599,15 +730,15 @@ export function SalesOrderWizard({
       const wh = line?.warehouseId ? warehousesById.get(line.warehouseId) : undefined;
       out.push({
         idx,
-        sku: item?.sku ?? 'Item',
-        warehouseName: wh?.name ?? 'Warehouse',
+        sku: item?.sku ?? t('common.itemFallback'),
+        warehouseName: wh?.name ?? t('common.warehouseFallback'),
         available: st.quantityAvailable,
         requested: st.requestedTotalForPair,
         uomCode: st.uomCode,
       });
     });
     return out;
-  }, [itemsById, linesStockStates, warehousesById, watchedLines]);
+  }, [itemsById, linesStockStates, t, warehousesById, watchedLines]);
 
   const isAnyStockUnresolved = linesStockStates.some((st) => st.isLoading);
   const hasBlockedStock = blockedLines.length > 0;
@@ -618,7 +749,7 @@ export function SalesOrderWizard({
       const selected = branchesById.get(watchedBranchId);
       return {
         isAuto: false,
-        name: selected?.name ?? 'Selected Branch',
+        name: selected?.name ?? t('wizard.optionMeta.selectedBranch'),
       };
     }
     const firstLineWhId = watchedLines?.[0]?.warehouseId;
@@ -632,9 +763,9 @@ export function SalesOrderWizard({
     const fallbackBranch = branches[0];
     return {
       isAuto: true,
-      name: fallbackBranch?.name ?? 'Company Default Branch',
+      name: fallbackBranch?.name ?? t('wizard.optionMeta.companyDefaultBranch'),
     };
-  }, [branches, branchesById, warehousesById, watchedBranchId, watchedLines]);
+  }, [branches, branchesById, t, warehousesById, watchedBranchId, watchedLines]);
 
   // Financial totals
   const totals = useMemo(() => {
@@ -709,11 +840,15 @@ export function SalesOrderWizard({
       items.map((it) => ({
         value: it.id,
         label: it.name,
-        subLabel: `${it.sku} • UoM: ${it.uomCode}${!it.isStockTracked ? ' • Non-Stock' : ''}`,
+        subLabel: t('wizard.optionMeta.itemSubLabel', {
+          sku: it.sku,
+          uom: it.uomCode,
+          nonStock: !it.isStockTracked ? t('wizard.optionMeta.nonStockSuffix') : '',
+        }),
         badge: it.sku,
         keywords: [it.sku, it.name, it.variantName ?? '', it.uomCode],
       })),
-    [items]
+    [items, t]
   );
 
   // Build prioritized warehouse options per selected product & selected branch
@@ -735,7 +870,7 @@ export function SalesOrderWizard({
         if (Boolean(a.isCentral) !== Boolean(b.isCentral)) {
           return a.isCentral ? -1 : 1;
         }
-        return a.name.localeCompare(b.name);
+        return a.name.localeCompare(b.name, getIntlLocale(i18n.language));
       });
 
       return sorted.map((wh) => {
@@ -746,22 +881,25 @@ export function SalesOrderWizard({
         );
 
         const tags: string[] = [wh.branchName];
-        if (isBranchMatch) tags.push('Selected Branch');
-        else if (isServicing) tags.push('Services Branch');
-        if (wh.isCentral) tags.push('Central');
-        if (wh.allowNegativeStock) tags.push('Neg. Stock OK');
+        if (isBranchMatch) tags.push(t('wizard.optionMeta.selectedBranch'));
+        else if (isServicing) tags.push(t('wizard.optionMeta.servicesBranch'));
+        if (wh.isCentral) tags.push(t('wizard.optionMeta.central'));
+        if (wh.allowNegativeStock) tags.push(t('wizard.optionMeta.negStockOk'));
 
         let stockBadge: string | undefined;
         if (inventoryItemId) {
           if (itemMeta && !itemMeta.isStockTracked) {
-            stockBadge = 'Non-Stock';
+            stockBadge = t('wizard.optionMeta.nonStock');
           } else if (whStock) {
             const avail = new Decimal(whStock.quantityAvailable);
             stockBadge = avail.gt(0)
-              ? `Avail: ${formatQuantityShort(whStock.quantityAvailable)} ${itemStock?.uomCode ?? ''}`
-              : 'Out of stock';
+              ? t('wizard.optionMeta.avail', {
+                  qty: formatQuantityShort(whStock.quantityAvailable),
+                  uom: itemStock?.uomCode ?? '',
+                })
+              : t('wizard.optionMeta.outOfStock');
           } else if (stockQuery.isFetching) {
-            stockBadge = 'Checking...';
+            stockBadge = t('wizard.optionMeta.checking');
           }
         }
 
@@ -770,11 +908,16 @@ export function SalesOrderWizard({
           label: wh.name,
           subLabel: tags.join(' • '),
           badge: stockBadge,
-          keywords: [wh.name, wh.code ?? '', wh.branchName, wh.isCentral ? 'central' : ''],
+          keywords: [
+            wh.name,
+            wh.code ?? '',
+            wh.branchName,
+            wh.isCentral ? t('wizard.optionMeta.centralSearchKeyword') : '',
+          ],
         };
       });
     },
-    [itemsById, stockByItemMap, stockQuery.isFetching, warehouses, watchedBranchId]
+    [i18n.language, itemsById, stockByItemMap, stockQuery.isFetching, t, warehouses, watchedBranchId]
   );
 
   const handleAddLine = () => {
@@ -822,12 +965,30 @@ export function SalesOrderWizard({
     }
   }, [fields, resolveLinePrice, watchedBranchId, watchedCustomerId, watchedLines]);
 
+  const channelOptions: ComboboxOption[] = useMemo(
+    () =>
+      (effectiveChannelQuery.data?.allowedChannels ?? []).map((ch) => ({
+        value: ch.id,
+        label: getLocalizedSalesEntityName(ch as { name: string; nameAr?: string | null }, i18n.language),
+        badge: ch.isDefault
+          ? t('wizard.optionMeta.channelDefault', { code: ch.code })
+          : ch.code,
+        keywords: [ch.name, ch.code, ch.channelTypeCode],
+      })),
+    [effectiveChannelQuery.data, i18n.language, t]
+  );
+
+  const hasUnresolvedChannelConflict =
+    effectiveChannelQuery.data?.status === 'CONFLICT_REQUIRES_SELECTION' &&
+    !watchedSalesChannelId;
+
   const onFormSubmit = form.handleSubmit(async (values) => {
-    if (hasBlockedStock || isAnyStockUnresolved) return;
+    if (hasBlockedStock || isAnyStockUnresolved || hasUnresolvedChannelConflict) return;
 
     await onSubmitOrder({
       customerId: values.customerId,
       branchId: values.branchId?.trim() ? values.branchId.trim() : undefined,
+      salesChannelId: values.salesChannelId?.trim() ? values.salesChannelId.trim() : undefined,
       orderDate: values.orderDate,
       deliveryDate: values.deliveryDate?.trim() ? values.deliveryDate.trim() : undefined,
       notes: values.notes?.trim() ? values.notes.trim() : undefined,
@@ -845,12 +1006,14 @@ export function SalesOrderWizard({
         basePrice: l.basePrice ?? null,
         priceSource: l.priceSource ?? null,
         pricingSnapshot: l.pricingSnapshot ?? null,
+        manualPriceReason: l.manualPriceReason ?? null,
       })),
     });
   });
 
   const currencyDecimals = Math.max(2, Math.min(4, currency.decimalPlaces || 2));
-  const currencyPrefix = currency.symbol || currency.code || '$';
+  const currencyCode = currency.code || 'EGP';
+  const currencyPrefix = currency.symbol || currency.code || 'EGP';
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -862,18 +1025,17 @@ export function SalesOrderWizard({
               <div>
                 <CardTitle className="text-lg flex items-center gap-2">
                   <FileText className="w-5 h-5 text-primary" />
-                  Create Multi-Warehouse Sales Order
+                  {t('wizard.title')}
                 </CardTitle>
                 <CardDescription className="mt-1">
-                  Select a customer, optionally scope to a branch, set order dates, and allocate
-                  lines across warehouses with live stock verification.
+                  {t('wizard.subtitle')}
                 </CardDescription>
               </div>
               <Badge variant="outline" className="self-start sm:self-center gap-1.5 px-2.5 py-1">
                 <Building2 className="w-3.5 h-3.5 text-primary" />
                 {resolvedBranchInfo.isAuto
-                  ? `Auto Branch: ${resolvedBranchInfo.name}`
-                  : `Branch: ${resolvedBranchInfo.name}`}
+                  ? t('wizard.autoBranchBadge', { name: resolvedBranchInfo.name })
+                  : t('wizard.branchBadge', { name: resolvedBranchInfo.name })}
               </Badge>
             </div>
           </CardHeader>
@@ -883,7 +1045,7 @@ export function SalesOrderWizard({
             <div className="space-y-1.5">
               <Label htmlFor="so-customer" className="flex items-center gap-1.5">
                 <User className="w-3.5 h-3.5 text-muted-foreground" />
-                Customer <span className="text-destructive">*</span>
+                {t('wizard.customerLabel')} <span className="text-destructive">*</span>
               </Label>
               <Controller
                 control={form.control}
@@ -895,13 +1057,15 @@ export function SalesOrderWizard({
                       options={customerOptions}
                       value={field.value}
                       onChange={field.onChange}
-                      placeholder="Select customer..."
-                      searchPlaceholder="Search customer name or code..."
-                      emptyText="No active customers found."
+                      placeholder={t('wizard.customerPlaceholder')}
+                      searchPlaceholder={t('wizard.customerSearch')}
+                      emptyText={t('wizard.customerEmpty')}
                       error={Boolean(fieldState.error)}
                     />
                     {fieldState.error && (
-                      <p className="text-[11px] text-destructive">{fieldState.error.message}</p>
+                      <p className="text-[11px] text-destructive">
+                        {translateSalesValidationError(t, fieldState.error.message)}
+                      </p>
                     )}
                   </>
                 )}
@@ -913,14 +1077,15 @@ export function SalesOrderWizard({
               <div className="flex items-center justify-between">
                 <Label htmlFor="so-branch" className="flex items-center gap-1.5">
                   <Building2 className="w-3.5 h-3.5 text-muted-foreground" />
-                  Branch <span className="text-[10px] text-muted-foreground">(Optional)</span>
+                  {t('wizard.branchLabel')}{' '}
+                  <span className="text-[10px] text-muted-foreground">{t('common.optional')}</span>
                 </Label>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Info className="w-3.5 h-3.5 text-muted-foreground cursor-help" />
                   </TooltipTrigger>
                   <TooltipContent>
-                    Leave empty to auto-derive the branch from your first fulfillment warehouse.
+                    {t('wizard.branchTooltip')}
                   </TooltipContent>
                 </Tooltip>
               </div>
@@ -934,16 +1099,66 @@ export function SalesOrderWizard({
                     value={field.value || ''}
                     onChange={field.onChange}
                     allowClear
-                    clearLabel="Auto-derive from warehouse"
-                    placeholder="Auto-derive from warehouse"
-                    searchPlaceholder="Search branch..."
-                    emptyText="No active branches found."
+                    clearLabel={t('wizard.branchPlaceholder')}
+                    placeholder={t('wizard.branchPlaceholder')}
+                    searchPlaceholder={t('wizard.branchSearch')}
+                    emptyText={t('wizard.branchEmpty')}
                   />
                 )}
               />
               {!watchedBranchId && (
                 <p className="text-[11px] text-muted-foreground">
-                  Auto-derived from first line&apos;s warehouse ({resolvedBranchInfo.name}).
+                  {t('wizard.branchAutoHelper', { name: resolvedBranchInfo.name })}
+                </p>
+              )}
+            </div>
+
+            {/* Sales Channel (Resolved Default or Conflict Prompt) */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="so-sales-channel" className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-muted-foreground" />
+                  {t('wizard.salesChannelLabel')}
+                </Label>
+                {effectiveChannelQuery.data?.resolutionSource &&
+                  effectiveChannelQuery.data.resolutionSource !== 'NONE' && (
+                    <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                      {translateSalesEnum(
+                        t,
+                        'resolutionSource',
+                        effectiveChannelQuery.data.resolutionSource
+                      )}
+                    </Badge>
+                  )}
+              </div>
+              <Controller
+                control={form.control}
+                name="salesChannelId"
+                render={({ field }) => (
+                  <Combobox
+                    id="so-sales-channel"
+                    options={channelOptions}
+                    value={field.value || ''}
+                    onChange={field.onChange}
+                    disabled={
+                      effectiveChannelQuery.data != null &&
+                      !effectiveChannelQuery.data.canSwitchChannel &&
+                      Boolean(effectiveChannelQuery.data.resolvedChannelId)
+                    }
+                    placeholder={
+                      hasUnresolvedChannelConflict
+                        ? t('wizard.salesChannelConflictPlaceholder')
+                        : t('wizard.salesChannelPlaceholder')
+                    }
+                    searchPlaceholder={t('wizard.salesChannelSearch')}
+                    emptyText={t('wizard.salesChannelEmpty')}
+                  />
+                )}
+              />
+              {hasUnresolvedChannelConflict && (
+                <p className="text-[11px] text-[var(--status-amber-text)] flex items-center gap-1">
+                  <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  {t('wizard.channelConflictWarning')}
                 </p>
               )}
             </div>
@@ -952,7 +1167,7 @@ export function SalesOrderWizard({
             <div className="space-y-1.5">
               <Label htmlFor="so-order-date" className="flex items-center gap-1.5">
                 <CalendarDays className="w-3.5 h-3.5 text-muted-foreground" />
-                Order Date <span className="text-destructive">*</span>
+                {t('wizard.orderDateLabel')} <span className="text-destructive">*</span>
               </Label>
               <Controller
                 control={form.control}
@@ -963,10 +1178,12 @@ export function SalesOrderWizard({
                       id="so-order-date"
                       value={field.value}
                       onChange={field.onChange}
-                      placeholder="Select order date"
+                      placeholder={t('wizard.orderDatePlaceholder')}
                     />
                     {fieldState.error && (
-                      <p className="text-[11px] text-destructive">{fieldState.error.message}</p>
+                      <p className="text-[11px] text-destructive">
+                        {translateSalesValidationError(t, fieldState.error.message)}
+                      </p>
                     )}
                   </>
                 )}
@@ -977,7 +1194,7 @@ export function SalesOrderWizard({
             <div className="space-y-1.5">
               <Label htmlFor="so-delivery-date" className="flex items-center gap-1.5">
                 <CalendarDays className="w-3.5 h-3.5 text-muted-foreground" />
-                Expected Delivery Date
+                {t('wizard.deliveryDateLabel')}
               </Label>
               <Controller
                 control={form.control}
@@ -990,10 +1207,12 @@ export function SalesOrderWizard({
                       onChange={field.onChange}
                       minDate={watchedOrderDate || undefined}
                       allowClear
-                      placeholder="Select expected delivery..."
+                      placeholder={t('wizard.deliveryDatePlaceholder')}
                     />
                     {fieldState.error && (
-                      <p className="text-[11px] text-destructive">{fieldState.error.message}</p>
+                      <p className="text-[11px] text-destructive">
+                        {translateSalesValidationError(t, fieldState.error.message)}
+                      </p>
                     )}
                   </>
                 )}
@@ -1009,7 +1228,7 @@ export function SalesOrderWizard({
               <div className="flex flex-wrap items-center gap-2.5">
                 <CardTitle className="text-base flex items-center gap-2">
                   <Warehouse className="w-4 h-4 text-primary" />
-                  Order Lines &amp; Split Warehouse Allocation
+                  {t('wizard.linesHeading')}
                 </CardTitle>
 
                 {sortedUniqueItemIds.length > 0 && (
@@ -1017,20 +1236,20 @@ export function SalesOrderWizard({
                     {isAnyStockUnresolved ? (
                       <Badge variant="secondary" className="gap-1 text-[11px]">
                         <Loader2 className="h-3 w-3 animate-spin" />
-                        Verifying stock...
+                        {t('wizard.verifyingStock')}
                       </Badge>
                     ) : hasBlockedStock ? (
                       <Badge variant="destructive" className="gap-1 text-[11px]">
                         <AlertTriangle className="h-3 w-3" />
-                        {blockedLines.length} line shortage{blockedLines.length > 1 ? 's' : ''}
+                        {t('wizard.lineShortageCount', { count: blockedLines.length })}
                       </Badge>
                     ) : (
                       <Badge
                         variant="outline"
-                        className="gap-1 text-[11px] border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                        className="gap-1 text-[11px] border-[var(--status-emerald-border)] bg-[var(--status-emerald-bg)] text-[var(--status-emerald-text)]"
                       >
-                        <CheckCircle2 className="h-3 w-3" />
-                        Stock Verified
+                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                        {t('wizard.stockVerified')}
                       </Badge>
                     )}
                   </>
@@ -1047,13 +1266,13 @@ export function SalesOrderWizard({
                   className="h-8 text-xs"
                 >
                   <RefreshCw
-                    className={`w-3.5 h-3.5 mr-1.5 ${stockQuery.isFetching ? 'animate-spin' : ''}`}
+                    className={`w-3.5 h-3.5 me-1.5 ${stockQuery.isFetching ? 'animate-spin' : ''}`}
                   />
-                  Refresh Stock
+                  {t('wizard.refreshStock')}
                 </Button>
                 <Button type="button" variant="outline" size="sm" onClick={handleAddLine}>
-                  <Plus className="w-3.5 h-3.5 mr-1.5" />
-                  Add Allocation Line
+                  <Plus className="w-3.5 h-3.5 me-1.5" />
+                  {t('wizard.addLine')}
                 </Button>
               </div>
             </div>
@@ -1092,7 +1311,7 @@ export function SalesOrderWizard({
                       {/* Product / Item */}
                       <div className="lg:col-span-3 space-y-1">
                         <Label className="text-[11px] text-muted-foreground">
-                          Product / Item <span className="text-destructive">*</span>
+                          {t('wizard.productLabel')} <span className="text-destructive">*</span>
                         </Label>
                         <Controller
                           control={form.control}
@@ -1124,15 +1343,15 @@ export function SalesOrderWizard({
                                     { force: true }
                                   );
                                 }}
-                                placeholder="Select product..."
-                                searchPlaceholder="Search SKU or product name..."
-                                emptyText="No active products found."
+                                placeholder={t('wizard.productPlaceholder')}
+                                searchPlaceholder={t('wizard.productSearch')}
+                                emptyText={t('wizard.productEmpty')}
                                 triggerClassName="h-9 text-xs"
                                 error={Boolean(fieldState.error)}
                               />
                               {fieldState.error && (
                                 <p className="text-[11px] text-destructive">
-                                  {fieldState.error.message}
+                                  {translateSalesValidationError(t, fieldState.error.message)}
                                 </p>
                               )}
                             </>
@@ -1143,7 +1362,7 @@ export function SalesOrderWizard({
                       {/* Fulfillment Warehouse */}
                       <div className="lg:col-span-3 space-y-1">
                         <Label className="text-[11px] text-muted-foreground">
-                          Fulfillment Warehouse <span className="text-destructive">*</span>
+                          {t('wizard.warehouseLabel')} <span className="text-destructive">*</span>
                         </Label>
                         <Controller
                           control={form.control}
@@ -1154,15 +1373,15 @@ export function SalesOrderWizard({
                                 options={warehouseOptions}
                                 value={whField.value}
                                 onChange={whField.onChange}
-                                placeholder="Select warehouse..."
-                                searchPlaceholder="Search warehouse or branch..."
-                                emptyText="No active warehouses found."
+                                placeholder={t('wizard.warehousePlaceholder')}
+                                searchPlaceholder={t('wizard.warehouseSearch')}
+                                emptyText={t('wizard.warehouseEmpty')}
                                 triggerClassName="h-9 text-xs"
                                 error={Boolean(fieldState.error)}
                               />
                               {fieldState.error && (
                                 <p className="text-[11px] text-destructive">
-                                  {fieldState.error.message}
+                                  {translateSalesValidationError(t, fieldState.error.message)}
                                 </p>
                               )}
                             </>
@@ -1173,7 +1392,7 @@ export function SalesOrderWizard({
                       {/* Quantity */}
                       <div className="lg:col-span-1 space-y-1">
                         <Label className="text-[11px] text-muted-foreground">
-                          Qty <span className="text-destructive">*</span>
+                          {t('wizard.qtyLabel')} <span className="text-destructive">*</span>
                         </Label>
                         <Controller
                           control={form.control}
@@ -1208,7 +1427,7 @@ export function SalesOrderWizard({
                               />
                               {fieldState.error && (
                                 <p className="text-[11px] text-destructive">
-                                  {fieldState.error.message}
+                                  {translateSalesValidationError(t, fieldState.error.message)}
                                 </p>
                               )}
                             </>
@@ -1220,11 +1439,11 @@ export function SalesOrderWizard({
                       <div className="lg:col-span-2 space-y-1">
                         <div className="flex items-center justify-between gap-1">
                           <Label className="text-[11px] text-muted-foreground">
-                            Unit Price ({currencyPrefix})
+                            {t('wizard.unitPriceLabel', { currency: currencyCode })}
                           </Label>
                           {line?.priceSource === 'MANUAL' ? (
                             <Badge variant="outline" className="text-[9px] px-1 py-0 h-4">
-                              Manual
+                              {translateSalesEnum(t, 'priceSource', 'MANUAL')}
                             </Badge>
                           ) : line?.priceListCode ? (
                             <Badge
@@ -1284,15 +1503,103 @@ export function SalesOrderWizard({
                                     </Button>
                                   </TooltipTrigger>
                                   <TooltipContent>
-                                    Resolve price from active Price List
+                                    {t('wizard.resolvePriceTooltip')}
                                   </TooltipContent>
                                 </Tooltip>
                               </div>
                               {fieldState.error && (
                                 <p className="text-[11px] text-destructive">
-                                  {fieldState.error.message}
+                                  {translateSalesValidationError(t, fieldState.error.message)}
                                 </p>
                               )}
+                              {(() => {
+                                const refStr = line?.basePrice;
+                                if (!refStr || line?.priceSource !== 'MANUAL') return null;
+                                const refDec = new Decimal(refStr || '0');
+                                const reqDec = new Decimal(priceField.value || '0');
+                                const diffDec = reqDec.minus(refDec);
+                                if (diffDec.isZero()) return null;
+                                const pctDec = refDec.gt(0) && diffDec.lt(0)
+                                  ? refDec.minus(reqDec).div(refDec).times(100)
+                                  : new Decimal(0);
+                                const maxLimit = Number(
+                                  effectiveOverridePolicyQuery.data?.effectiveMaxDiscountPercent ??
+                                    effectivePolicy.maxUnapprovedDiscountPercent ??
+                                    '10'
+                                );
+                                const needsApproval =
+                                  (diffDec.lt(0) && pctDec.gt(maxLimit)) ||
+                                  (diffDec.gt(0) &&
+                                    effectiveOverridePolicyQuery.data?.allowPriceIncrease === false);
+                                return (
+                                  <div className="mt-1 space-y-1 text-[10px]">
+                                    <div className="flex flex-wrap items-center gap-1">
+                                      <span className="text-muted-foreground">
+                                        {t('wizard.refPrice', {
+                                          price: formatLocaleCurrency(
+                                            refDec.toFixed(2),
+                                            currencyCode,
+                                            i18n.language
+                                          ),
+                                        })}
+                                      </span>
+                                      <span className={diffDec.lt(0) ? 'text-[var(--status-amber-text)]' : 'text-[var(--status-blue-text)]'}>
+                                        ({diffDec.lt(0) ? `-${pctDec.toFixed(1)}%` : `+${diffDec.toFixed(2)}`})
+                                      </span>
+                                      <Badge
+                                        variant={needsApproval ? 'destructive' : 'outline'}
+                                        className="text-[9px] px-1 py-0 h-4"
+                                      >
+                                        {needsApproval
+                                          ? t('wizard.approvalRequired')
+                                          : t('wizard.withinAllowedLimit')}
+                                      </Badge>
+                                    </div>
+                                    <Input
+                                      placeholder={t('wizard.overrideReasonPlaceholder')}
+                                      value={line.manualPriceReason ?? ''}
+                                      onChange={(e) =>
+                                        form.setValue(
+                                          `lines.${idx}.manualPriceReason`,
+                                          e.target.value
+                                        )
+                                      }
+                                      className="h-7 text-[11px]"
+                                    />
+                                  </div>
+                                );
+                              })()}
+                              {(() => {
+                                const minPriceStr =
+                                  (line?.pricingSnapshot as any)?.minimumSellingPrice
+                                    ?.effectiveMinimumPrice ?? null;
+                                if (!minPriceStr) return null;
+                                const unitDec = new Decimal(priceField.value || '0');
+                                const discPctDec = new Decimal(line?.discountPercent || '0').div(100);
+                                const netUnitDec = unitDec.times(new Decimal(1).minus(discPctDec));
+                                const minDec = new Decimal(minPriceStr);
+                                if (netUnitDec.gte(minDec)) return null;
+                                const shortfall = minDec.minus(netUnitDec);
+                                return (
+                                  <div className="mt-1 flex items-center gap-1 text-[10px] text-destructive">
+                                    <AlertTriangle className="h-3 w-3 shrink-0" />
+                                    <span>
+                                      {t('wizard.belowMinFloor', {
+                                        floor: formatLocaleCurrency(
+                                          minDec.toFixed(2),
+                                          currencyCode,
+                                          i18n.language
+                                        ),
+                                        shortfall: formatLocaleCurrency(
+                                          shortfall.toFixed(2),
+                                          currencyCode,
+                                          i18n.language
+                                        ),
+                                      })}
+                                    </span>
+                                  </div>
+                                );
+                              })()}
                             </>
                           )}
                         />
@@ -1301,15 +1608,18 @@ export function SalesOrderWizard({
                       {/* Discount % */}
                       <div className="lg:col-span-1 space-y-1">
                         <div className="flex items-center justify-between gap-1">
-                          <Label className="text-[11px] text-muted-foreground">Disc %</Label>
+                          <Label className="text-[11px] text-muted-foreground">
+                            {t('wizard.discLabel')}
+                          </Label>
                           {exceedsUnapprovedDiscount && (
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <ShieldAlert className="w-3.5 h-3.5 text-amber-400 cursor-help" />
+                                <ShieldAlert className="w-3.5 h-3.5 text-[var(--status-amber-text)] cursor-help" />
                               </TooltipTrigger>
                               <TooltipContent>
-                                Exceeds unapproved limit ({effectivePolicy.maxUnapprovedDiscountPercent}
-                                %). Order will require manager approval.
+                                {t('wizard.discExceedsTooltip', {
+                                  percent: effectivePolicy.maxUnapprovedDiscountPercent,
+                                })}
                               </TooltipContent>
                             </Tooltip>
                           )}
@@ -1332,7 +1642,7 @@ export function SalesOrderWizard({
                               />
                               {fieldState.error && (
                                 <p className="text-[11px] text-destructive">
-                                  {fieldState.error.message}
+                                  {translateSalesValidationError(t, fieldState.error.message)}
                                 </p>
                               )}
                             </>
@@ -1342,7 +1652,9 @@ export function SalesOrderWizard({
 
                       {/* Tax % */}
                       <div className="lg:col-span-1 space-y-1">
-                        <Label className="text-[11px] text-muted-foreground">Tax %</Label>
+                        <Label className="text-[11px] text-muted-foreground">
+                          {t('wizard.taxLabel')}
+                        </Label>
                         <Controller
                           control={form.control}
                           name={`lines.${idx}.taxRate`}
@@ -1359,7 +1671,7 @@ export function SalesOrderWizard({
                               />
                               {fieldState.error && (
                                 <p className="text-[11px] text-destructive">
-                                  {fieldState.error.message}
+                                  {translateSalesValidationError(t, fieldState.error.message)}
                                 </p>
                               )}
                             </>
@@ -1369,11 +1681,16 @@ export function SalesOrderWizard({
 
                       {/* Line Total + Remove */}
                       <div className="lg:col-span-1 flex lg:flex-col items-center lg:items-end justify-between gap-1 pt-1 lg:pt-0">
-                        <span className="text-[11px] text-muted-foreground">Total</span>
+                        <span className="text-[11px] text-muted-foreground">
+                          {t('wizard.totalLabel')}
+                        </span>
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-semibold font-mono tabular-nums">
-                            {currencyPrefix}
-                            {lineFin.lineTotal.toFixed(currencyDecimals)}
+                            {formatLocaleCurrency(
+                              lineFin.lineTotal.toFixed(currencyDecimals),
+                              currencyCode,
+                              i18n.language
+                            )}
                           </span>
                           {fields.length > 1 && (
                             <Button
@@ -1385,7 +1702,7 @@ export function SalesOrderWizard({
                                 remove(idx);
                               }}
                               className="h-7 w-7 text-destructive hover:bg-destructive/10"
-                              title="Remove line"
+                              title={t('wizard.removeLineTitle')}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </Button>
@@ -1405,7 +1722,7 @@ export function SalesOrderWizard({
                         quantityAvailable={stockState?.quantityAvailable ?? '0.0000'}
                         requestedTotalForPair={stockState?.requestedTotalForPair ?? '0.0000'}
                         lineCountForPair={stockState?.lineCountForPair ?? 0}
-                        uomCode={stockState?.uomCode ?? 'UNIT'}
+                        uomCode={stockState?.uomCode ?? t('common.unitFallback')}
                         allowNegativeStock={stockState?.allowNegativeStock ?? false}
                         allowBackorders={stockState?.allowBackorders ?? false}
                         status={stockState?.status ?? 'AVAILABLE'}
@@ -1431,9 +1748,9 @@ export function SalesOrderWizard({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <Card className="lg:col-span-7 shadow-sm border-border/70">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm">Commercial &amp; Delivery Notes</CardTitle>
+              <CardTitle className="text-sm">{t('wizard.notesHeading')}</CardTitle>
               <CardDescription className="text-xs">
-                Optional instructions for warehouse picking, carrier dispatch, or billing terms.
+                {t('wizard.notesDescription')}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
@@ -1444,12 +1761,14 @@ export function SalesOrderWizard({
                   <>
                     <Textarea
                       rows={4}
-                      placeholder="Add delivery instructions, customer PO reference, or special packaging notes..."
+                      placeholder={t('wizard.notesPlaceholder')}
                       value={field.value ?? ''}
                       onChange={field.onChange}
                     />
                     {fieldState.error && (
-                      <p className="text-[11px] text-destructive">{fieldState.error.message}</p>
+                      <p className="text-[11px] text-destructive">
+                        {translateSalesValidationError(t, fieldState.error.message)}
+                      </p>
                     )}
                   </>
                 )}
@@ -1462,10 +1781,10 @@ export function SalesOrderWizard({
               <CardTitle className="text-sm flex items-center justify-between">
                 <span className="flex items-center gap-2">
                   <Receipt className="w-4 h-4 text-primary" />
-                  Order Summary
+                  {t('wizard.summaryHeading')}
                 </span>
                 <Badge variant="outline" className="text-[11px] font-mono">
-                  {currency.code}
+                  {currencyCode}
                 </Badge>
               </CardTitle>
             </CardHeader>
@@ -1473,56 +1792,85 @@ export function SalesOrderWizard({
             <CardContent className="p-4 space-y-3">
               <div className="space-y-1.5 text-xs">
                 <div className="flex justify-between text-muted-foreground">
-                  <span>Order Branch</span>
+                  <span>{t('wizard.orderBranchLabel')}</span>
                   <span className="font-medium text-foreground">
                     {resolvedBranchInfo.name}
-                    {resolvedBranchInfo.isAuto ? ' (Auto)' : ''}
+                    {resolvedBranchInfo.isAuto ? t('wizard.autoSuffix') : ''}
                   </span>
                 </div>
                 <div className="flex justify-between text-muted-foreground">
-                  <span>Lines / Total Units</span>
+                  <span>{t('wizard.linesUnitsLabel')}</span>
                   <span className="font-mono text-foreground">
-                    {fields.length} line{fields.length > 1 ? 's' : ''} •{' '}
-                    {formatQuantityShort(totals.totalUnits.toFixed(4))} units
+                    {t('wizard.linesUnitsValue', {
+                      count: fields.length,
+                      units: formatQuantityShort(totals.totalUnits.toFixed(4)),
+                    })}
                   </span>
                 </div>
                 <div className="flex justify-between text-muted-foreground">
-                  <span>Subtotal (Gross)</span>
+                  <span>{t('wizard.subtotalGross')}</span>
                   <span className="font-mono text-foreground">
-                    {currencyPrefix}
-                    {totals.subtotal.toFixed(currencyDecimals)}
+                    {formatLocaleCurrency(
+                      totals.subtotal.toFixed(currencyDecimals),
+                      currencyCode,
+                      i18n.language
+                    )}
                   </span>
                 </div>
                 <div className="flex justify-between text-muted-foreground">
-                  <span>Line Discounts</span>
-                  <span className="font-mono text-amber-400">
-                    -{currencyPrefix}
-                    {totals.discountTotal.toFixed(currencyDecimals)}
+                  <span>{t('wizard.lineDiscounts')}</span>
+                  <span className="font-mono text-[var(--status-amber-text)]">
+                    -{formatLocaleCurrency(
+                      totals.discountTotal.toFixed(currencyDecimals),
+                      currencyCode,
+                      i18n.language
+                    )}
                   </span>
                 </div>
                 <div className="flex justify-between text-muted-foreground">
-                  <span>Estimated Tax</span>
+                  <span>{t('wizard.estimatedTax')}</span>
                   <span className="font-mono text-foreground">
-                    {currencyPrefix}
-                    {totals.taxTotal.toFixed(currencyDecimals)}
+                    {formatLocaleCurrency(
+                      totals.taxTotal.toFixed(currencyDecimals),
+                      currencyCode,
+                      i18n.language
+                    )}
                   </span>
                 </div>
                 <div className="pt-2 border-t border-border/60 flex justify-between items-baseline">
-                  <span className="text-sm font-semibold">Estimated Order Total</span>
+                  <span className="text-sm font-semibold">{t('wizard.estimatedOrderTotal')}</span>
                   <span className="text-xl font-bold font-mono text-primary">
-                    {currencyPrefix}
-                    {totals.grandTotal.toFixed(currencyDecimals)}
+                    {formatLocaleCurrency(
+                      totals.grandTotal.toFixed(currencyDecimals),
+                      currencyCode,
+                      i18n.language
+                    )}
                   </span>
                 </div>
               </div>
 
+              {promoPreviewQuery.data && (
+                <DiscountBreakdownCard
+                  appliedPromotions={promoPreviewQuery.data.appliedPromotions}
+                  giftLines={promoPreviewQuery.data.giftLines}
+                  rejectedPromotions={promoPreviewQuery.data.rejectedPromotions}
+                  fallbackUsed={promoPreviewQuery.data.fallbackUsed}
+                  currencySymbol={currencyPrefix}
+                />
+              )}
+
               {totals.requiresDiscountApproval && (
-                <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 flex items-start gap-2 text-xs text-amber-300">
-                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                <div className="rounded-md border border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] p-2.5 flex items-start gap-2 text-xs text-[var(--status-amber-text)]">
+                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
-                    Discount ({totals.maxDiscountPct.toFixed(2)}%) exceeds unapproved limit (
-                    {effectivePolicy.maxUnapprovedDiscountPercent}%). Order will be submitted as{' '}
-                    <strong>PENDING_APPROVAL</strong>.
+                    {t('wizard.discountApprovalWarning', {
+                      discount: formatLocaleNumber(totals.maxDiscountPct, i18n.language, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      }),
+                      limit: effectivePolicy.maxUnapprovedDiscountPercent,
+                      status: translateSalesEnum(t, 'orderStatus', 'PENDING_APPROVAL'),
+                    })}
                   </div>
                 </div>
               )}
@@ -1531,14 +1879,19 @@ export function SalesOrderWizard({
                 <div className="rounded-md border border-destructive/40 bg-destructive/10 p-2.5 space-y-1 text-xs text-destructive">
                   <div className="font-semibold flex items-center gap-1.5">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
-                    Insufficient Stock Balance
+                    {t('wizard.insufficientStockHeading')}
                   </div>
-                  <ul className="list-disc pl-5 space-y-0.5 text-[11px]">
+                  <ul className="list-disc ps-5 space-y-0.5 text-[11px]">
                     {blockedLines.map((b) => (
                       <li key={b.idx}>
-                        Line {b.idx + 1} ({b.sku} @ {b.warehouseName}): requested{' '}
-                        {formatQuantityShort(b.requested)} {b.uomCode}, available{' '}
-                        {formatQuantityShort(b.available)} {b.uomCode}
+                        {t('wizard.insufficientStockLine', {
+                          lineNumber: b.idx + 1,
+                          sku: b.sku,
+                          warehouseName: b.warehouseName,
+                          requested: formatQuantityShort(b.requested),
+                          available: formatQuantityShort(b.available),
+                          uom: b.uomCode,
+                        })}
                       </li>
                     ))}
                   </ul>
@@ -1554,7 +1907,7 @@ export function SalesOrderWizard({
               <div className="flex items-center justify-end gap-2 pt-2">
                 {onCancel && (
                   <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
-                    Cancel
+                    {t('common.cancel')}
                   </Button>
                 )}
                 <Button
@@ -1568,13 +1921,13 @@ export function SalesOrderWizard({
                 >
                   {isSubmitting ? (
                     <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Creating Order...
+                      <Loader2 className="w-4 h-4 me-2 animate-spin" />
+                      {t('wizard.creatingOrder')}
                     </>
                   ) : (
                     <>
-                      <CheckCircle2 className="w-4 h-4 mr-2" />
-                      Save Sales Order
+                      <CheckCircle2 className="w-4 h-4 me-2" />
+                      {t('wizard.saveSalesOrder')}
                     </>
                   )}
                 </Button>
@@ -1582,6 +1935,28 @@ export function SalesOrderWizard({
             </CardContent>
           </Card>
         </div>
+
+        <AlertDialog
+          open={customerRepricePromptOpen}
+          onOpenChange={setCustomerRepricePromptOpen}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t('wizard.repriceModal.title')}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('wizard.repriceModal.description')}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => setCustomerRepricePromptOpen(false)}>
+                {t('wizard.repriceModal.keepManual')}
+              </AlertDialogCancel>
+              <AlertDialogAction onClick={handleConfirmOverwriteManualOverrides}>
+                {t('wizard.repriceModal.recalculateAll')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </form>
     </TooltipProvider>
   );

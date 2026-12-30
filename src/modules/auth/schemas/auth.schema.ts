@@ -62,3 +62,77 @@ export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>
 export type CompleteFirstLoginPasswordInput = z.infer<typeof completeFirstLoginPasswordSchema>
 export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>
+
+type TranslateFn = (key: string) => string
+
+export function createStrongPasswordSchema(t: TranslateFn) {
+  return z
+    .string()
+    .min(8, t('auth:validation.passwordMin8'))
+    .regex(/[A-Z]/, t('auth:validation.passwordUpper'))
+    .regex(/[a-z]/, t('auth:validation.passwordLower'))
+    .regex(/[0-9]/, t('auth:validation.passwordNumber'))
+    .regex(/[^A-Za-z0-9]/, t('auth:validation.passwordSpecial'))
+}
+
+export function createLoginSchema(t: TranslateFn) {
+  return z.object({
+    email: z.string().email(t('auth:validation.invalidEmail')),
+    password: z.string().min(6, t('auth:validation.passwordMin6')),
+    rememberMe: z.boolean().optional().default(false),
+  })
+}
+
+export function createForgotPasswordSchema(t: TranslateFn) {
+  return z.object({
+    email: z.string().email(t('auth:validation.invalidEmail')),
+  })
+}
+
+export function createResetPasswordSchema(t: TranslateFn) {
+  return z
+    .object({
+      newPassword: createStrongPasswordSchema(t),
+      confirmPassword: z.string().min(8, t('auth:validation.confirmPasswordRequired')),
+    })
+    .refine((data) => data.newPassword === data.confirmPassword, {
+      message: t('auth:validation.passwordsMismatch'),
+      path: ['confirmPassword'],
+    })
+}
+
+export function createAcceptInvitationSchema(t: TranslateFn) {
+  return z
+    .object({
+      token: z.string().min(1, t('auth:validation.tokenRequired')),
+      password: createStrongPasswordSchema(t),
+      confirmPassword: z.string().min(8, t('auth:validation.confirmPasswordRequired')),
+    })
+    .refine((data) => data.password === data.confirmPassword, {
+      message: t('auth:validation.passwordsMismatch'),
+      path: ['confirmPassword'],
+    })
+}
+
+export function translateAuthServerError(
+  rawMessage: string | null | undefined,
+  t: TranslateFn,
+  fallbackKey: string = 'auth:errors.generic',
+): string {
+  const msg = (rawMessage || '').trim()
+  if (!msg) return t(fallbackKey)
+  const lower = msg.toLowerCase()
+  if (lower.includes('invalid login credentials') || lower.includes('invalid credentials')) {
+    return t('auth:errors.invalidCredentials')
+  }
+  if (lower.includes('session has expired') || lower.includes('auth session missing')) {
+    return t('auth:errors.sessionExpired')
+  }
+  if (lower.includes('invalid or expired invitation token')) {
+    return t('auth:errors.invalidInvitationToken')
+  }
+  if (lower.includes('too many')) {
+    return t('auth:errors.tooManyAttempts')
+  }
+  return msg
+}

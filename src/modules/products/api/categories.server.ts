@@ -5,43 +5,35 @@ import {
   UpdateCategoryInputSchema,
 } from '../schemas/category.schema'
 import { CategoriesService } from '../services/categories.service'
-import { getTenantContext } from './tenant-context.server'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import type { ProductCategoryDto } from '../types/products.types'
 
 export const createCategoryServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => {
     const raw = data as any
-    const companyId = raw?.companyId ? String(raw.companyId) : undefined
     const parsed = CreateCategoryInputSchema.parse(raw)
-    return { ...parsed, companyId }
+    return parsed
   })
   .handler(async ({ data }): Promise<ProductCategoryDto> => {
-    let targetCompanyId: bigint
-    if (data.companyId) {
-      targetCompanyId = BigInt(data.companyId)
-    } else {
-      const { companyId } = await getTenantContext()
-      targetCompanyId = companyId
-    }
-    return CategoriesService.createCategory(targetCompanyId, data)
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'products.category.manage',
+      isMutation: true,
+    })
+    return CategoriesService.createCategory(ctx.companyId, data)
   })
 
 export const updateCategoryServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => {
     const raw = data as any
-    const companyId = raw?.companyId ? String(raw.companyId) : undefined
     const parsed = UpdateCategoryInputSchema.parse(raw)
-    return { ...parsed, companyId }
+    return parsed
   })
   .handler(async ({ data }): Promise<ProductCategoryDto> => {
-    let targetCompanyId: bigint
-    if (data.companyId) {
-      targetCompanyId = BigInt(data.companyId)
-    } else {
-      const { companyId } = await getTenantContext()
-      targetCompanyId = companyId
-    }
-    return CategoriesService.updateCategory(targetCompanyId, data)
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'products.category.manage',
+      isMutation: true,
+    })
+    return CategoriesService.updateCategory(ctx.companyId, data)
   })
 
 export const deleteCategoryServerFn = createServerFn({ method: 'POST' })
@@ -50,23 +42,18 @@ export const deleteCategoryServerFn = createServerFn({ method: 'POST' })
       const obj = input as any
       return {
         id: z.string().regex(/^\d+$/).parse(obj.id),
-        companyId: obj.companyId ? String(obj.companyId) : undefined,
       }
     }
     return {
       id: z.string().regex(/^\d+$/).parse(input),
-      companyId: undefined,
     }
   })
   .handler(async ({ data }): Promise<{ success: boolean; message: string }> => {
-    let targetCompanyId: bigint
-    if (data.companyId) {
-      targetCompanyId = BigInt(data.companyId)
-    } else {
-      const { companyId } = await getTenantContext()
-      targetCompanyId = companyId
-    }
-    return CategoriesService.deleteCategory(targetCompanyId, data.id)
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'products.category.manage',
+      isMutation: true,
+    })
+    return CategoriesService.deleteCategory(ctx.companyId, data.id)
   })
 
 export const getCategoryTreeServerFn = createServerFn({ method: 'GET' })
@@ -75,21 +62,15 @@ export const getCategoryTreeServerFn = createServerFn({ method: 'GET' })
       const obj = input as any
       return {
         includeInactive: Boolean(obj.includeInactive),
-        companyId: obj.companyId ? String(obj.companyId) : undefined,
       }
     }
     return {
       includeInactive: Boolean(input),
-      companyId: undefined,
     }
   })
   .handler(async ({ data }): Promise<ProductCategoryDto[]> => {
-    let targetCompanyId: bigint
-    if (data.companyId) {
-      targetCompanyId = BigInt(data.companyId)
-    } else {
-      const { companyId } = await getTenantContext()
-      targetCompanyId = companyId
-    }
-    return CategoriesService.getCategoryTree(targetCompanyId, data.includeInactive)
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['products.category.view', 'products.product.view'],
+    })
+    return CategoriesService.getCategoryTree(ctx.companyId, data.includeInactive)
   })

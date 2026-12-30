@@ -12,6 +12,10 @@
 import React, { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { isBrowserOffline, probeServerHealth, useConnectivityStore } from '@/lib/pwa/connectivity'
+import {
+  installGlobalRateLimitInterceptor,
+  uninstallGlobalRateLimitInterceptor,
+} from '@/lib/rate-limit/client-interceptor'
 import { registerPwaServiceWorker } from '@/lib/pwa/register-sw'
 import { getPendingOfflineCounts, runOfflineSyncCycle } from '@/lib/pwa/sync-orchestrator'
 import { useAuthStore } from '@/modules/auth/hooks/useAuth'
@@ -27,6 +31,9 @@ export function PwaRuntimeProvider({ children }: PwaRuntimeProviderProps) {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
+
+    // 0. Install global browser fetch interceptor for /api/* & /_serverFn* 429 handling
+    installGlobalRateLimitInterceptor()
 
     // Sync real browser connectivity after hydration completes so SSR and initial render agree
     if (isBrowserOffline()) {
@@ -102,6 +109,7 @@ export function PwaRuntimeProvider({ children }: PwaRuntimeProviderProps) {
     }, 60_000)
 
     return () => {
+      uninstallGlobalRateLimitInterceptor()
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
       document.removeEventListener('visibilitychange', handleVisibility)

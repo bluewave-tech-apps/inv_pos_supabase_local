@@ -6,6 +6,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireAuthenticatedContext } from "@/modules/auth/services/request-guard.server";
 import {
   AssignInvestigatorSchema,
   SubmitInvestigationFindingsSchema,
@@ -39,9 +40,13 @@ function serializeForTransfer<T>(obj: T): Serialized<T> {
 export const assignTransferInvestigatorFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => AssignInvestigatorSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({ requiredPermission: "transfers.exception.investigate" });
     const { transferExceptionService } =
       await import("../services/transfer-exception.service");
-    const res = await transferExceptionService.assignInvestigator(data);
+    const res = await transferExceptionService.assignInvestigator({
+      ...data,
+      companyId: ctx.companyId.toString(),
+    });
     return serializeForTransfer(res);
   });
 
@@ -50,19 +55,28 @@ export const submitTransferInvestigationFindingsFn = createServerFn({
 })
   .validator((data: unknown) => SubmitInvestigationFindingsSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({ requiredPermission: "transfers.exception.investigate" });
     const { transferExceptionService } =
       await import("../services/transfer-exception.service");
     const res =
-      await transferExceptionService.submitInvestigationFindings(data);
+      await transferExceptionService.submitInvestigationFindings({
+        ...data,
+        companyId: ctx.companyId.toString(),
+      });
     return serializeForTransfer(res);
   });
 
 export const resolveTransferExceptionFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => ResolveExceptionSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({ requiredPermission: "transfers.exception.resolve" });
     const { transferReconciliationService } =
       await import("../services/transfer-reconciliation.service");
-    const res = await transferReconciliationService.resolveException(data);
+    const res = await transferReconciliationService.resolveException({
+      ...data,
+      companyId: ctx.companyId.toString(),
+      resolvedByEmployeeId: ctx.employeeId.toString(),
+    });
     return serializeForTransfer(res);
   });
 
@@ -70,16 +84,17 @@ export const getTransferExceptionByIdFn = createServerFn({ method: "GET" })
   .validator((data: unknown) =>
     z
       .object({
-        companyId: z.union([z.string(), z.number()]).transform(String),
+        companyId: z.union([z.string(), z.number()]).transform(String).optional(),
         exceptionId: z.union([z.string(), z.number()]).transform(String),
       })
       .parse(data),
   )
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({ requiredPermission: "transfers.exception.view" });
     const { transferExceptionService } =
       await import("../services/transfer-exception.service");
     const res = await transferExceptionService.getExceptionById(
-      data.companyId,
+      ctx.companyId.toString(),
       data.exceptionId,
     );
     return serializeForTransfer(res);
@@ -88,8 +103,12 @@ export const getTransferExceptionByIdFn = createServerFn({ method: "GET" })
 export const listTransferExceptionsFn = createServerFn({ method: "GET" })
   .validator((data: unknown) => ListExceptionsFilterSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({ requiredPermission: "transfers.exception.view" });
     const { transferExceptionService } =
       await import("../services/transfer-exception.service");
-    const res = await transferExceptionService.listExceptions(data);
+    const res = await transferExceptionService.listExceptions({
+      ...data,
+      companyId: ctx.companyId.toString(),
+    });
     return serializeForTransfer(res);
   });

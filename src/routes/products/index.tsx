@@ -1,7 +1,7 @@
 import React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Package, Layers, Tag, FileSpreadsheet, Plus } from "lucide-react";
+import { Package, Layers, Tag, FileSpreadsheet, Download, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProductCatalogTable } from "@/modules/products/components/ProductCatalogTable";
 
@@ -27,30 +27,36 @@ function ProductsListPage() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <Link to="/products/categories">
-            <Button variant="outline" size="sm" className="gap-2">
-              <Layers className="h-4 w-4" />
+          <Button asChild variant="outline" size="sm" className="gap-2">
+            <Link to="/products/categories">
+              <Layers className="h-4 w-4" aria-hidden="true" />
               {t("products.categoriesBtn")}
-            </Button>
-          </Link>
-          <Link to="/products/brands">
-            <Button variant="outline" size="sm" className="gap-2">
-              <Tag className="h-4 w-4" />
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm" className="gap-2">
+            <Link to="/products/brands">
+              <Tag className="h-4 w-4" aria-hidden="true" />
               {t("products.brandsBtn")}
-            </Button>
-          </Link>
-          <Link to="/products/import-export">
-            <Button variant="outline" size="sm" className="gap-2">
-              <FileSpreadsheet className="h-4 w-4" />
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm" className="gap-2">
+            <Link to="/products/import-export" search={{ tab: "export" }}>
+              <Download className="h-4 w-4" aria-hidden="true" />
+              {t("products.exportBtn")}
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm" className="gap-2">
+            <Link to="/products/import-export">
+              <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
               {t("products.importExportBtn")}
-            </Button>
-          </Link>
-          <Link to="/products/new">
-            <Button size="sm" className="gap-2">
-              <Plus className="h-4 w-4" />
+            </Link>
+          </Button>
+          <Button asChild size="sm" className="gap-2">
+            <Link to="/products/new">
+              <Plus className="h-4 w-4" aria-hidden="true" />
               {t("products.newProductBtn")}
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
       </div>
 

@@ -6,6 +6,7 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -39,6 +40,7 @@ export const CustomerPickupVerificationModal: React.FC<CustomerPickupVerificatio
   shipment,
   onConfirmPickup,
 }) => {
+  const { t } = useTranslation('fulfillment');
   const [verificationCode, setVerificationCode] = useState('');
   const [recipientIdDocument, setRecipientIdDocument] = useState('');
   const [handoverNotes, setHandoverNotes] = useState('');
@@ -52,7 +54,7 @@ export const CustomerPickupVerificationModal: React.FC<CustomerPickupVerificatio
     setErrorMessage(null);
 
     if (!verificationCode.trim()) {
-      setErrorMessage('Pickup verification code is required.');
+      setErrorMessage(t('components.pickupModal.errors.codeRequired'));
       return;
     }
 
@@ -69,7 +71,7 @@ export const CustomerPickupVerificationModal: React.FC<CustomerPickupVerificatio
       setHandoverNotes('');
       onClose();
     } catch (err: any) {
-      setErrorMessage(err.message || 'Verification failed. Please check code.');
+      setErrorMessage(err.message || t('components.pickupModal.errors.verifyFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -81,25 +83,35 @@ export const CustomerPickupVerificationModal: React.FC<CustomerPickupVerificatio
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Store className="w-5 h-5 text-emerald-600" />
-            Customer Pickup Verification
+            {t('components.pickupModal.title')}
           </DialogTitle>
           <DialogDescription>
-            Verify the customer's 6-character pickup code and record handover
+            {t('components.pickupModal.description')}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="p-3 bg-muted/50 rounded-lg text-sm space-y-1">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Shipment:</span>
-              <span className="font-mono font-medium">{shipment.shipmentNumber}</span>
+              <span className="text-muted-foreground">
+                {t('components.pickupModal.shipmentLabel')}
+              </span>
+              <span className="font-mono font-medium" dir="ltr">
+                {shipment.shipmentNumber}
+              </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Fulfillment Ref:</span>
-              <span className="font-mono">{shipment.fulfillmentNumber}</span>
+              <span className="text-muted-foreground">
+                {t('components.pickupModal.fulfillmentRefLabel')}
+              </span>
+              <span className="font-mono" dir="ltr">
+                {shipment.fulfillmentNumber}
+              </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Customer:</span>
+              <span className="text-muted-foreground">
+                {t('components.pickupModal.customerLabel')}
+              </span>
               <span className="font-medium">{shipment.recipientName}</span>
             </div>
           </div>
@@ -113,28 +125,29 @@ export const CustomerPickupVerificationModal: React.FC<CustomerPickupVerificatio
 
           <div className="space-y-1.5">
             <Label htmlFor="verificationCode" className="text-sm font-semibold">
-              Customer Verification Code *
+              {t('components.pickupModal.codeLabel')}
             </Label>
             <Input
               id="verificationCode"
-              placeholder="e.g. 7X8K2M"
+              placeholder={t('components.pickupModal.codePlaceholder')}
               value={verificationCode}
               onChange={(e) => setVerificationCode(e.target.value.toUpperCase())}
               className="font-mono text-center text-lg tracking-widest font-bold uppercase h-12"
+              dir="ltr"
               maxLength={12}
               required
               autoFocus
             />
             <p className="text-xs text-muted-foreground text-center">
-              Enter the code provided by the customer via SMS/Email
+              {t('components.pickupModal.codeHint')}
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="recipientId">National ID / Passport / Phone (Optional)</Label>
+            <Label htmlFor="recipientId">{t('components.pickupModal.idDocLabel')}</Label>
             <Input
               id="recipientId"
-              placeholder="Captured ID or contact document"
+              placeholder={t('components.pickupModal.idDocPlaceholder')}
               value={recipientIdDocument}
               onChange={(e) => setRecipientIdDocument(e.target.value)}
               className="text-sm"
@@ -142,10 +155,10 @@ export const CustomerPickupVerificationModal: React.FC<CustomerPickupVerificatio
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="handoverNotes">Handover Notes (Optional)</Label>
+            <Label htmlFor="handoverNotes">{t('components.pickupModal.notesLabel')}</Label>
             <Input
               id="handoverNotes"
-              placeholder="Any condition remarks or identity notes"
+              placeholder={t('components.pickupModal.notesPlaceholder')}
               value={handoverNotes}
               onChange={(e) => setHandoverNotes(e.target.value)}
               className="text-sm"
@@ -154,15 +167,17 @@ export const CustomerPickupVerificationModal: React.FC<CustomerPickupVerificatio
 
           <DialogFooter className="gap-2 sm:gap-0 pt-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               disabled={isSubmitting || !verificationCode.trim()}
               className="bg-emerald-600 hover:bg-emerald-700 text-white"
             >
-              <ShieldCheck className="w-4 h-4 mr-1.5" />
-              {isSubmitting ? 'Verifying...' : 'Verify & Complete Handover'}
+              <ShieldCheck className="w-4 h-4 me-1.5" />
+              {isSubmitting
+                ? t('components.pickupModal.submitting')
+                : t('components.pickupModal.confirmBtn')}
             </Button>
           </DialogFooter>
         </form>

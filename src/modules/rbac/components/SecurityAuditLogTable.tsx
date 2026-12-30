@@ -97,7 +97,7 @@ export function SecurityAuditLogTable({
       case 'EMPLOYEE':
         return <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400">EMPLOYEE</span>
       default:
-        return <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-400">{type}</span>
+        return <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-secondary text-muted-foreground">{type}</span>
     }
   }
 
@@ -107,23 +107,23 @@ export function SecurityAuditLogTable({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3 flex-1 flex-wrap">
           <div className="relative flex-1 min-w-[240px] max-w-md">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
               placeholder={t('security.audit.filterActor')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
+              className="pl-9 border-border bg-card text-foreground placeholder:text-slate-500 focus:border-primary"
             />
           </div>
 
-          <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 p-0.5 rounded-lg text-xs">
+          <div className="flex items-center gap-1 bg-card border border-border p-0.5 rounded-lg text-xs">
             <button
               onClick={() => setEntityFilter('all')}
               className={`px-2.5 py-1 rounded font-medium transition-colors ${
                 entityFilter === 'all'
-                  ? 'bg-amber-500 text-slate-950 font-bold'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-primary text-primary-foreground font-bold'
+                  : 'text-muted-foreground hover:text-white'
               }`}
             >
               {t('common.table.all')}
@@ -132,8 +132,8 @@ export function SecurityAuditLogTable({
               onClick={() => setEntityFilter('ROLE')}
               className={`px-2.5 py-1 rounded font-medium transition-colors ${
                 entityFilter === 'ROLE'
-                  ? 'bg-amber-500 text-slate-950 font-bold'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-primary text-primary-foreground font-bold'
+                  : 'text-muted-foreground hover:text-white'
               }`}
             >
               {t('security.roles.colRole')}
@@ -142,8 +142,8 @@ export function SecurityAuditLogTable({
               onClick={() => setEntityFilter('ASSIGNMENT')}
               className={`px-2.5 py-1 rounded font-medium transition-colors ${
                 entityFilter === 'ASSIGNMENT'
-                  ? 'bg-amber-500 text-slate-950 font-bold'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-primary text-primary-foreground font-bold'
+                  : 'text-muted-foreground hover:text-white'
               }`}
             >
               {t('security.assignments.title')}
@@ -152,8 +152,8 @@ export function SecurityAuditLogTable({
               onClick={() => setEntityFilter('OVERRIDE')}
               className={`px-2.5 py-1 rounded font-medium transition-colors ${
                 entityFilter === 'OVERRIDE'
-                  ? 'bg-amber-500 text-slate-950 font-bold'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-primary text-primary-foreground font-bold'
+                  : 'text-muted-foreground hover:text-white'
               }`}
             >
               {t('security.overrides.title')}
@@ -162,8 +162,8 @@ export function SecurityAuditLogTable({
               onClick={() => setEntityFilter('POLICY')}
               className={`px-2.5 py-1 rounded font-medium transition-colors ${
                 entityFilter === 'POLICY'
-                  ? 'bg-amber-500 text-slate-950 font-bold'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-primary text-primary-foreground font-bold'
+                  : 'text-muted-foreground hover:text-white'
               }`}
             >
               {t('security.approvalPolicies.title')}
@@ -172,35 +172,35 @@ export function SecurityAuditLogTable({
         </div>
 
         {total !== undefined && (
-          <span className="text-xs text-slate-400">
-            {t('common.table.records')}: <strong className="text-white">{total.toLocaleString()}</strong>
+          <span className="text-xs text-muted-foreground">
+            {t('common.table.records')}: <strong className="text-foreground">{total.toLocaleString()}</strong>
           </span>
         )}
       </div>
 
       {/* Table */}
-      <div className="rounded-xl border border-slate-800 bg-[#111622] overflow-hidden">
+      <div className="rounded-xl border border-border bg-card overflow-hidden">
         <Table>
-          <TableHeader className="bg-slate-900/60 border-b border-slate-800">
-            <TableRow className="border-slate-800 hover:bg-transparent">
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.audit.colTimestamp')}</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.audit.colActor')}</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.audit.colAction')}</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.audit.colResource')}</TableHead>
-              <TableHead className="text-slate-400 font-semibold text-xs py-3">{t('security.overrides.colReason')}</TableHead>
-              <TableHead className="text-right text-slate-400 font-semibold text-xs py-3 pr-4">{t('common.actions.actions')}</TableHead>
+          <TableHeader className="bg-card/60 border-b border-border">
+            <TableRow className="border-border hover:bg-transparent">
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.audit.colTimestamp')}</TableHead>
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.audit.colActor')}</TableHead>
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.audit.colAction')}</TableHead>
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.audit.colResource')}</TableHead>
+              <TableHead className="text-muted-foreground font-semibold text-xs py-3">{t('security.overrides.colReason')}</TableHead>
+              <TableHead className="text-right text-muted-foreground font-semibold text-xs py-3 pr-4">{t('common.actions.actions')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-12 text-slate-500 text-sm">
+                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground text-sm">
                   {t('common.actions.loading')}
                 </TableCell>
               </TableRow>
             ) : filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-12 text-slate-500 text-sm">
+                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground text-sm">
                   {t('security.audit.noAuditLogs')}
                 </TableCell>
               </TableRow>
@@ -208,14 +208,14 @@ export function SecurityAuditLogTable({
               filtered.map((log) => (
                 <TableRow
                   key={log.id}
-                  className="border-b border-slate-800/60 hover:bg-slate-800/20 transition-colors"
+                  className="border-b border-border/60 hover:bg-secondary/80 transition-colors"
                 >
                   {/* Timestamp */}
                   <TableCell className="py-3 whitespace-nowrap">
-                    <div className="text-xs text-slate-300 font-medium">
+                    <div className="text-xs text-foreground/85 font-medium">
                       {new Date(log.createdAt).toLocaleString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US')}
                     </div>
-                    <div className="text-[10px] text-slate-500 font-mono">
+                    <div className="text-[10px] text-muted-foreground font-mono">
                       Log #{log.id}
                     </div>
                   </TableCell>
@@ -223,15 +223,15 @@ export function SecurityAuditLogTable({
                   {/* Actor */}
                   <TableCell className="py-3">
                     <div className="flex items-center gap-2">
-                      <div className="h-6 w-6 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] text-amber-400 font-bold">
+                      <div className="h-6 w-6 rounded-full bg-secondary border border-border flex items-center justify-center text-[10px] text-amber-400 font-bold">
                         {(log.actorName || 'S').charAt(0).toUpperCase()}
                       </div>
                       <div>
-                        <div className="text-xs font-semibold text-white">
+                        <div className="text-xs font-semibold text-foreground">
                           {log.actorName || 'System Service'}
                         </div>
                         {log.ipAddress && (
-                          <div className="text-[10px] text-slate-500 font-mono">
+                          <div className="text-[10px] text-muted-foreground font-mono">
                             IP: {log.ipAddress}
                           </div>
                         )}
@@ -248,12 +248,12 @@ export function SecurityAuditLogTable({
                   <TableCell className="py-3">
                     <div className="flex items-center gap-1.5">
                       {getTargetBadge(log.targetEntityType)}
-                      <code className="text-[11px] font-mono text-slate-400">
+                      <code className="text-[11px] font-mono text-muted-foreground">
                         {log.targetEntityId.slice(0, 8)}...
                       </code>
                     </div>
                     {log.targetEmployeeName && (
-                      <div className="text-[11px] text-slate-400 mt-0.5">
+                      <div className="text-[11px] text-muted-foreground mt-0.5">
                         Target: {log.targetEmployeeName}
                       </div>
                     )}
@@ -261,7 +261,7 @@ export function SecurityAuditLogTable({
 
                   {/* Reason */}
                   <TableCell className="py-3 max-w-xs">
-                    <div className="text-xs text-slate-300 truncate" title={log.reason || '—'}>
+                    <div className="text-xs text-foreground/85 truncate" title={log.reason || '—'}>
                       {log.reason || '—'}
                     </div>
                   </TableCell>
@@ -272,7 +272,7 @@ export function SecurityAuditLogTable({
                       variant="ghost"
                       size="sm"
                       onClick={() => setSelectedLog(log)}
-                      className="text-xs h-7 px-2.5 text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 gap-1.5"
+                      className="text-xs h-7 px-2.5 text-amber-400 hover:text-primary-text hover:bg-amber-500/10 gap-1.5"
                     >
                       <Eye className="h-3.5 w-3.5" />
                       Payload
@@ -288,17 +288,17 @@ export function SecurityAuditLogTable({
       {/* JSON Payload Inspection Modal */}
       {selectedLog && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-[#111622] border border-slate-800 rounded-2xl w-full max-w-2xl p-6 space-y-4 shadow-2xl max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div className="bg-card border border-border rounded-2xl w-full max-w-2xl p-6 space-y-4 shadow-2xl max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="h-8 w-8 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center justify-center">
                   <FileCode className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-white text-base">
+                  <h3 className="font-bold text-foreground text-base">
                     Security Event Payload #{selectedLog.id}
                   </h3>
-                  <div className="text-xs text-slate-400 font-mono">
+                  <div className="text-xs text-muted-foreground font-mono">
                     {selectedLog.eventType} on {selectedLog.targetEntityType} ({selectedLog.targetEntityId})
                   </div>
                 </div>
@@ -307,7 +307,7 @@ export function SecurityAuditLogTable({
                 variant="ghost"
                 size="sm"
                 onClick={() => setSelectedLog(null)}
-                className="h-8 w-8 p-0 text-slate-400 hover:text-white"
+                className="h-8 w-8 p-0 text-muted-foreground hover:text-white"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -315,26 +315,26 @@ export function SecurityAuditLogTable({
 
             <div className="flex-1 overflow-y-auto space-y-4 pr-1 text-xs">
               {/* Event metadata */}
-              <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-slate-900 border border-slate-800">
+              <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-card border border-border">
                 <div>
-                  <span className="text-slate-500">Actor: </span>
-                  <span className="text-white font-medium">{selectedLog.actorName || 'System'}</span>
+                  <span className="text-muted-foreground">Actor: </span>
+                  <span className="text-foreground font-medium">{selectedLog.actorName || 'System'}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500">Timestamp: </span>
-                  <span className="text-white font-medium">
+                  <span className="text-muted-foreground">Timestamp: </span>
+                  <span className="text-foreground font-medium">
                     {new Date(selectedLog.createdAt).toISOString()}
                   </span>
                 </div>
                 {selectedLog.ipAddress && (
                   <div>
-                    <span className="text-slate-500">IP Address: </span>
-                    <span className="text-white font-mono">{selectedLog.ipAddress}</span>
+                    <span className="text-muted-foreground">IP Address: </span>
+                    <span className="text-foreground font-mono">{selectedLog.ipAddress}</span>
                   </div>
                 )}
                 {selectedLog.reason && (
                   <div className="col-span-2">
-                    <span className="text-slate-500">Documented Reason: </span>
+                    <span className="text-muted-foreground">Documented Reason: </span>
                     <span className="text-amber-300 font-medium">{selectedLog.reason}</span>
                   </div>
                 )}
@@ -343,10 +343,10 @@ export function SecurityAuditLogTable({
               {/* Old vs New Values */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                     Previous State (oldValues)
                   </span>
-                  <pre className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-mono text-slate-300 overflow-x-auto max-h-60">
+                  <pre className="p-3 rounded-lg bg-background border border-border text-[11px] font-mono text-foreground/85 overflow-x-auto max-h-60">
                     {selectedLog.oldValues
                       ? JSON.stringify(selectedLog.oldValues, null, 2)
                       : '// No prior state captured'}
@@ -357,7 +357,7 @@ export function SecurityAuditLogTable({
                   <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
                     Applied State (newValues)
                   </span>
-                  <pre className="p-3 rounded-lg bg-slate-950 border border-emerald-950/40 text-[11px] font-mono text-emerald-300 overflow-x-auto max-h-60">
+                  <pre className="p-3 rounded-lg bg-background border border-emerald-950/40 text-[11px] font-mono text-emerald-300 overflow-x-auto max-h-60">
                     {selectedLog.newValues
                       ? JSON.stringify(selectedLog.newValues, null, 2)
                       : '// No state modification captured'}
@@ -366,11 +366,11 @@ export function SecurityAuditLogTable({
               </div>
             </div>
 
-            <div className="flex items-center justify-end pt-3 border-t border-slate-800">
+            <div className="flex items-center justify-end pt-3 border-t border-border">
               <Button
                 size="sm"
                 onClick={() => setSelectedLog(null)}
-                className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs"
+                className="bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-xs"
               >
                 Close
               </Button>

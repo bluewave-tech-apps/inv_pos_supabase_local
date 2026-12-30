@@ -13,6 +13,7 @@ import { useLanguage } from '@/lib/i18n/useLanguage'
 import { formatPosDateTime, formatPosMoney, formatPosQuantity, type PosCurrencyInfo } from '../../utils/pos-format'
 import { buildReceiptQrPayload, generateQrDataUrl } from '../../utils/tlv-qr'
 import type { PosPaperSize } from '../../utils/pos-print'
+import type { TaxDocumentSummaryItem, TaxLineBreakdownItem } from '@/modules/taxes/types/tax.types'
 
 export interface PosReceiptLinePayload {
   name: string
@@ -26,6 +27,8 @@ export interface PosReceiptLinePayload {
   manualDiscount?: string
   tax: string
   taxRatePercent?: string
+  taxInclusive?: boolean
+  taxes?: TaxLineBreakdownItem[]
   total: string
   warehouseId?: string
 }
@@ -75,10 +78,14 @@ export interface PosReceiptPayloadDto {
   lines: PosReceiptLinePayload[]
   subtotal: string
   tax: string
+  taxSummary?: TaxDocumentSummaryItem[]
   discount: string
   total: string
   payments: Array<{
     method: string
+    code?: string | null
+    name?: string | null
+    nameAr?: string | null
     amount: string
     reference?: string | null
   }>
@@ -109,7 +116,22 @@ export interface PosReceiptDocumentProps {
   onQrReady?: () => void
 }
 
-function paymentMethodLabel(method: string, isAr: boolean, bilingual: boolean): string {
+function paymentMethodLabel(
+  payment: { method: string; code?: string | null; name?: string | null; nameAr?: string | null },
+  isAr: boolean,
+  bilingual: boolean
+): string {
+  const canonicalEn = payment.name?.trim()
+  const canonicalAr = payment.nameAr?.trim()
+  if (canonicalEn || canonicalAr) {
+    if (bilingual) {
+      if (canonicalEn && canonicalAr && canonicalEn !== canonicalAr) {
+        return `${canonicalEn} / ${canonicalAr}`
+      }
+      return canonicalAr || canonicalEn || payment.method
+    }
+    return isAr ? canonicalAr || canonicalEn || payment.method : canonicalEn || canonicalAr || payment.method
+  }
   const map: Record<string, [string, string]> = {
     CASH: ['Cash', 'نقداً'],
     CARD: ['Card', 'بطاقة'],
@@ -119,8 +141,8 @@ function paymentMethodLabel(method: string, isAr: boolean, bilingual: boolean): 
     GIFT_CARD: ['Gift Card', 'بطاقة هدية'],
     OTHER: ['Other', 'أخرى'],
   }
-  const pair = map[method]
-  if (!pair) return method
+  const pair = map[payment.method]
+  if (!pair) return payment.code || payment.method
   if (bilingual) return `${pair[0]} / ${pair[1]}`
   return isAr ? pair[1] : pair[0]
 }
@@ -317,7 +339,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
               : lbl('Sales Receipt', 'إيصال مبيعات')}
           </div>
           {receipt.paymentStatus && receipt.paymentStatus !== 'PAID' && (
-            <div className="mt-0.5 inline-block border border-slate-800 px-1.5 py-0.5 text-[9.5px] font-bold uppercase">
+            <div className="mt-0.5 inline-block border border-border px-1.5 py-0.5 text-[9.5px] font-bold uppercase">
               {receipt.paymentStatus}
             </div>
           )}
@@ -366,7 +388,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
 
         {/* Optional Pickup / Delivery Snapshot */}
         {deliveryInfo?.deliveryMethod && deliveryInfo.deliveryMethod !== 'IMMEDIATE_SALE' && (
-          <section className="my-2 border border-slate-800 bg-slate-50 p-2 text-center space-y-1">
+          <section className="my-2 border border-border bg-slate-50 p-2 text-center space-y-1">
             <div className="font-bold uppercase tracking-wide text-[10.5px]">
               {deliveryInfo.deliveryMethod === 'CUSTOMER_PICKUP'
                 ? lbl('Store Pickup', 'استلام من المتجر')
@@ -423,7 +445,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
                     )}
                   </div>
                   {showTax && lineTax > 0 && (
-                    <div className="text-[9.5px] text-slate-500 font-mono-numbers">
+                    <div className="text-[9.5px] text-muted-foreground font-mono-numbers">
                       {lbl('VAT', 'ضريبة')} {l.taxRatePercent ? `(${l.taxRatePercent}%) ` : ''}
                       {money(lineTax)}
                     </div>
@@ -447,10 +469,27 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
             </div>
           )}
           {showTax && (
-            <div className="flex justify-between text-[11px]">
-              <span className="text-slate-700">{lbl('Tax (VAT)', 'ضريبة القيمة المضافة')}</span>
-              <span className="font-mono-numbers font-medium">{money(taxNum)}</span>
-            </div>
+            receipt.taxSummary && receipt.taxSummary.length > 0 ? (
+              <div className="space-y-0.5">
+                {receipt.taxSummary.map((ts, idx) => (
+                  <div key={`${ts.taxCode}-${idx}`} className="flex justify-between text-[10.5px]">
+                    <span className="text-slate-600">
+                      {ts.taxName} ({Number(ts.appliedRate).toFixed(2)}%)
+                    </span>
+                    <span className="font-mono-numbers font-medium">{money(ts.taxAmount)}</span>
+                  </div>
+                ))}
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-slate-700">{lbl('Total Tax', 'إجمالي الضريبة')}</span>
+                  <span className="font-mono-numbers font-medium">{money(taxNum)}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="flex justify-between text-[11px]">
+                <span className="text-slate-700">{lbl('Tax (VAT)', 'ضريبة القيمة المضافة')}</span>
+                <span className="font-mono-numbers font-medium">{money(taxNum)}</span>
+              </div>
+            )
           )}
           <div className="flex justify-between items-baseline pt-1.5 mt-1 border-t-2 border-slate-950 font-extrabold text-sm">
             <span>{lbl('TOTAL', 'الإجمالي')}</span>
@@ -466,7 +505,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
           {receipt.payments.map((p, idx) => (
             <div key={idx} className="flex justify-between gap-2">
               <span className="text-slate-800">
-                {paymentMethodLabel(p.method, isAr, bilingual)}
+                {paymentMethodLabel(p, isAr, bilingual)}
                 {p.reference ? (
                   <span className="font-mono-numbers text-[10px] text-slate-600">
                     {' '}
@@ -502,7 +541,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
                   className={is58mm ? 'h-24 w-24' : 'h-28 w-28'}
                 />
               ) : (
-                <div className="h-24 w-24 flex items-center justify-center text-[10px] text-slate-400">
+                <div className="h-24 w-24 flex items-center justify-center text-[10px] text-muted-foreground">
                   QR
                 </div>
               )}
@@ -532,7 +571,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
               </p>
             )}
           {receipt.companyWebsite && (
-            <p className="font-mono-numbers text-[9.5px] text-slate-500">
+            <p className="font-mono-numbers text-[9.5px] text-muted-foreground">
               {receipt.companyWebsite}
             </p>
           )}
@@ -553,7 +592,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
     >
       {/* Reprint Watermark Banner */}
       {isReprint && (
-        <div className="rounded border-2 border-slate-800 bg-slate-100 px-4 py-1.5 text-center text-xs font-bold uppercase tracking-widest text-slate-900">
+        <div className="rounded border-2 border-border bg-slate-100 px-4 py-1.5 text-center text-xs font-bold uppercase tracking-widest text-slate-900">
           {lbl(
             `DUPLICATE / AUDITED REPRINT ${copyLabel}`.trim(),
             `نسخة طبق الأصل — إعادة طباعة موثقة ${copyLabel}`.trim()
@@ -631,7 +670,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
       {/* Seller Branch & Bill-To Customer Cards */}
       <section className="grid grid-cols-2 gap-4 text-xs">
         <div className="rounded border border-slate-200 bg-slate-50/70 p-3.5 space-y-1">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
             {lbl('Issuing Branch & Terminal', 'الفرع ونقطة البيع')}
           </div>
           <div dir="auto" className="font-bold text-slate-950">
@@ -671,7 +710,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
         </div>
 
         <div className="rounded border border-slate-200 bg-slate-50/70 p-3.5 space-y-1">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
             {lbl('Bill To / Customer', 'بيانات العميل')}
           </div>
           <div dir="auto" className="font-bold text-slate-950">
@@ -712,13 +751,13 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
           <tbody className="divide-y divide-slate-200">
             {receipt.lines.map((l, idx) => (
               <tr key={idx}>
-                <td className="py-2 px-2 font-mono-numbers text-slate-500">{idx + 1}</td>
+                <td className="py-2 px-2 font-mono-numbers text-muted-foreground">{idx + 1}</td>
                 <td className="py-2 px-2">
                   <div dir="auto" className="font-semibold text-slate-950">
                     {l.name}
                   </div>
                   {l.sku && (
-                    <div className="font-mono-numbers text-[10.5px] text-slate-500">{l.sku}</div>
+                    <div className="font-mono-numbers text-[10.5px] text-muted-foreground">{l.sku}</div>
                   )}
                 </td>
                 <td className="py-2 px-2 text-end font-mono-numbers">
@@ -751,7 +790,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
               {qrDataUrl ? (
                 <img src={qrDataUrl} alt={`QR ${receipt.receiptNumber}`} className="h-28 w-28" />
               ) : (
-                <div className="h-28 w-28 flex items-center justify-center text-xs text-slate-400">
+                <div className="h-28 w-28 flex items-center justify-center text-xs text-muted-foreground">
                   QR
                 </div>
               )}
@@ -765,7 +804,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
               {receipt.payments.map((p, idx) => (
                 <div key={idx} className="flex justify-between border-b border-dotted border-slate-200 pb-0.5">
                   <span>
-                    {paymentMethodLabel(p.method, isAr, bilingual)}
+                    {paymentMethodLabel(p, isAr, bilingual)}
                     {p.reference ? ` (${p.reference})` : ''}
                   </span>
                   <span className="font-mono-numbers font-semibold">{money(p.amount)}</span>
@@ -779,7 +818,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
             )}
             {receipt.returnPolicyText &&
               receipt.returnPolicyText.trim() !== (receipt.receiptFooter ?? '').trim() && (
-                <p dir="auto" className="text-[10.5px] text-slate-500 leading-relaxed">
+                <p dir="auto" className="text-[10.5px] text-muted-foreground leading-relaxed">
                   {receipt.returnPolicyText}
                 </p>
               )}
@@ -798,10 +837,27 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
             </div>
           )}
           {showTax && (
-            <div className="flex justify-between">
-              <span className="text-slate-600">{lbl('Tax (VAT)', 'ضريبة القيمة المضافة')}</span>
-              <span className="font-mono-numbers font-medium">{money(taxNum)}</span>
-            </div>
+            receipt.taxSummary && receipt.taxSummary.length > 0 ? (
+              <div className="space-y-1">
+                {receipt.taxSummary.map((ts, idx) => (
+                  <div key={`${ts.taxCode}-${idx}`} className="flex justify-between text-[11px]">
+                    <span className="text-slate-600">
+                      {ts.taxName} ({Number(ts.appliedRate).toFixed(2)}%)
+                    </span>
+                    <span className="font-mono-numbers font-medium">{money(ts.taxAmount)}</span>
+                  </div>
+                ))}
+                <div className="flex justify-between">
+                  <span className="text-slate-600">{lbl('Total Tax', 'إجمالي الضريبة')}</span>
+                  <span className="font-mono-numbers font-medium">{money(taxNum)}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="flex justify-between">
+                <span className="text-slate-600">{lbl('Tax (VAT)', 'ضريبة القيمة المضافة')}</span>
+                <span className="font-mono-numbers font-medium">{money(taxNum)}</span>
+              </div>
+            )
           )}
           <div className="flex justify-between items-baseline border-t-2 border-slate-900 pt-2 text-sm font-extrabold">
             <span>{lbl('GRAND TOTAL', 'الإجمالي النهائي')}</span>
@@ -826,7 +882,7 @@ export const PosReceiptDocument: React.FC<PosReceiptDocumentProps> = ({
         </div>
       </section>
 
-      <footer className="border-t border-slate-200 pt-3 flex flex-wrap justify-between gap-2 text-[11px] text-slate-500">
+      <footer className="border-t border-slate-200 pt-3 flex flex-wrap justify-between gap-2 text-[11px] text-muted-foreground">
         <span>{lbl('Thank you for your business!', 'شكراً لتعاملكم معنا!')}</span>
         <span className="font-mono-numbers">
           {receipt.companyWebsite || receipt.companyEmail || receipt.receiptNumber}

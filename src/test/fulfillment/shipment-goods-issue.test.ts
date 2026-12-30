@@ -118,6 +118,17 @@ describe('Shipment Management & Goods Issue Orchestration Tests', () => {
           }),
         })
       );
+      expect(prisma.shipmentStatusHistory.create).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          shipmentId: 701n,
+          previousStatus: 'DRAFT',
+          newStatus: 'DRAFT',
+          changedByEmployeeId: null,
+          externalEventId: null,
+          reason: 'Shipment created',
+        },
+      });
     });
 
     it('generates customer pickup verification code when shipmentType is CUSTOMER_PICKUP', async () => {
@@ -133,29 +144,98 @@ describe('Shipment Management & Goods Issue Orchestration Tests', () => {
       vi.mocked(prisma.shipment.create).mockResolvedValue({
         id: 702n,
         shipmentNumber: 'SHP-2026-0002',
-        status: 'READY_FOR_PICKUP',
+        status: 'DRAFT',
         pickupVerificationCode: 'ABC999',
+      } as any);
+
+      await shipmentService.createShipmentForFulfillment(
+        {
+          companyId: '1',
+          fulfillmentId: '102',
+          shipmentType: 'CUSTOMER_PICKUP',
+          addressSnapshot: {
+            recipientName: 'Sara Store',
+            recipientPhone: '+966500000002',
+            country: 'SA',
+            city: 'Jeddah',
+            street: 'Corniche',
+          },
+        },
+        '42'
+      );
+
+      expect(prisma.shipment.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            shipmentType: 'CUSTOMER_PICKUP',
+            status: 'DRAFT',
+            pickupVerificationCode: expect.any(String),
+          }),
+        })
+      );
+      expect(prisma.shipmentStatusHistory.create).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          shipmentId: 702n,
+          previousStatus: 'DRAFT',
+          newStatus: 'DRAFT',
+          changedByEmployeeId: 42n,
+          externalEventId: null,
+          reason: 'Shipment created',
+        },
+      });
+    });
+
+    it('prefers packedQuantity over acceptedQuantity and pickedQuantity for shippedQuantity', async () => {
+      vi.mocked(prisma.fulfillment.findFirst).mockResolvedValue({
+        id: 103n,
+        companyId: 1n,
+        branchId: 10n,
+        status: 'PACKED',
+        lines: [
+          {
+            id: 203n,
+            inventoryItemId: 501n,
+            pickedQuantity: '5.0000',
+            acceptedQuantity: '4.0000',
+            packedQuantity: '3.0000',
+            unitOfMeasureId: 1n,
+          },
+        ],
+        packages: [{ id: 303n }],
+      } as any);
+
+      vi.mocked(prisma.shipment.create).mockResolvedValue({
+        id: 703n,
+        shipmentNumber: 'SHP-2026-0003',
+        status: 'DRAFT',
       } as any);
 
       await shipmentService.createShipmentForFulfillment({
         companyId: '1',
-        fulfillmentId: '102',
-        shipmentType: 'CUSTOMER_PICKUP',
+        fulfillmentId: '103',
+        shipmentType: 'COMPANY_DELIVERY',
+        deliveryFee: 0,
         addressSnapshot: {
-          recipientName: 'Sara Store',
-          recipientPhone: '+966500000002',
-          country: 'SA',
-          city: 'Jeddah',
-          street: 'Corniche',
+          recipientName: 'Mona Adel',
+          recipientPhone: '+201000000001',
+          country: 'EG',
+          city: 'Suez',
+          street: 'El Geish St',
         },
       });
 
       expect(prisma.shipment.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
-            shipmentType: 'CUSTOMER_PICKUP',
-            status: 'READY_FOR_PICKUP',
-            pickupVerificationCode: expect.any(String),
+            items: {
+              create: [
+                expect.objectContaining({
+                  fulfillmentLineId: 203n,
+                  shippedQuantity: '3.0000',
+                }),
+              ],
+            },
           }),
         })
       );
@@ -234,6 +314,80 @@ describe('Shipment Management & Goods Issue Orchestration Tests', () => {
         }),
         undefined
       );
+      expect(prisma.shipmentStatusHistory.create).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          shipmentId: 701n,
+          previousStatus: 'DRAFT',
+          newStatus: 'READY_FOR_DISPATCH',
+          changedByEmployeeId: null,
+          externalEventId: null,
+          reason: 'Goods Issue posted (TX #9901)',
+        },
+      });
+    });
+
+    it('transitions CUSTOMER_PICKUP shipment to READY_FOR_DISPATCH and fulfillment to READY_FOR_PICKUP on Goods Issue', async () => {
+      vi.mocked(prisma.shipment.findFirst).mockResolvedValue({
+        id: 702n,
+        companyId: 1n,
+        shipmentNumber: 'SHP-2026-0002',
+        shipmentType: 'CUSTOMER_PICKUP',
+        status: 'DRAFT',
+        goodsIssueTransactionId: null,
+        fulfillmentId: 102n,
+        fulfillment: {
+          warehouseId: 5n,
+        },
+        items: [
+          {
+            inventoryItemId: 501n,
+            shippedQuantity: '1.0000',
+          },
+        ],
+        packages: [],
+      } as any);
+
+      vi.mocked(prisma.shipment.update).mockResolvedValue({
+        id: 702n,
+        status: 'READY_FOR_DISPATCH',
+        goodsIssueTransactionId: 9901n,
+      } as any);
+
+      await shipmentService.postGoodsIssueForShipment(
+        {
+          companyId: '1',
+          shipmentId: '702',
+          idempotencyKey: 'IDEMP-GI-PICKUP-002',
+        },
+        '42'
+      );
+
+      expect(prisma.shipment.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 702n },
+          data: expect.objectContaining({
+            status: 'READY_FOR_DISPATCH',
+          }),
+        })
+      );
+      expect(prisma.fulfillment.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 102n },
+          data: { status: 'READY_FOR_PICKUP' },
+        })
+      );
+      expect(prisma.shipmentStatusHistory.create).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          shipmentId: 702n,
+          previousStatus: 'DRAFT',
+          newStatus: 'READY_FOR_DISPATCH',
+          changedByEmployeeId: 42n,
+          externalEventId: null,
+          reason: 'Goods Issue posted (TX #9901)',
+        },
+      });
     });
 
     it('returns existing transaction idempotently without double-posting when already issued', async () => {
@@ -263,7 +417,7 @@ describe('Shipment Management & Goods Issue Orchestration Tests', () => {
         fulfillmentId: 102n,
         shipmentNumber: 'SHP-002',
         shipmentType: 'CUSTOMER_PICKUP',
-        status: 'READY_FOR_PICKUP',
+        status: 'READY_FOR_DISPATCH',
         pickupVerificationCode: 'VALID1',
         goodsIssueTransactionId: 9902n,
         fulfillment: { id: 102n, status: 'READY_FOR_PICKUP' },
@@ -275,12 +429,15 @@ describe('Shipment Management & Goods Issue Orchestration Tests', () => {
         status: 'DELIVERED',
       } as any);
 
-      const result = await shipmentService.verifyCustomerPickupAndHandover({
-        companyId: '1',
-        shipmentId: '702',
-        pickupVerificationCode: 'valid1',
-        recipientIdDocument: 'ID-123456',
-      });
+      const result = await shipmentService.verifyCustomerPickupAndHandover(
+        {
+          companyId: '1',
+          shipmentId: '702',
+          pickupVerificationCode: 'valid1',
+          recipientIdDocument: 'ID-123456',
+        },
+        '42'
+      );
 
       expect(result.status).toBe('DELIVERED');
       expect(prisma.shipmentHandover.create).toHaveBeenCalledWith(
@@ -294,9 +451,35 @@ describe('Shipment Management & Goods Issue Orchestration Tests', () => {
       expect(prisma.fulfillment.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 102n },
-          data: { status: 'DELIVERED' },
+          data: {
+            status: 'COMPLETED',
+            completedAt: expect.any(Date),
+          },
         })
       );
+      expect(prisma.shipmentStatusHistory.create).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          shipmentId: 702n,
+          previousStatus: 'READY_FOR_DISPATCH',
+          newStatus: 'DELIVERED',
+          changedByEmployeeId: 42n,
+          externalEventId: null,
+          reason: 'Customer pickup verified and handed over',
+        },
+      });
+      expect(prisma.fulfillmentStatusHistory.create).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          fulfillmentId: 102n,
+          previousStatus: 'READY_FOR_PICKUP',
+          newStatus: 'COMPLETED',
+          changedByEmployeeId: 42n,
+          reason: 'Customer pickup completed',
+          operationType: 'CUSTOMER_PICKUP_HANDOVER',
+          metadata: undefined,
+        },
+      });
     });
 
     it('rejects handover with incorrect pickup verification code', async () => {

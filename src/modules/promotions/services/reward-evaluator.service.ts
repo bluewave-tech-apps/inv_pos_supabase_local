@@ -21,6 +21,9 @@ export interface EvaluatedGiftDescriptor {
 
 export interface EvaluatedRewardOutput {
   totalDiscount: string
+  uncappedDiscount?: string
+  wasCapped?: boolean
+  capAmount?: string | null
   eligibleLineIds: string[]
   perLineDirectDiscounts?: Record<string, string>
   gifts: EvaluatedGiftDescriptor[]
@@ -79,6 +82,7 @@ export class RewardEvaluatorService {
     versionDiscountCap?: string | number | null
   ): EvaluatedRewardOutput {
     let accumulatedDiscount = new Decimal(0)
+    let accumulatedUncapped = new Decimal(0)
     const eligibleSet = new Set<string>()
     const gifts: EvaluatedGiftDescriptor[] = []
     const notes: string[] = []
@@ -97,9 +101,15 @@ export class RewardEvaluatorService {
       )
 
       let rewardDiscount = new Decimal(0)
+      let rawRewardDiscount = new Decimal(0)
 
       switch (reward.rewardType) {
         case 'PERCENTAGE': {
+          rawRewardDiscount = calculatePercentageDiscount({
+            eligibleAmount: eligibleSubtotal,
+            discountPercent: reward.discountPercent ?? 0,
+            maxDiscountAmount: null,
+          })
           rewardDiscount = calculatePercentageDiscount({
             eligibleAmount: eligibleSubtotal,
             discountPercent: reward.discountPercent ?? 0,
@@ -112,6 +122,7 @@ export class RewardEvaluatorService {
             eligibleAmount: eligibleSubtotal,
             discountAmount: reward.discountAmount ?? 0,
           })
+          rawRewardDiscount = rewardDiscount
           break
         }
         case 'FIXED_UNIT_PRICE': {
@@ -129,6 +140,7 @@ export class RewardEvaluatorService {
               ).plus(lineDisc)
             }
           }
+          rawRewardDiscount = rewardDiscount
           break
         }
         case 'BUY_X_GET_Y_FREE':
@@ -164,6 +176,7 @@ export class RewardEvaluatorService {
               freeUnitsRemaining -= take
             }
           }
+          rawRewardDiscount = rewardDiscount
           break
         }
         case 'VOLUME_TIER': {
@@ -173,6 +186,11 @@ export class RewardEvaluatorService {
           const tier = selectMatchingVolumeTier(tiers, eligibleQty)
           if (tier) {
             if (tier.discountPercent != null) {
+              rawRewardDiscount = calculatePercentageDiscount({
+                eligibleAmount: eligibleSubtotal,
+                discountPercent: tier.discountPercent,
+                maxDiscountAmount: null,
+              })
               rewardDiscount = calculatePercentageDiscount({
                 eligibleAmount: eligibleSubtotal,
                 discountPercent: tier.discountPercent,
@@ -183,6 +201,7 @@ export class RewardEvaluatorService {
                 eligibleAmount: eligibleSubtotal,
                 discountAmount: tier.discountAmount,
               })
+              rawRewardDiscount = rewardDiscount
             }
             notes.push(`Matched volume tier >= ${tier.minQuantity}`)
           }
@@ -207,6 +226,7 @@ export class RewardEvaluatorService {
         rewardDiscount = Decimal.min(rewardDiscount, toPromoDecimal(reward.maxDiscountCap))
       }
 
+      accumulatedUncapped = accumulatedUncapped.plus(rawRewardDiscount)
       accumulatedDiscount = accumulatedDiscount.plus(rewardDiscount)
     }
 
@@ -221,7 +241,13 @@ export class RewardEvaluatorService {
       (acc, l) => acc.plus(toPromoDecimal(l.lineSubtotal)),
       new Decimal(0)
     )
+    accumulatedUncapped = Decimal.min(accumulatedUncapped, totalCartSubtotal)
     accumulatedDiscount = Decimal.min(accumulatedDiscount, totalCartSubtotal)
+
+    const wasCapped = accumulatedDiscount.lt(accumulatedUncapped)
+    const capAmount = wasCapped
+      ? accumulatedDiscount.toDecimalPlaces(4).toFixed(4)
+      : null
 
     const formattedPerLine: Record<string, string> = {}
     for (const [k, v] of Object.entries(perLineDirectDiscounts)) {
@@ -230,6 +256,9 @@ export class RewardEvaluatorService {
 
     return {
       totalDiscount: accumulatedDiscount.toDecimalPlaces(4).toFixed(4),
+      uncappedDiscount: accumulatedUncapped.toDecimalPlaces(4).toFixed(4),
+      wasCapped,
+      capAmount,
       eligibleLineIds: Array.from(eligibleSet),
       perLineDirectDiscounts: Object.keys(formattedPerLine).length
         ? formattedPerLine

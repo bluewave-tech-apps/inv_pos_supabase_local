@@ -11,6 +11,7 @@ import {
   type ColumnDef,
 } from '@tanstack/react-table';
 import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 import { Eye } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,6 +23,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { formatLocaleCurrency, formatLocaleDate } from '@/lib/i18n/format';
+import { translateSalesEnum } from '@/modules/sales/utils/sales-i18n';
 
 export interface SalesOrderRow {
   id: string;
@@ -49,11 +52,13 @@ function getStatusVariant(status: string): 'default' | 'secondary' | 'destructiv
 }
 
 export function SalesOrdersTable({ orders, isLoading }: SalesOrdersTableProps) {
+  const { t, i18n } = useTranslation('sales');
+
   const columns = useMemo<ColumnDef<SalesOrderRow>[]>(
     () => [
       {
         accessorKey: 'orderNumber',
-        header: 'Order #',
+        header: t('orders.table.colOrderNumber'),
         cell: ({ row }) => (
           <Link
             to="/sales/orders/$orderId"
@@ -66,26 +71,28 @@ export function SalesOrdersTable({ orders, isLoading }: SalesOrdersTableProps) {
       },
       {
         accessorKey: 'customerName',
-        header: 'Customer',
+        header: t('orders.table.colCustomer'),
       },
       {
         accessorKey: 'branchName',
-        header: 'Branch',
+        header: t('orders.table.colBranch'),
       },
       {
         accessorKey: 'orderDate',
-        header: 'Date',
-        cell: ({ row }) => new Date(row.original.orderDate).toLocaleDateString(),
+        header: t('orders.table.colDate'),
+        cell: ({ row }) => formatLocaleDate(row.original.orderDate, i18n.language),
       },
       {
         accessorKey: 'status',
-        header: 'Order Status',
+        header: t('orders.table.colOrderStatus'),
         cell: ({ row }) => (
           <div className="flex items-center gap-1.5">
-            <Badge variant={getStatusVariant(row.original.status)}>{row.original.status}</Badge>
+            <Badge variant={getStatusVariant(row.original.status)}>
+              {translateSalesEnum(t, 'orderStatus', row.original.status)}
+            </Badge>
             {row.original.approvalStatus === 'PENDING' && (
               <Badge variant="outline" className="text-amber-600 border-amber-500">
-                Approval Needed
+                {t('orders.table.approvalNeeded')}
               </Badge>
             )}
           </div>
@@ -93,43 +100,51 @@ export function SalesOrdersTable({ orders, isLoading }: SalesOrdersTableProps) {
       },
       {
         accessorKey: 'fulfillmentStatus',
-        header: 'Fulfillment',
+        header: t('orders.table.colFulfillment'),
         cell: ({ row }) => (
-          <Badge variant="outline">{row.original.fulfillmentStatus || 'UNFULFILLED'}</Badge>
+          <Badge variant="outline">
+            {translateSalesEnum(
+              t,
+              'fulfillmentRollupStatus',
+              row.original.fulfillmentStatus || 'UNFULFILLED'
+            )}
+          </Badge>
         ),
       },
       {
         accessorKey: 'paymentStatus',
-        header: 'Payment',
+        header: t('orders.table.colPayment'),
         cell: ({ row }) => (
           <Badge variant={row.original.paymentStatus === 'PAID' ? 'default' : 'secondary'}>
-            {row.original.paymentStatus || 'UNPAID'}
+            {translateSalesEnum(t, 'paymentStatus', row.original.paymentStatus || 'UNPAID')}
           </Badge>
         ),
       },
       {
         accessorKey: 'grandTotal',
-        header: () => <div className="text-right">Grand Total</div>,
+        header: () => <div className="text-end">{t('orders.table.colGrandTotal')}</div>,
         cell: ({ row }) => (
-          <div className="text-right font-mono font-medium">{row.original.grandTotal}</div>
+          <div className="text-end font-mono font-medium">
+            {formatLocaleCurrency(row.original.grandTotal, 'EGP', i18n.language)}
+          </div>
         ),
       },
       {
         id: 'actions',
-        header: () => <div className="text-right">Actions</div>,
+        header: () => <div className="text-end">{t('orders.table.colActions')}</div>,
         cell: ({ row }) => (
-          <div className="text-right">
+          <div className="text-end">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/sales/orders/$orderId" params={{ orderId: row.original.id }}>
-                <Eye className="w-4 h-4 mr-1" />
-                View
+                <Eye className="w-4 h-4 me-1" />
+                {t('orders.table.view')}
               </Link>
             </Button>
           </div>
         ),
       },
     ],
-    []
+    [t, i18n.language]
   );
 
   const table = useReactTable({
@@ -158,13 +173,13 @@ export function SalesOrdersTable({ orders, isLoading }: SalesOrdersTableProps) {
           {isLoading ? (
             <TableRow>
               <TableCell colSpan={columns.length} className="text-center py-8 text-muted-foreground">
-                Loading sales orders...
+                {t('orders.table.loading')}
               </TableCell>
             </TableRow>
           ) : table.getRowModel().rows.length === 0 ? (
             <TableRow>
               <TableCell colSpan={columns.length} className="text-center py-8 text-muted-foreground">
-                No sales orders found matching criteria.
+                {t('orders.table.empty')}
               </TableCell>
             </TableRow>
           ) : (

@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
 import {
   Store,
@@ -10,6 +11,7 @@ import {
   AlertTriangle,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatLocaleCurrency } from '@/lib/i18n/format'
 import type { ChannelDashboardKPIsDto } from '../../services/sales-channel-reports.service'
 
 interface ChannelDashboardKPIsProps {
@@ -18,6 +20,8 @@ interface ChannelDashboardKPIsProps {
 }
 
 export function ChannelDashboardKPIs({ kpis, isLoading }: ChannelDashboardKPIsProps) {
+  const { t, i18n } = useTranslation('sales-channels')
+
   if (isLoading) {
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
@@ -32,41 +36,51 @@ export function ChannelDashboardKPIs({ kpis, isLoading }: ChannelDashboardKPIsPr
   const channels = kpis?.channels
   const sync = kpis?.syncHealth
 
-  const grossSales = sales ? parseFloat(sales.grossSalesAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'
-  const netRevenue = sales ? parseFloat(sales.netRevenueAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'
+  const grossSales = formatLocaleCurrency(Number(sales?.grossSalesAmount ?? 0), 'EGP', i18n.language)
+  const netRevenue = formatLocaleCurrency(Number(sales?.netRevenueAmount ?? 0), 'EGP', i18n.language)
   const returnRate = sales?.returnRatePercent ?? '0.0'
   const activeChannels = channels?.active ?? 0
   const totalChannels = channels?.total ?? 0
 
   const cards = [
     {
-      title: 'Net Revenue',
-      value: `$${netRevenue}`,
-      subtext: `Gross: $${grossSales}`,
+      title: t('reports.kpis.netRevenue'),
+      value: netRevenue,
+      subtext: t('reports.kpis.grossSubtext', { amount: grossSales }),
       icon: DollarSign,
       color: 'text-emerald-600 dark:text-emerald-400',
       bgColor: 'bg-emerald-500/10',
     },
     {
-      title: 'Active Channels',
+      title: t('reports.kpis.activeChannels'),
       value: `${activeChannels} / ${totalChannels}`,
-      subtext: `${channels?.draft ?? 0} draft, ${channels?.suspended ?? 0} suspended`,
+      subtext: t('reports.kpis.channelsSubtext', {
+        draft: channels?.draft ?? 0,
+        suspended: channels?.suspended ?? 0,
+      }),
       icon: Store,
       color: 'text-blue-600 dark:text-blue-400',
       bgColor: 'bg-blue-500/10',
     },
     {
-      title: 'Order Volume',
-      value: `${sales?.orderCount ?? 0} Orders`,
-      subtext: `${sales?.invoiceCount ?? 0} Invoices | AOV: $${parseFloat(sales?.averageOrderValue ?? '0').toFixed(2)}`,
+      title: t('reports.kpis.orderVolume'),
+      value: t('reports.kpis.ordersValue', { count: sales?.orderCount ?? 0 }),
+      subtext: t('reports.kpis.ordersSubtext', {
+        invoices: sales?.invoiceCount ?? 0,
+        aov: formatLocaleCurrency(Number(sales?.averageOrderValue ?? 0), 'EGP', i18n.language),
+      }),
       icon: ShoppingCart,
       color: 'text-indigo-600 dark:text-indigo-400',
       bgColor: 'bg-indigo-500/10',
     },
     {
-      title: 'Returns & Sync Health',
-      value: `${returnRate}% Return Rate`,
-      subtext: `${sync?.connected ?? 0}/${sync?.totalIntegrations ?? 0} Integrations Connected (${sync?.successRatePercent ?? '100'}% sync)`,
+      title: t('reports.kpis.returnsSyncHealth'),
+      value: t('reports.kpis.returnRateValue', { rate: returnRate }),
+      subtext: t('reports.kpis.syncSubtext', {
+        connected: sync?.connected ?? 0,
+        total: sync?.totalIntegrations ?? 0,
+        rate: sync?.successRatePercent ?? '100',
+      }),
       icon: sync?.error && sync.error > 0 ? AlertTriangle : CheckCircle2,
       color: sync?.error && sync.error > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-teal-600 dark:text-teal-400',
       bgColor: sync?.error && sync.error > 0 ? 'bg-amber-500/10' : 'bg-teal-500/10',

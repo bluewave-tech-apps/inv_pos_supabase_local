@@ -7,15 +7,17 @@ export const Route = createFileRoute('/api/promotions/$promotionId/clone')({
       POST: async ({ params, request }) => {
         try {
           const body = await parseJsonBody(request)
-          const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
+          const { requireAuthorizedPromotionContext } = await import(
+            '@/modules/promotions/utils/promotion-request-guard.server'
+          )
           const { promotionManagementService } = await import('@/modules/promotions/services/promotion-management.service')
-          const ctx = await getTenantContext()
+          const ctx = await requireAuthorizedPromotionContext('promotions.promotion.clone', request)
           const result = await promotionManagementService.clonePromotion({
-            companyId: String(body.companyId ?? ctx.companyId),
+            companyId: ctx.companyId.toString(),
             sourcePromotionId: params.promotionId,
             newCode: String(body.newCode ?? ''),
             newName: String(body.newName ?? ''),
-            actorEmployeeId: body.actorEmployeeId ?? ctx.employeeId?.toString() ?? null,
+            actorEmployeeId: ctx.employeeId > 0n ? ctx.employeeId.toString() : null,
           })
           return jsonOk(result, 201)
         } catch (err) {

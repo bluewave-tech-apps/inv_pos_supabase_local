@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AlertTriangle, CheckCircle, PowerOff, ShieldCheck, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { StoreStatusInput } from '../types/store.types'
@@ -27,6 +28,7 @@ export const StoreStatusDialog: React.FC<StoreStatusDialogProps> = ({
   onConfirm,
   isLoading = false,
 }) => {
+  const { t } = useTranslation('stores')
   const nextIsActive = !currentIsActive
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -37,7 +39,7 @@ export const StoreStatusDialog: React.FC<StoreStatusDialogProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (reason.trim().length < 5) {
-      setError('Please provide a mandatory operational reason (at least 5 characters).')
+      setError(t('statusDialog.minReasonErr'))
       return
     }
 
@@ -51,7 +53,7 @@ export const StoreStatusDialog: React.FC<StoreStatusDialogProps> = ({
       onClose()
       setReason('')
     } catch (err: any) {
-      setError(err.message || 'Failed to update store status')
+      setError(err.message || t('statusDialog.updateErr'))
     } finally {
       setIsSubmitting(false)
     }
@@ -68,7 +70,7 @@ export const StoreStatusDialog: React.FC<StoreStatusDialogProps> = ({
               <AlertTriangle className="h-5 w-5 text-amber-600" />
             )}
             <h3 className="font-semibold text-sm text-zinc-900 dark:text-zinc-100">
-              {nextIsActive ? 'Reactivate Store Outlet' : 'Deactivate Store Outlet'}
+              {nextIsActive ? t('statusDialog.reactivateTitle') : t('statusDialog.deactivateTitle')}
             </h3>
           </div>
           <button onClick={onClose} className="text-zinc-400 hover:text-zinc-600">
@@ -78,11 +80,9 @@ export const StoreStatusDialog: React.FC<StoreStatusDialogProps> = ({
 
         <div className="text-xs text-zinc-600 dark:text-zinc-400 space-y-2">
           <p>
-            You are about to{' '}
-            <strong className="text-zinc-900 dark:text-zinc-100">
-              {nextIsActive ? 'reactivate' : 'deactivate'}
-            </strong>{' '}
-            store{' '}
+            {nextIsActive
+              ? t('statusDialog.confirmReactivatePrefix')
+              : t('statusDialog.confirmDeactivatePrefix')}{' '}
             <strong className="text-zinc-900 dark:text-zinc-100">
               {storeName} ({storeCode})
             </strong>
@@ -91,11 +91,11 @@ export const StoreStatusDialog: React.FC<StoreStatusDialogProps> = ({
 
           {!nextIsActive && (
             <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg text-amber-800 dark:text-amber-300 space-y-1">
-              <p className="font-semibold">Operational Guardrails Active:</p>
-              <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
-                <li>Pre-flight checks will verify no in-flight customer orders are open.</li>
-                <li>POS cashiers and online orders will be immediately blocked from this outlet.</li>
-                <li>Historical transactions, audit records, and warehouse links remain fully preserved.</li>
+              <p className="font-semibold">{t('statusDialog.guardrailsTitle')}</p>
+              <ul className="list-disc ps-4 space-y-0.5 text-[11px]">
+                <li>{t('statusDialog.guardrail1')}</li>
+                <li>{t('statusDialog.guardrail2')}</li>
+                <li>{t('statusDialog.guardrail3')}</li>
               </ul>
             </div>
           )}
@@ -110,7 +110,7 @@ export const StoreStatusDialog: React.FC<StoreStatusDialogProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-              Operational Justification (Mandatory) *
+              {t('statusDialog.justificationLabel')} *
             </label>
             <textarea
               rows={3}
@@ -119,8 +119,8 @@ export const StoreStatusDialog: React.FC<StoreStatusDialogProps> = ({
               onChange={(e) => setReason(e.target.value)}
               placeholder={
                 nextIsActive
-                  ? 'e.g. Renovation finished; ready to resume retail sales.'
-                  : 'e.g. Seasonal store closure / scheduled renovation.'
+                  ? t('statusDialog.placeholderReactivate')
+                  : t('statusDialog.placeholderDeactivate')
               }
               className="w-full text-xs p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
             />
@@ -134,7 +134,7 @@ export const StoreStatusDialog: React.FC<StoreStatusDialogProps> = ({
               disabled={isSubmitting || isLoading}
               onClick={onClose}
             >
-              Cancel
+              {t('statusDialog.cancel')}
             </Button>
             <Button
               type="submit"
@@ -147,10 +147,10 @@ export const StoreStatusDialog: React.FC<StoreStatusDialogProps> = ({
               }
             >
               {isSubmitting || isLoading
-                ? 'Processing...'
+                ? t('statusDialog.processing')
                 : nextIsActive
-                  ? 'Confirm Reactivation'
-                  : 'Confirm Deactivation'}
+                  ? t('statusDialog.confirmReactivate')
+                  : t('statusDialog.confirmDeactivate')}
             </Button>
           </div>
         </form>

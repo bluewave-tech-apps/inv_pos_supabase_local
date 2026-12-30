@@ -2,7 +2,9 @@ import React, { useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, BarChart3, RefreshCw } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { SalesChannelErrorFallback } from '@/modules/sales-channels/components/SalesChannelErrorBoundary'
@@ -20,9 +22,8 @@ import {
 export const Route = createFileRoute('/sales-channels/reports')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Channel Analytics & Reports',
-      description:
-        'Omnichannel business intelligence, multi-warehouse revenue breakdown, return rates, margin profitability, and marketplace sync health.',
+      title: i18n.t('sales-channels:seo.reportsTitle'),
+      description: i18n.t('sales-channels:seo.reportsDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -32,6 +33,7 @@ export const Route = createFileRoute('/sales-channels/reports')({
 })
 
 function SalesChannelReportsRoute() {
+  const { t } = useTranslation('sales-channels')
   const queryClient = useQueryClient()
   const [groupBy, setGroupBy] = useState<'CHANNEL' | 'DAY' | 'PRODUCT' | 'BRANCH' | 'WAREHOUSE'>('CHANNEL')
 
@@ -77,16 +79,16 @@ function SalesChannelReportsRoute() {
           <div className="flex items-center gap-3">
             <Link to="/sales-channels">
               <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
               </Button>
             </Link>
             <div>
               <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
                 <BarChart3 className="w-6 h-6 text-primary" />
-                Omnichannel Analytics & Reports
+                {t('routes.reports.heading')}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Cross-channel sales metrics, return impact, warehouse fulfillment performance, and sync diagnostics
+                {t('routes.reports.subheading')}
               </p>
             </div>
           </div>
@@ -100,7 +102,7 @@ function SalesChannelReportsRoute() {
               className="gap-1.5 text-xs h-8"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              Refresh
+              {t('reports.actions.refresh')}
             </Button>
           </div>
         </div>

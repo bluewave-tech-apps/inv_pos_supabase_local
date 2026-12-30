@@ -65,7 +65,7 @@ export const BranchManagerCombobox: React.FC<BranchManagerComboboxProps> = ({
       return {
         value: emp.id,
         label: `${emp.fullName} (${emp.employeeNumber})`,
-        subLabel: `${emp.jobTitle || 'Staff'} • ${emp.email}`,
+        subLabel: `${emp.jobTitle || t('lookups.pages.branches.staffFallback')} • ${emp.email}`,
         badge,
         disabled: isAssignedElsewhere,
         keywords: [emp.firstName, emp.lastName, emp.employeeNumber, emp.email, emp.jobTitle || ''],
@@ -76,7 +76,7 @@ export const BranchManagerCombobox: React.FC<BranchManagerComboboxProps> = ({
   if (isLoading) {
     return (
       <div className="flex items-center gap-2 h-9 px-3 text-xs text-muted-foreground border rounded-md bg-muted/40">
-        <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />
+        <Loader2 className="h-3.5 w-3.5 animate-spin text-primary-text" />
         <span>{t('lookups.pages.branches.loadingManagers', 'Loading eligible employees...')}</span>
       </div>
     )

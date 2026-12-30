@@ -41,7 +41,13 @@ describe('Stock Ledger & Movements Workbench (007 + 011 Integration)', () => {
   let wh3PhysicalLedgerEntryId: string;
 
   beforeAll(async () => {
-    const company = await prisma.company.findFirstOrThrow({ where: { isActive: true } });
+    const company = await prisma.company.findFirstOrThrow({
+      where: {
+        isActive: true,
+        branches: { some: { isActive: true, warehouses: { some: {} } } },
+      },
+      orderBy: { id: 'asc' },
+    });
     companyId = company.id;
 
     const branches = await prisma.branch.findMany({

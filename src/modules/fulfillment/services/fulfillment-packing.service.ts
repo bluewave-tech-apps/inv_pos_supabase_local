@@ -19,6 +19,8 @@ import {
 import type { PackageDTO } from '../types/fulfillment.types';
 import { documentSequenceService } from '@/modules/documents/services/document-sequence.service';
 import { fulfillmentAuditService } from './fulfillment-audit.service';
+import { fulfillmentSettingsService } from './fulfillment-settings.service';
+import { getPackableQuantity } from '../utils/fulfillment-math';
 
 export class FulfillmentPackingService {
   /**
@@ -47,13 +49,31 @@ export class FulfillmentPackingService {
       throw new Error(`Fulfillment #${validated.fulfillmentId} not found.`);
     }
 
+    if (fulfillment.status === 'RESERVED') {
+      throw new Error(
+        `Cannot pack fulfillment in '${fulfillment.status}' status. Complete picking first.`
+      );
+    }
+
     if (
       fulfillment.status !== 'PICKED' &&
       fulfillment.status !== 'QUALITY_PASSED' &&
-      fulfillment.status !== 'PACKING' &&
-      fulfillment.status !== 'RESERVED'
+      fulfillment.status !== 'PACKING'
     ) {
       throw new Error(`Cannot pack fulfillment in '${fulfillment.status}' status.`);
+    }
+
+    if (fulfillment.status === 'PICKED') {
+      const settings = await fulfillmentSettingsService.resolveEffectiveSettings(
+        validated.companyId,
+        fulfillment.branchId.toString(),
+        fulfillment.warehouseId.toString()
+      );
+      if (settings.requireQualityInspection) {
+        throw new Error(
+          `Quality inspection is required before packing fulfillment #${fulfillment.fulfillmentNumber}.`
+        );
+      }
     }
 
     // Generate package number and barcode
@@ -78,13 +98,17 @@ export class FulfillmentPackingService {
 
         const packedQty = new Decimal(itemInput.packedQuantity);
         const existingPacked = new Decimal(line.packedQuantity);
-        const pickedOrAccepted = new Decimal(
-          new Decimal(line.acceptedQuantity).gt(0) ? line.acceptedQuantity : line.pickedQuantity
-        );
+        const packableQty = getPackableQuantity(line);
 
-        if (existingPacked.add(packedQty).gt(pickedOrAccepted)) {
+        if (packableQty.lte(0)) {
           throw new Error(
-            `Total packed quantity (${existingPacked.add(packedQty)}) cannot exceed picked/accepted quantity (${pickedOrAccepted}).`
+            `Line #${itemInput.fulfillmentLineId} has no picked or accepted quantity available to pack.`
+          );
+        }
+
+        if (existingPacked.add(packedQty).gt(packableQty)) {
+          throw new Error(
+            `Total packed quantity (${existingPacked.add(packedQty)}) cannot exceed picked/accepted quantity (${packableQty}).`
           );
         }
 

@@ -379,7 +379,7 @@ export class PosRegisterService {
         }>
       >`
         SELECT id::text, branch_id, store_id, status::text, is_active, register_code, name
-        FROM public.pos_cash_registers
+        FROM pos_cash_registers
         WHERE id = ${validated.cashRegisterId}::uuid
           AND company_id = ${companyId}
         FOR UPDATE
@@ -569,7 +569,7 @@ export class PosRegisterService {
       if (lockedRegId) {
         await tx.$queryRaw`
           SELECT id
-          FROM public.pos_register_sessions
+          FROM pos_register_sessions
           WHERE id = ${lockedRegId} AND company_id = ${companyId}
           FOR UPDATE
         `
@@ -711,7 +711,7 @@ export class PosRegisterService {
     const closed = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`
         SELECT id
-        FROM public.pos_register_sessions
+        FROM pos_register_sessions
         WHERE id = ${regSessionId} AND company_id = ${companyId}
         FOR UPDATE
       `
@@ -922,7 +922,7 @@ export class PosRegisterService {
 
     const updated = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`
-        SELECT id FROM public.pos_register_sessions
+        SELECT id FROM pos_register_sessions
         WHERE id = ${regSessionId} AND company_id = ${companyId}
         FOR UPDATE
       `
@@ -1004,7 +1004,7 @@ export class PosRegisterService {
 
     const saved = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`
-        SELECT id FROM public.pos_register_sessions
+        SELECT id FROM pos_register_sessions
         WHERE id = ${regSessionId} AND company_id = ${companyId}
         FOR UPDATE
       `

@@ -484,7 +484,7 @@ export class RefundService {
         >`
           SELECT id, inventory_item_id, unit_of_measure_id, quantity, returned_quantity,
                  unit_price, discount_amount, tax_amount, line_total
-          FROM public.sales_invoice_lines
+          FROM sales_invoice_lines
           WHERE sales_invoice_id = ${invoiceIdBig}
           ORDER BY id ASC
           FOR UPDATE
@@ -1160,7 +1160,7 @@ export class RefundService {
         !isLinkedToSalesReturn(existing)
       ) {
         await tx.$queryRaw`
-          SELECT id FROM public.sales_invoice_lines
+          SELECT id FROM sales_invoice_lines
           WHERE sales_invoice_id = ${existing.salesInvoiceId}
           FOR UPDATE
         `;
@@ -1780,7 +1780,7 @@ export class RefundService {
         !isLinkedToSalesReturn(request)
       ) {
         await tx.$queryRaw`
-          SELECT id FROM public.sales_invoice_lines
+          SELECT id FROM sales_invoice_lines
           WHERE sales_invoice_id = ${request.salesInvoiceId}
           FOR UPDATE
         `;

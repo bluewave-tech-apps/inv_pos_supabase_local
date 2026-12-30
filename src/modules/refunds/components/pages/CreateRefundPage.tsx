@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import i18n from '@/lib/i18n'
 import { useTranslation } from 'react-i18next'
 import Decimal from 'decimal.js'
 import {
@@ -114,7 +115,10 @@ const CreateRefundFormSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['overrideReason'],
-        message: 'Override justification is required when Policy Override is enabled.',
+        message: i18n.t(
+          'refunds:errors.overrideRequiredZod',
+          'Override justification is required when Policy Override is enabled.',
+        ),
       })
     }
   })
@@ -471,7 +475,7 @@ export function CreateRefundPage() {
         reset()
         void navigate({ to: '/refunds/$refundId', params: { refundId: created.id } })
       } catch (err) {
-        setSubmitError(err instanceof Error ? err.message : 'Failed to create refund')
+        setSubmitError(err instanceof Error ? err.message : t('errors.createFailed', 'Failed to create refund'))
       }
       return
     }
@@ -561,7 +565,7 @@ export function CreateRefundPage() {
         <div className="flex items-center gap-3">
           <Button asChild variant="outline" size="sm">
             <Link to="/refunds">
-              <ArrowLeft className="h-4 w-4 me-1.5" />
+              <ArrowLeft className="h-4 w-4 me-1.5 rtl:rotate-180" />
               {t('actions.backToList', 'Back to Refunds')}
             </Link>
           </Button>
@@ -664,13 +668,15 @@ export function CreateRefundPage() {
                 <Alert variant="destructive">
                   <AlertTriangle className="h-4 w-4" />
                   <AlertDescription>
-                    {lookupError instanceof Error ? lookupError.message : 'Invoice not found'}
+                    {lookupError instanceof Error
+                      ? lookupError.message
+                      : t('errors.invoiceNotFound', 'Invoice not found')}
                   </AlertDescription>
                 </Alert>
               )}
 
               {invoice && (
-                <div className="rounded-lg border border-slate-200 dark:border-[#222d42] bg-slate-50/70 dark:bg-[#0b0e14]/70 p-3 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                <div className="rounded-lg border border-border bg-surface-subtle/70 p-3 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
                   <div>
                     <span className="text-muted-foreground block">
                       {t('fields.invoiceNumber', 'Original Invoice')}
@@ -815,7 +821,7 @@ export function CreateRefundPage() {
                   {manualLines.map((ml, index) => (
                     <div
                       key={ml.id}
-                      className="rounded-lg border border-slate-200 dark:border-[#222d42] p-3 space-y-3"
+                      className="rounded-lg border border-border p-3 space-y-3"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-muted-foreground">

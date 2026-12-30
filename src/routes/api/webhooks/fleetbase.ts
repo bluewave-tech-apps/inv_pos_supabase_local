@@ -36,14 +36,20 @@ export const Route = createFileRoute('/api/webhooks/fleetbase')({
             },
           });
         } catch (err: any) {
+          const message = err?.message || 'Failed to process Fleetbase webhook';
+          const isAuthError =
+            typeof message === 'string' &&
+            (message.startsWith('UNAUTHORIZED_WEBHOOK:') ||
+              message.toLowerCase().includes('signature'));
           return new Response(
             JSON.stringify({
-              error: err?.message || 'Failed to process Fleetbase webhook',
+              error: message,
             }),
             {
-              status: 400,
+              status: isAuthError ? 401 : 400,
               headers: {
                 'Content-Type': 'application/json',
+                'Cache-Control': 'no-store, no-cache, must-revalidate, private',
                 ...defaultSecurityHeaders,
               },
             }

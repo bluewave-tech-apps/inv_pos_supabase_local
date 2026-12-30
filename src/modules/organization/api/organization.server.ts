@@ -1,6 +1,10 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { OrganizationService } from '../services/organization.service'
+import {
+  AuthGuardError,
+  requireAuthenticatedContext,
+} from '@/modules/auth/services/request-guard.server'
 import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server'
 import {
   upsertCompanySchema,
@@ -18,21 +22,39 @@ export const createCompanyWithActivitiesServerFn = createServerFn({ method: 'POS
     return OrganizationService.createCompanyWithActivities(data)
   })
 
+export const getCurrentCompanyProfileServerFn = createServerFn({ method: 'GET' })
+  .handler(async () => {
+    const auth = await requireAuthenticatedContext({
+      requiredPermission: 'organization.company.view',
+    })
+    return OrganizationService.getCompanyProfileForContext(auth.companyId)
+  })
+
 export const upsertCompanyServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => upsertCompanySchema.parse(data))
   .handler(async ({ data }) => {
-    return OrganizationService.upsertCompany(data)
+    const auth = await requireAuthenticatedContext({
+      requiredPermission: data.id ? 'organization.company.update' : 'organization.company.create',
+    })
+    return OrganizationService.saveCompanyProfile(data, {
+      actorEmployeeId: auth.employeeId > 0n ? auth.employeeId : null,
+      expectedCompanyId: data.id ? auth.companyId : undefined,
+    })
   })
 
 export const getCompanyProfileServerFn = createServerFn({ method: 'GET' })
   .validator((codeOrId: unknown) => String(codeOrId))
   .handler(async ({ data }) => {
-    return OrganizationService.getCompany(data)
+    await requireAuthenticatedContext({
+      requiredPermission: 'organization.company.view',
+    })
+    return OrganizationService.getCompanyDTO(data)
   })
 
 export const getActiveCompanyServerFn = createServerFn({ method: 'GET' })
   .handler(async () => {
-    return OrganizationService.getActiveCompany()
+    const auth = await requireAuthenticatedContext()
+    return OrganizationService.getActiveCompany(auth.companyId)
   })
 
 export const createBranchServerFn = createServerFn({ method: 'POST' })
@@ -140,10 +162,21 @@ export const createBranchTypeServerFn = createServerFn({ method: 'POST' })
     return OrganizationService.createBranchType(data)
   })
 
+const numericIdSchema = z.string().regex(/^\d+$/, 'Invalid numeric identifier')
+
 export const listBranchesServerFn = createServerFn({ method: 'GET' })
-  .validator((companyId: unknown) => (companyId ? String(companyId) : undefined))
+  .validator((companyId: unknown) => {
+    if (companyId === undefined || companyId === null || companyId === '') return undefined
+    return numericIdSchema.parse(String(companyId))
+  })
   .handler(async ({ data }) => {
-    return OrganizationService.listBranches(data)
+    const ctx = await requireAuthenticatedContext()
+    const isSystemAdmin = ctx.tenantContext.userType === 'system_admin'
+    if (!isSystemAdmin && data && BigInt(data) !== ctx.companyId) {
+      throw new AuthGuardError('FORBIDDEN: Cross-tenant branch access denied.', 403, 'FORBIDDEN')
+    }
+    const targetCompanyId = isSystemAdmin ? data : ctx.companyId.toString()
+    return OrganizationService.listBranches(targetCompanyId)
   })
 
 export const listDepartmentsServerFn = createServerFn({ method: 'GET' })
@@ -172,24 +205,33 @@ export const listCompanyActivitiesServerFn = createServerFn({ method: 'GET' })
 
 export const listCompaniesServerFn = createServerFn({ method: 'GET' })
   .handler(async () => {
-    return OrganizationService.listCompanies()
+    const ctx = await requireAuthenticatedContext()
+    const isSystemAdmin = ctx.tenantContext.userType === 'system_admin'
+    return OrganizationService.listCompanies(isSystemAdmin ? undefined : ctx.companyId)
   })
 
 export const getCompanyRelatedUsersServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) =>
     z
       .object({
-        companyId: z.string(),
-        search: z.string().optional(),
-        status: z.string().optional(),
-        branchId: z.string().optional(),
-        departmentId: z.string().optional(),
-        limit: z.number().optional().default(10),
-        offset: z.number().optional().default(0),
+        companyId: numericIdSchema,
+        search: z.string().max(120).optional(),
+        status: z.string().max(40).optional(),
+        branchId: z.union([z.literal('ALL'), numericIdSchema]).optional(),
+        departmentId: z.union([z.literal('ALL'), numericIdSchema]).optional(),
+        limit: z.coerce.number().int().min(1).max(100).optional().default(10),
+        offset: z.coerce.number().int().min(0).optional().default(0),
       })
       .parse(data)
   )
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['organization.company.view', 'employees.staff.view', 'system.settings.view'],
+    })
+    const isSystemAdmin = ctx.tenantContext.userType === 'system_admin'
+    if (!isSystemAdmin && BigInt(data.companyId) !== ctx.companyId) {
+      throw new AuthGuardError('FORBIDDEN: Cross-tenant employee directory access denied.', 403, 'FORBIDDEN')
+    }
     return OrganizationService.getCompanyRelatedUsers(data)
   })
 

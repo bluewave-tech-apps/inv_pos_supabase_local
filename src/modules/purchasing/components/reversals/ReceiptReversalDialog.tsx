@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -43,6 +44,7 @@ export const ReceiptReversalDialog: React.FC<ReceiptReversalDialogProps> = ({
   onSubmit,
   isSubmitting = false,
 }) => {
+  const { t } = useTranslation('purchasing');
   const [reversalReason, setReversalReason] = useState('');
   const [lineQuantities, setLineQuantities] = useState<Record<string, string>>({});
 
@@ -89,34 +91,30 @@ export const ReceiptReversalDialog: React.FC<ReceiptReversalDialogProps> = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg text-destructive">
             <RotateCcw className="h-5 w-5" />
-            Controlled Goods Receipt Reversal
+            {t('reversals.dialogTitle')}
           </DialogTitle>
           <DialogDescription>
-            Issue a formal compensating inventory reversal document. Stock balances will be
-            decremented, PO fulfillment will roll back, and an immutable inverse ledger entry will
-            be posted.
+            {t('reversals.dialogDesc')}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md text-xs text-destructive space-y-1">
             <div className="font-semibold flex items-center gap-1.5">
-              <ShieldAlert className="h-4 w-4" /> Stock Availability Verification
+              <ShieldAlert className="h-4 w-4" /> {t('reversals.availabilityTitle')}
             </div>
             <p>
-              Reversals will be rejected if current physical available stock in warehouse{' '}
-              <span className="font-bold">{receipt.warehouseName}</span> is less than the reversal
-              quantity (preventing negative inventory).
+              {t('reversals.availabilityDesc', { warehouse: receipt.warehouseName })}
             </p>
           </div>
 
           {/* Reason input */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
-              Reversal Reason (Mandatory Audit) *
+              {t('reversals.reasonLabel')}
             </label>
             <Input
-              placeholder="e.g., Wrong model delivered; returning units to vendor per RMA #412"
+              placeholder={t('reversals.reasonPlaceholder')}
               value={reversalReason}
               onChange={(e) => setReversalReason(e.target.value)}
               className="h-9 text-sm"
@@ -127,7 +125,7 @@ export const ReceiptReversalDialog: React.FC<ReceiptReversalDialogProps> = ({
           {/* Lines selection */}
           <div className="space-y-2">
             <label className="text-xs font-semibold text-foreground">
-              Select Quantities to Reverse
+              {t('reversals.selectQuantitiesLabel')}
             </label>
             <div className="max-h-60 overflow-y-auto border rounded-md divide-y">
               {receipt.lines.map((line) => {
@@ -142,7 +140,7 @@ export const ReceiptReversalDialog: React.FC<ReceiptReversalDialogProps> = ({
                     <div>
                       <div className="font-medium text-foreground">{line.productName}</div>
                       <div className="text-xs text-muted-foreground">
-                        Received: {receivedBase.toFixed(4)} Base Units
+                        {t('reversals.receivedBaseMeta', { qty: receivedBase.toFixed(4) })}
                       </div>
                     </div>
 
@@ -154,7 +152,7 @@ export const ReceiptReversalDialog: React.FC<ReceiptReversalDialogProps> = ({
                         className="h-7 text-xs text-blue-600"
                         onClick={() => handleQuantityChange(line.id, line.receivedBaseQuantity)}
                       >
-                        All
+                        {t('reversals.allBtn')}
                       </Button>
                       <Input
                         type="number"
@@ -163,7 +161,7 @@ export const ReceiptReversalDialog: React.FC<ReceiptReversalDialogProps> = ({
                         step="any"
                         value={currentVal}
                         onChange={(e) => handleQuantityChange(line.id, e.target.value)}
-                        className="h-8 w-28 text-right font-mono text-sm"
+                        className="h-8 w-28 text-end font-mono text-sm"
                       />
                     </div>
                   </div>
@@ -174,15 +172,15 @@ export const ReceiptReversalDialog: React.FC<ReceiptReversalDialogProps> = ({
 
           {/* Reversal summary */}
           <div className="flex justify-between items-center text-xs text-muted-foreground pt-1 border-t">
-            <span>Total Units to Reverse:</span>
+            <span>{t('reversals.totalToReverseLabel')}</span>
             <span className="font-mono font-bold text-foreground">
-              {totalUnitsToReverse.toFixed(4)} Base Units
+              {totalUnitsToReverse.toFixed(4)} {t('common.baseUnits')}
             </span>
           </div>
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" size="sm" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
@@ -192,7 +190,7 @@ export const ReceiptReversalDialog: React.FC<ReceiptReversalDialogProps> = ({
               className="gap-1.5"
             >
               <RotateCcw className="h-4 w-4" />
-              {isSubmitting ? 'Posting Reversal...' : 'Post Compensating Reversal'}
+              {isSubmitting ? t('reversals.posting') : t('reversals.postButton')}
             </Button>
           </DialogFooter>
         </form>

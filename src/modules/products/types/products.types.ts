@@ -77,6 +77,18 @@ export interface BrandDto {
 // PRODUCT MASTER TYPES
 // =============================================================================
 
+export interface ProductImageDto {
+  id: string
+  productId: string
+  publicUrl: string
+  fileName: string
+  mimeType: string
+  fileSizeBytes: number
+  sortOrder: number
+  isPrimary: boolean
+  createdAt: string
+}
+
 export interface ProductSummaryDto {
   id: string
   companyId: string
@@ -95,6 +107,8 @@ export interface ProductSummaryDto {
   baseUomName: string
   primarySku: string
   imageUrl?: string | null
+  galleryUrls: string[]
+  imageCount: number
   variantCount: number
   createdAt: string
   updatedAt: string
@@ -115,6 +129,7 @@ export interface ProductDetailDto extends ProductSummaryDto {
   trackBatchLot: boolean
   trackSerialNumber: boolean
   galleryUrls: string[]
+  images: ProductImageDto[]
   createdByEmployeeId?: string | null
   createdByName?: string | null
   updatedByEmployeeId?: string | null
@@ -171,6 +186,7 @@ export interface ProductVariantDto {
   variantNameAr?: string | null
   sku: string
   taxId?: string | null
+  taxAssignmentMode?: 'INHERIT' | 'OVERRIDE'
   taxName?: string | null
   taxRate?: string | null
   baseUomId?: string | null
@@ -339,4 +355,15 @@ export interface ImportExecutionSummaryDto {
   createdCount: number
   failedCount: number
   durationMs: number
+}
+
+export interface ExportCatalogResultDto {
+  csvContent: string
+  rowCount: number
+  fileName: string
+}
+
+export interface ExportCatalogCountDto {
+  rowCount: number
+  resolvedCategoryCount: number
 }

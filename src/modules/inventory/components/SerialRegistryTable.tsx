@@ -3,7 +3,8 @@
  * Feature: 006-inventory-items-tracking (US6 / T055)
  */
 
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import {
   Barcode,
   Plus,
@@ -12,14 +13,32 @@ import {
   Ban,
   AlertTriangle,
   RotateCcw,
-  ArrowRight,
   ShieldCheck,
+  Loader2,
 } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { DatePicker } from '@/components/ui/date-picker'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   Card,
   CardContent,
@@ -27,6 +46,14 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import {
   useSerialNumbersQuery,
   useRegisterSerialNumbersMutation,
@@ -46,17 +73,17 @@ export function SerialRegistryTable({
   canManageSerials = true,
 }: SerialRegistryTableProps) {
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<SerialNumberStatus | ''>('')
+  const [statusFilter, setStatusFilter] = useState<SerialNumberStatus | 'ALL'>('ALL')
   const [lookupTerm, setLookupTerm] = useState('')
 
   const { data: serials = [], isLoading } = useSerialNumbersQuery({
     inventoryItemId,
-    status: statusFilter || undefined,
+    status: statusFilter !== 'ALL' ? statusFilter : undefined,
     search: search.trim() || undefined,
   })
 
   const { data: batches = [] } = useBatchesQuery(
-    inventoryItemId ? { inventoryItemId } : undefined
+    inventoryItemId ? { inventoryItemId } : undefined,
   )
 
   const registerMutation = useRegisterSerialNumbersMutation()
@@ -71,6 +98,24 @@ export function SerialRegistryTable({
   const [warrantyEnd, setWarrantyEnd] = useState('')
   const [notes, setNotes] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
+
+  // Issue Out Dialog state (replaces browser prompt())
+  const [issueDialogTarget, setIssueDialogTarget] = useState<{
+    id: string
+    serialNumber: string
+  } | null>(null)
+  const [issueOrderRef, setIssueOrderRef] = useState('')
+
+  const batchOptions: ComboboxOption[] = useMemo(
+    () =>
+      batches.map((b) => ({
+        value: b.id,
+        label: b.batchNumber,
+        badge: b.status,
+        keywords: [b.batchNumber, b.status],
+      })),
+    [batches],
+  )
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -97,6 +142,7 @@ export function SerialRegistryTable({
         warrantyEndDate: warrantyEnd || null,
         notes: notes.trim() || null,
       })
+      toast.success(`Registered ${rawList.length} serial number(s).`)
       setBulkSerialsText('')
       setSelectedBatchId('')
       setWarrantyStart('')
@@ -107,14 +153,31 @@ export function SerialRegistryTable({
     }
   }
 
+  const handleConfirmIssueOut = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!issueDialogTarget || !issueOrderRef.trim()) return
+    try {
+      await transitionMutation.mutateAsync({
+        serialNumberId: issueDialogTarget.id,
+        targetStatus: 'ISSUED',
+        issuedToOrderReference: issueOrderRef.trim(),
+      })
+      toast.success(`Issued serial ${issueDialogTarget.serialNumber} to ${issueOrderRef.trim()}.`)
+      setIssueDialogTarget(null)
+      setIssueOrderRef('')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to issue serial number')
+    }
+  }
+
   const getStatusBadge = (status: SerialNumberStatus) => {
     switch (status) {
       case 'IN_STOCK':
-        return <Badge className="bg-emerald-600 text-white">IN_STOCK</Badge>
+        return <Badge variant="success">IN_STOCK</Badge>
       case 'REGISTERED':
-        return <Badge className="bg-blue-600 text-white">REGISTERED</Badge>
+        return <Badge variant="info">REGISTERED</Badge>
       case 'RESERVED':
-        return <Badge className="bg-amber-500 text-white">RESERVED</Badge>
+        return <Badge variant="warning">RESERVED</Badge>
       case 'ISSUED':
         return <Badge className="bg-purple-600 text-white">ISSUED</Badge>
       case 'RETURNED':
@@ -136,39 +199,41 @@ export function SerialRegistryTable({
             Enterprise Serial Verification &amp; Lookup
           </CardTitle>
           <CardDescription>
-            Search across company records to verify global uniqueness, warranty status, and lifecycle stage.
+            Search across company records to verify global uniqueness, warranty status, and
+            lifecycle stage.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex gap-2 max-w-md">
+          <div className="flex flex-col sm:flex-row gap-2 max-w-md">
             <Input
               placeholder="Enter exact serial number (e.g. SN-001)..."
               value={lookupTerm}
               onChange={(e) => setLookupTerm(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && executeLookup()}
+              className="h-9 text-xs"
             />
-            <Button size="sm" onClick={() => executeLookup()}>
+            <Button size="sm" onClick={() => executeLookup()} className="h-9">
               Verify
             </Button>
           </div>
 
           {lookedUpSerial && (
-            <div className="mt-3 rounded-md border bg-muted/30 p-3 text-sm flex items-center justify-between">
-              <div>
-                <span className="font-mono font-bold mr-2">{lookedUpSerial.serialNumber}</span>
-                <span className="text-muted-foreground mr-3">
+            <div className="mt-3 rounded-md border border-border bg-muted/30 p-3 text-xs flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono font-bold">{lookedUpSerial.serialNumber}</span>
+                <span className="text-muted-foreground">
                   ({lookedUpSerial.variantName} • {lookedUpSerial.sku})
                 </span>
                 {lookedUpSerial.batchNumber && (
-                  <Badge variant="outline" className="mr-2">
-                    Lot: {lookedUpSerial.batchNumber}
-                  </Badge>
+                  <Badge variant="outline">Lot: {lookedUpSerial.batchNumber}</Badge>
                 )}
                 {getStatusBadge(lookedUpSerial.status)}
               </div>
               <div className="text-xs text-muted-foreground">
                 Warranty:{' '}
-                {lookedUpSerial.warrantyEndDate ? `Ends ${lookedUpSerial.warrantyEndDate}` : 'None'}
+                {lookedUpSerial.warrantyEndDate
+                  ? `Ends ${lookedUpSerial.warrantyEndDate}`
+                  : 'None'}
               </div>
             </div>
           )}
@@ -191,55 +256,57 @@ export function SerialRegistryTable({
           <CardContent>
             <form onSubmit={handleRegister} className="space-y-4">
               {formError && (
-                <div className="rounded-md bg-destructive/10 border border-destructive/30 px-3 py-2 text-sm text-destructive flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span>{formError}</span>
-                </div>
+                <Alert variant="destructive">
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertDescription>{formError}</AlertDescription>
+                </Alert>
               )}
 
               <div className="space-y-1.5">
-                <Label>Serial Numbers (Up to 500) *</Label>
-                <textarea
+                <Label className="text-xs font-medium">Serial Numbers (Up to 500) *</Label>
+                <Textarea
                   required
                   rows={4}
                   placeholder={`SN-2026-0001\nSN-2026-0002\nSN-2026-0003`}
-                  className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="font-mono text-xs"
                   value={bulkSerialsText}
                   onChange={(e) => setBulkSerialsText(e.target.value)}
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="space-y-1.5">
-                  <Label>Associate Batch/Lot (Optional)</Label>
-                  <select
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                  <Label className="text-xs font-medium">Associate Batch/Lot (Optional)</Label>
+                  <Combobox
+                    options={batchOptions}
                     value={selectedBatchId}
-                    onChange={(e) => setSelectedBatchId(e.target.value)}
-                  >
-                    <option value="">No Batch Assigned</option>
-                    {batches.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.batchNumber} ({b.status})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setSelectedBatchId}
+                    allowClear
+                    clearLabel="No Batch Assigned"
+                    placeholder="No Batch Assigned"
+                    searchPlaceholder="Search batch number..."
+                    triggerClassName="h-9 text-xs"
+                  />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Initial State</Label>
-                  <select
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                  <Label className="text-xs font-medium">Initial State</Label>
+                  <Select
                     value={initialStatus}
-                    onChange={(e) => setInitialStatus(e.target.value as 'REGISTERED' | 'IN_STOCK')}
+                    onValueChange={(val) => setInitialStatus(val as 'REGISTERED' | 'IN_STOCK')}
                   >
-                    <option value="IN_STOCK">IN_STOCK (Ready for issue)</option>
-                    <option value="REGISTERED">REGISTERED (Draft / Pre-intake)</option>
-                  </select>
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue placeholder="Initial state" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="IN_STOCK">IN_STOCK (Ready for issue)</SelectItem>
+                      <SelectItem value="REGISTERED">REGISTERED (Draft / Pre-intake)</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Warranty Start Date</Label>
+                  <Label className="text-xs font-medium">Warranty Start Date</Label>
                   <DatePicker
                     value={warrantyStart}
                     onChange={setWarrantyStart}
@@ -249,7 +316,7 @@ export function SerialRegistryTable({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Warranty End Date</Label>
+                  <Label className="text-xs font-medium">Warranty End Date</Label>
                   <DatePicker
                     value={warrantyEnd}
                     onChange={setWarrantyEnd}
@@ -260,16 +327,24 @@ export function SerialRegistryTable({
               </div>
 
               <div className="space-y-1.5">
-                <Label>Registration Notes</Label>
+                <Label className="text-xs font-medium">Registration Notes</Label>
                 <Input
                   placeholder="e.g. Scanned during PO-9801 receipt"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
+                  className="h-9 text-xs"
                 />
               </div>
 
               <div className="flex justify-end">
-                <Button type="submit" disabled={registerMutation.isPending}>
+                <Button
+                  type="submit"
+                  disabled={registerMutation.isPending}
+                  className="w-full sm:w-auto"
+                >
+                  {registerMutation.isPending && (
+                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                  )}
                   {registerMutation.isPending ? 'Registering...' : 'Register Serial Numbers'}
                 </Button>
               </div>
@@ -292,226 +367,281 @@ export function SerialRegistryTable({
               </CardDescription>
             </div>
 
-            <div className="flex items-center gap-2">
-              <div className="relative w-56">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <div className="relative w-full sm:w-56">
                 <Search className="h-4 w-4 absolute left-2.5 top-2.5 text-muted-foreground" />
                 <Input
                   placeholder="Search serial or order..."
-                  className="pl-8 h-9"
+                  className="pl-8 h-9 text-xs"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </div>
 
-              <select
-                className="flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as SerialNumberStatus | '')}
-              >
-                <option value="">All Statuses</option>
-                <option value="REGISTERED">REGISTERED</option>
-                <option value="IN_STOCK">IN_STOCK</option>
-                <option value="RESERVED">RESERVED</option>
-                <option value="ISSUED">ISSUED</option>
-                <option value="RETURNED">RETURNED</option>
-                <option value="DEFECTIVE">DEFECTIVE</option>
-              </select>
+              <div className="w-full sm:w-40">
+                <Select
+                  value={statusFilter}
+                  onValueChange={(val) => setStatusFilter(val as SerialNumberStatus | 'ALL')}
+                >
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="All Statuses" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">All Statuses</SelectItem>
+                    <SelectItem value="REGISTERED">REGISTERED</SelectItem>
+                    <SelectItem value="IN_STOCK">IN_STOCK</SelectItem>
+                    <SelectItem value="RESERVED">RESERVED</SelectItem>
+                    <SelectItem value="ISSUED">ISSUED</SelectItem>
+                    <SelectItem value="RETURNED">RETURNED</SelectItem>
+                    <SelectItem value="DEFECTIVE">DEFECTIVE</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           {isLoading ? (
-            <div className="py-6 text-sm text-muted-foreground">Loading serial numbers...</div>
+            <div className="p-6 text-xs text-muted-foreground">Loading serial numbers...</div>
           ) : serials.length === 0 ? (
-            <div className="py-8 text-center text-sm text-muted-foreground border rounded-md">
+            <div className="p-8 text-center text-xs text-muted-foreground">
               No serial numbers found.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left text-muted-foreground">
-                    <th className="py-2 pr-4">Serial Number</th>
-                    {!inventoryItemId && <th className="py-2 pr-4">Item / SKU</th>}
-                    <th className="py-2 pr-4">Batch Lot</th>
-                    <th className="py-2 pr-4">Status</th>
-                    <th className="py-2 pr-4">Issue Eligibility</th>
-                    <th className="py-2 pr-4">Order Ref / Notes</th>
-                    {canManageSerials && <th className="py-2 text-right">Lifecycle Action</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {serials.map((s) => (
-                    <tr key={s.id}>
-                      <td className="py-2.5 pr-4 font-mono font-medium">{s.serialNumber}</td>
-                      {!inventoryItemId && (
-                        <td className="py-2.5 pr-4">
-                          <div className="font-medium">{s.variantName}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {s.inventoryCode} • {s.sku}
-                          </div>
-                        </td>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Serial Number</TableHead>
+                  {!inventoryItemId && <TableHead>Item / SKU</TableHead>}
+                  <TableHead>Batch Lot</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Issue Eligibility</TableHead>
+                  <TableHead>Order Ref / Notes</TableHead>
+                  {canManageSerials && <TableHead className="text-right">Lifecycle Action</TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {serials.map((s) => (
+                  <TableRow key={s.id}>
+                    <TableCell className="font-mono font-medium text-xs">
+                      {s.serialNumber}
+                    </TableCell>
+                    {!inventoryItemId && (
+                      <TableCell>
+                        <div className="font-medium text-xs">{s.variantName}</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {s.inventoryCode} • {s.sku}
+                        </div>
+                      </TableCell>
+                    )}
+                    <TableCell className="font-mono text-xs">
+                      {s.batchNumber ? s.batchNumber : <span className="text-muted-foreground">—</span>}
+                    </TableCell>
+                    <TableCell>{getStatusBadge(s.status)}</TableCell>
+                    <TableCell>
+                      {s.isAvailableForIssue ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Ready for Issue
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                          <Ban className="h-3.5 w-3.5" /> Not Issuable ({s.status})
+                        </span>
                       )}
-                      <td className="py-2.5 pr-4 font-mono text-xs">
-                        {s.batchNumber ? s.batchNumber : <span className="text-muted-foreground">—</span>}
-                      </td>
-                      <td className="py-2.5 pr-4">{getStatusBadge(s.status)}</td>
-                      <td className="py-2.5 pr-4">
-                        {s.isAvailableForIssue ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Ready for Issue
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                            <Ban className="h-3.5 w-3.5" /> Not Issuable ({s.status})
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 pr-4 text-xs">
-                        {s.issuedToOrderReference && (
-                          <span className="font-semibold text-primary block">
-                            Ref: {s.issuedToOrderReference}
-                          </span>
-                        )}
-                        <span className="text-muted-foreground">{s.notes ?? '—'}</span>
-                      </td>
-                      {canManageSerials && (
-                        <td className="py-2.5 text-right space-x-1">
-                          {s.status === 'REGISTERED' && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                transitionMutation.mutate({
-                                  serialNumberId: s.id,
-                                  targetStatus: 'IN_STOCK',
-                                  notes: 'Received into stock',
-                                })
-                              }
-                            >
-                              Receive to Stock
-                            </Button>
-                          )}
-                          {s.status === 'IN_STOCK' && (
-                            <>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() =>
-                                  transitionMutation.mutate({
-                                    serialNumberId: s.id,
-                                    targetStatus: 'RESERVED',
-                                    notes: 'Reserved for order pick',
-                                  })
-                                }
-                              >
-                                Reserve
-                              </Button>
-                              <Button
-                                variant="destructive"
-                                size="sm"
-                                onClick={() =>
-                                  transitionMutation.mutate({
-                                    serialNumberId: s.id,
-                                    targetStatus: 'DEFECTIVE',
-                                    notes: 'Marked defective during inspection',
-                                  })
-                                }
-                              >
-                                Defective
-                              </Button>
-                            </>
-                          )}
-                          {s.status === 'RESERVED' && (
-                            <>
-                              <Button
-                                variant="default"
-                                size="sm"
-                                onClick={() => {
-                                  const ref = prompt('Enter Order Reference:')
-                                  if (ref) {
-                                    transitionMutation.mutate({
-                                      serialNumberId: s.id,
-                                      targetStatus: 'ISSUED',
-                                      issuedToOrderReference: ref,
-                                    })
-                                  }
-                                }}
-                              >
-                                Issue Out
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() =>
-                                  transitionMutation.mutate({
-                                    serialNumberId: s.id,
-                                    targetStatus: 'IN_STOCK',
-                                    notes: 'Cancelled reservation',
-                                  })
-                                }
-                              >
-                                Unreserve
-                              </Button>
-                            </>
-                          )}
-                          {s.status === 'ISSUED' && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                transitionMutation.mutate({
-                                  serialNumberId: s.id,
-                                  targetStatus: 'RETURNED',
-                                  notes: 'Customer RMA return',
-                                })
-                              }
-                            >
-                              <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                              Return
-                            </Button>
-                          )}
-                          {s.status === 'RETURNED' && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                transitionMutation.mutate({
-                                  serialNumberId: s.id,
-                                  targetStatus: 'IN_STOCK',
-                                  notes: 'Restocked after return inspection',
-                                })
-                              }
-                            >
-                              Restock
-                            </Button>
-                          )}
-                          {s.status === 'DEFECTIVE' && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                transitionMutation.mutate({
-                                  serialNumberId: s.id,
-                                  targetStatus: 'IN_STOCK',
-                                  notes: 'Repaired and recalibrated',
-                                })
-                              }
-                            >
-                              Repair / Restock
-                            </Button>
-                          )}
-                        </td>
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      {s.issuedToOrderReference && (
+                        <span className="font-semibold text-primary block">
+                          Ref: {s.issuedToOrderReference}
+                        </span>
                       )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      <span className="text-muted-foreground">{s.notes ?? '—'}</span>
+                    </TableCell>
+                    {canManageSerials && (
+                      <TableCell className="text-right space-x-1 whitespace-nowrap">
+                        {s.status === 'REGISTERED' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              transitionMutation.mutate({
+                                serialNumberId: s.id,
+                                targetStatus: 'IN_STOCK',
+                                notes: 'Received into stock',
+                              })
+                            }
+                          >
+                            Receive to Stock
+                          </Button>
+                        )}
+                        {s.status === 'IN_STOCK' && (
+                          <>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                transitionMutation.mutate({
+                                  serialNumberId: s.id,
+                                  targetStatus: 'RESERVED',
+                                  notes: 'Reserved for order pick',
+                                })
+                              }
+                            >
+                              Reserve
+                            </Button>
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              onClick={() =>
+                                transitionMutation.mutate({
+                                  serialNumberId: s.id,
+                                  targetStatus: 'DEFECTIVE',
+                                  notes: 'Marked defective during inspection',
+                                })
+                              }
+                            >
+                              Defective
+                            </Button>
+                          </>
+                        )}
+                        {s.status === 'RESERVED' && (
+                          <>
+                            <Button
+                              variant="default"
+                              size="sm"
+                              onClick={() => {
+                                setIssueOrderRef('')
+                                setIssueDialogTarget({ id: s.id, serialNumber: s.serialNumber })
+                              }}
+                            >
+                              Issue Out
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                transitionMutation.mutate({
+                                  serialNumberId: s.id,
+                                  targetStatus: 'IN_STOCK',
+                                  notes: 'Cancelled reservation',
+                                })
+                              }
+                            >
+                              Unreserve
+                            </Button>
+                          </>
+                        )}
+                        {s.status === 'ISSUED' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              transitionMutation.mutate({
+                                serialNumberId: s.id,
+                                targetStatus: 'RETURNED',
+                                notes: 'Customer RMA return',
+                              })
+                            }
+                          >
+                            <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                            Return
+                          </Button>
+                        )}
+                        {s.status === 'RETURNED' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              transitionMutation.mutate({
+                                serialNumberId: s.id,
+                                targetStatus: 'IN_STOCK',
+                                notes: 'Restocked after return inspection',
+                              })
+                            }
+                          >
+                            Restock
+                          </Button>
+                        )}
+                        {s.status === 'DEFECTIVE' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              transitionMutation.mutate({
+                                serialNumberId: s.id,
+                                targetStatus: 'IN_STOCK',
+                                notes: 'Repaired and recalibrated',
+                              })
+                            }
+                          >
+                            Repair / Restock
+                          </Button>
+                        )}
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>
+
+      {/* Issue Serial Dialog (replaces browser prompt()) */}
+      <Dialog
+        open={Boolean(issueDialogTarget)}
+        onOpenChange={(open) => !open && !transitionMutation.isPending && setIssueDialogTarget(null)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <form onSubmit={handleConfirmIssueOut} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>Issue Serial Number</DialogTitle>
+              <DialogDescription>
+                Enter the sales order or dispatch reference for serial{' '}
+                <span className="font-mono font-semibold text-foreground">
+                  {issueDialogTarget?.serialNumber}
+                </span>
+                .
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="issue-order-ref" className="text-xs font-medium">
+                Order Reference <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="issue-order-ref"
+                required
+                placeholder="e.g. SO-2026-0142"
+                value={issueOrderRef}
+                onChange={(e) => setIssueOrderRef(e.target.value)}
+                className="h-9 text-xs"
+                autoFocus
+              />
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIssueDialogTarget(null)}
+                disabled={transitionMutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={transitionMutation.isPending || !issueOrderRef.trim()}
+              >
+                {transitionMutation.isPending && (
+                  <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                )}
+                Confirm Issue
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
-

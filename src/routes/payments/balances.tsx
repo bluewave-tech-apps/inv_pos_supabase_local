@@ -45,7 +45,7 @@ function CustomerBalancesPage() {
             <h1 className="text-2xl font-bold text-slate-900">
               Customer Aging & Balance Reconciliation
             </h1>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted-foreground">
               Real-time 0–30, 31–60, 61–90, and &gt;90 day receivable buckets vs. ledger balances
             </p>
           </div>

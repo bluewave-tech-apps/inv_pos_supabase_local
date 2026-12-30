@@ -17,7 +17,7 @@ function fmt6(val: DecimalLike | null | undefined): string {
   return new Decimal(val.toString()).toFixed(6)
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: Prisma RefundRequest include graph varies by caller
 export function mapRefundToDto(record: any): RefundRequestDTO {
   return {
     id: record.id.toString(),

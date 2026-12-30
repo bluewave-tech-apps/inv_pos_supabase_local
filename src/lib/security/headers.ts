@@ -2,7 +2,11 @@
  * Security headers configuration for TanStack Start SSR & API responses
  */
 
-function addOriginWithWebsocket(origins: Set<string>, rawUrl: string | undefined): void {
+function addOriginWithWebsocket(
+  origins: Set<string>,
+  rawUrl: string | undefined,
+  isProduction: boolean,
+): void {
   if (!rawUrl) return
   const trimmed = rawUrl.trim()
   if (!trimmed) return
@@ -10,38 +14,60 @@ function addOriginWithWebsocket(origins: Set<string>, rawUrl: string | undefined
   try {
     const parsed = new URL(trimmed)
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      if (isProduction && parsed.protocol === 'http:') return
       origins.add(parsed.origin)
       const wsProtocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:'
       origins.add(`${wsProtocol}//${parsed.host}`)
     } else if (parsed.protocol === 'ws:' || parsed.protocol === 'wss:') {
+      if (isProduction && parsed.protocol === 'ws:') return
       origins.add(parsed.origin)
     }
   } catch {
-    // Allow literal CSP tokens like 'self' or wildcard host patterns if valid non-whitespace
-    if (!/\s/.test(trimmed)) {
+    // Allow literal CSP tokens like 'self' or wildcard host patterns if free of whitespace/delimiters
+    if (!/[\s;'"]/.test(trimmed)) {
       origins.add(trimmed)
     }
   }
 }
 
 export function resolveConnectSrcOrigins(
-  env: Record<string, string | undefined> = typeof process !== 'undefined'
-    ? process.env
-    : {},
+  env?: Record<string, string | undefined>,
 ): string[] {
-  const origins = new Set<string>(["'self'", 'https://*.supabase.co', 'wss://*.supabase.co'])
+  const usedDefaultEnv = env === undefined
+  const activeEnv = env ?? (typeof process !== 'undefined' ? process.env : {})
+  const isProduction = activeEnv.NODE_ENV === 'production'
+  const origins = new Set<string>([
+    "'self'",
+    'https://*.supabase.co',
+    'wss://*.supabase.co',
+    'https://maps.googleapis.com',
+    'https://places.googleapis.com',
+    'https://maps.gstatic.com',
+  ])
 
-  if (env.NODE_ENV !== 'production') {
+  if (!isProduction) {
     origins.add('http://localhost:8001')
     origins.add('ws://localhost:8001')
   }
 
-  addOriginWithWebsocket(origins, env.VITE_SUPABASE_URL)
-  addOriginWithWebsocket(origins, env.SUPABASE_URL)
+  addOriginWithWebsocket(origins, activeEnv.VITE_SUPABASE_URL, isProduction)
+  addOriginWithWebsocket(origins, activeEnv.SUPABASE_URL, isProduction)
 
-  if (env.CSP_EXTRA_CONNECT_SRC) {
-    for (const token of env.CSP_EXTRA_CONNECT_SRC.split(/[\s,]+/)) {
-      addOriginWithWebsocket(origins, token)
+  if (usedDefaultEnv && !activeEnv.VITE_SUPABASE_URL && !activeEnv.SUPABASE_URL) {
+    const buildTimeViteSupabaseUrl =
+      typeof import.meta !== 'undefined'
+        ? (
+            import.meta as unknown as {
+              env?: Record<string, string | undefined>
+            }
+          ).env?.VITE_SUPABASE_URL
+        : undefined
+    addOriginWithWebsocket(origins, buildTimeViteSupabaseUrl, isProduction)
+  }
+
+  if (activeEnv.CSP_EXTRA_CONNECT_SRC) {
+    for (const token of activeEnv.CSP_EXTRA_CONNECT_SRC.split(/[\s,]+/)) {
+      addOriginWithWebsocket(origins, token, isProduction)
     }
   }
 
@@ -56,11 +82,14 @@ export function buildContentSecurityPolicy(
   const connectSrc = resolveConnectSrcOrigins(env).join(' ')
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-    "style-src 'self' 'unsafe-inline'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+    "script-src 'self' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: https: blob:",
-    "font-src 'self' data:",
-    "worker-src 'self'",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "worker-src 'self' blob:",
     "manifest-src 'self'",
     `connect-src ${connectSrc}`,
     "frame-ancestors 'none'",
@@ -74,9 +103,12 @@ export const defaultSecurityHeaders: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
   // Referrer control
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  // Permissions Policy (camera allowed for self to enable in-browser POS barcode scanner)
+  // Cross-origin process & resource isolation
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  // Permissions Policy (camera & geolocation allowed for self to enable POS barcode scanner and map picker)
   'Permissions-Policy':
-    'camera=(self), microphone=(), geolocation=(), browsing-topics=()',
+    'camera=(self), microphone=(), geolocation=(self), browsing-topics=()',
   // Content Security Policy (PWA-ready: allows same-origin Service Worker & Web App Manifest)
   'Content-Security-Policy': buildContentSecurityPolicy(),
 }
@@ -128,7 +160,7 @@ export function applyPwaCacheHeaders(pathname: string, headers: Headers): Header
     if (!headers.has('Cache-Control')) {
       headers.set('Cache-Control', 'public, max-age=31536000, immutable')
     }
-  } else if (pathname.startsWith('/icons/')) {
+  } else if (pathname.startsWith('/icons/') || pathname === '/favicon.ico') {
     if (!headers.has('Cache-Control')) {
       headers.set('Cache-Control', 'public, max-age=86400')
     }

@@ -68,7 +68,7 @@ export function CustomerContactsTab({ customerId }: { customerId: string }) {
         <h3 className="text-sm font-semibold">Business Contacts</h3>
         <PermissionGate permission="customers.contacts.manage">
           <Button size="sm" onClick={() => setShowAdd((v) => !v)}>
-            <Plus className="h-4 w-4 mr-1" />
+            <Plus className="h-4 w-4 me-1" aria-hidden="true" />
             {showAdd ? 'Close' : 'Add Contact'}
           </Button>
         </PermissionGate>
@@ -154,13 +154,15 @@ export function CustomerContactsTab({ customerId }: { customerId: string }) {
                           })
                         }
                       >
-                        <Star className="h-3 w-3 mr-1" /> Primary
+                        <Star className="h-3 w-3 me-1" aria-hidden="true" /> Primary
                       </Button>
                     )}
                     <Button
                       size="sm"
                       variant="ghost"
                       className="h-7 text-xs text-destructive"
+                      aria-label={`Deactivate ${c.contactName}`}
+                      title={`Deactivate ${c.contactName}`}
                       onClick={() =>
                         updateMutation.mutate({
                           contactId: c.id,
@@ -168,7 +170,7 @@ export function CustomerContactsTab({ customerId }: { customerId: string }) {
                         })
                       }
                     >
-                      <UserX className="h-3 w-3" />
+                      <UserX className="h-3 w-3" aria-hidden="true" />
                     </Button>
                   </div>
                 </PermissionGate>

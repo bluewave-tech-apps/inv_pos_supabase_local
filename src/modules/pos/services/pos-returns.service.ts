@@ -1184,16 +1184,16 @@ export class PosReturnsService {
       posSessionId: bigint
       registerSessionId: bigint | null
       actorId: bigint
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // biome-ignore lint/suspicious/noExplicitAny: Prisma invoice payload shape varies across return flows
       invoice: any
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // biome-ignore lint/suspicious/noExplicitAny: Validated return payload forwarded from route handler
       validated: any
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // biome-ignore lint/suspicious/noExplicitAny: Serialized return DTO shape
       retDto: any
       status: 'PENDING_APPROVAL' | 'COMPLETED'
       isExchange: boolean
       approvedById: bigint | null
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // biome-ignore lint/suspicious/noExplicitAny: Optional exchange result payload
       exchangeResult: any
     },
   ) {
@@ -1281,9 +1281,8 @@ export class PosReturnsService {
     });
 
     for (const lineInput of params.validated.lines) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const invLine = params.invoice.lines.find(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // biome-ignore lint/suspicious/noExplicitAny: Untyped Prisma invoice line entry
         (l: any) => l.id.toString() === lineInput.salesInvoiceLineId,
       );
       if (!invLine?.inventoryItem?.productVariant) continue;

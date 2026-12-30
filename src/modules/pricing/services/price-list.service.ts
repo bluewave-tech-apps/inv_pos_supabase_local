@@ -8,6 +8,7 @@ import { prisma } from '@/lib/db/prisma'
 import { PricingAuditService } from './pricing-audit.service'
 import type {
   PriceListDTO,
+  PriceListDisableImpactDTO,
   PriceListType,
   PriceListStatus,
 } from '../types/pricing.types'
@@ -162,6 +163,138 @@ export class PriceListService {
   }
 
   /**
+   * Assess impact of disabling (or archiving) a Master Price List.
+   * Blocks disabling the company default fallback price list and counts active references.
+   */
+  static async getDisableImpact(id: string | bigint): Promise<PriceListDisableImpactDTO> {
+    const p = prisma as any
+    const priceListIdBigInt = BigInt(id)
+
+    const priceList = await p.priceList.findUnique({
+      where: { id: priceListIdBigInt },
+      select: {
+        id: true,
+        companyId: true,
+        code: true,
+        name: true,
+        status: true,
+        isDefault: true,
+      },
+    })
+
+    if (!priceList) {
+      throw new Error(`PRICE_LIST_NOT_FOUND: Price list with ID ${id} was not found.`)
+    }
+
+    const [defaultInSettings, activeAssignments, posTerminalDefaultsCount, customerGroupDefaultsCount] =
+      await Promise.all([
+        p.pricingSetting?.findFirst?.({
+          where: { companyId: priceList.companyId, defaultPriceListId: priceList.id },
+          select: { id: true },
+        }) ?? Promise.resolve(null),
+        p.priceListAssignment.findMany({
+          where: { priceListId: priceList.id, isActive: true },
+          select: { id: true, scopeType: true, salesChannelId: true },
+        }),
+        prisma.posTerminal?.count
+          ? prisma.posTerminal.count({
+              where: {
+                companyId: priceList.companyId,
+                deletedAt: null,
+                defaultPriceListId: priceList.id,
+              },
+            })
+          : Promise.resolve(0),
+        prisma.customerGroup?.count
+          ? prisma.customerGroup.count({
+              where: {
+                companyId: priceList.companyId,
+                isActive: true,
+                defaultPriceListId: priceList.id,
+              },
+            })
+          : Promise.resolve(0),
+      ])
+
+    const activeChannelAssignmentsCount = activeAssignments.filter(
+      (a: any) => a.scopeType === 'SALES_CHANNEL' || Boolean(a.salesChannelId)
+    ).length
+    const activeOtherAssignmentsCount = activeAssignments.length - activeChannelAssignmentsCount
+    const isCompanyDefault = Boolean(defaultInSettings) || Boolean(priceList.isDefault)
+    const totalActiveReferences =
+      activeAssignments.length + posTerminalDefaultsCount + customerGroupDefaultsCount
+
+    return {
+      priceListId: priceList.id.toString(),
+      code: priceList.code,
+      name: priceList.name,
+      status: priceList.status as PriceListStatus,
+      isCompanyDefault,
+      activeChannelAssignmentsCount,
+      activeOtherAssignmentsCount,
+      posTerminalDefaultsCount,
+      customerGroupDefaultsCount,
+      totalActiveReferences,
+      canDisable: !isCompanyDefault,
+      blockReason: isCompanyDefault
+        ? 'This price list is designated as the company default price list. Reassign the company default before disabling it.'
+        : null,
+    }
+  }
+
+  /**
+   * Disable (deactivate) a Master Price List (ACTIVE -> INACTIVE) with company-default safeguard.
+   */
+  static async deactivatePriceList(
+    id: string | bigint,
+    actorEmployeeId?: string | bigint | null
+  ): Promise<PriceListDTO> {
+    const p = prisma as any
+    const priceListIdBigInt = BigInt(id)
+    const actorEmployeeIdBigInt = actorEmployeeId ? BigInt(actorEmployeeId) : null
+
+    const impact = await this.getDisableImpact(id)
+    if (!impact.canDisable) {
+      throw new Error(
+        `CANNOT_DISABLE_COMPANY_DEFAULT: ${impact.blockReason ?? 'Company default price list cannot be disabled.'}`
+      )
+    }
+
+    if (impact.status === 'ARCHIVED') {
+      throw new Error(
+        'CANNOT_DISABLE_ARCHIVED: Archived price lists cannot be disabled. Enable it to restore ACTIVE status.'
+      )
+    }
+
+    if (impact.status === 'INACTIVE') {
+      return this.getPriceListById(id)
+    }
+
+    await p.priceList.update({
+      where: { id: priceListIdBigInt },
+      data: {
+        status: 'INACTIVE',
+        updatedByEmployeeId: actorEmployeeIdBigInt,
+      },
+    })
+
+    await PricingAuditService.logAction({
+      priceListId: priceListIdBigInt,
+      action: 'UPDATED',
+      actorEmployeeId: actorEmployeeIdBigInt,
+      notes: 'Disabled price list (status set to INACTIVE)',
+      diffPayload: {
+        previousStatus: impact.status,
+        newStatus: 'INACTIVE',
+        activeChannelAssignmentsCount: impact.activeChannelAssignmentsCount,
+        activeOtherAssignmentsCount: impact.activeOtherAssignmentsCount,
+      },
+    })
+
+    return this.getPriceListById(id)
+  }
+
+  /**
    * Archive Master Price List
    */
   static async archivePriceList(
@@ -172,7 +305,14 @@ export class PriceListService {
     const priceListIdBigInt = BigInt(id)
     const actorEmployeeIdBigInt = actorEmployeeId ? BigInt(actorEmployeeId) : null
 
-    const updated = await p.priceList.update({
+    const impact = await this.getDisableImpact(id)
+    if (!impact.canDisable) {
+      throw new Error(
+        `CANNOT_ARCHIVE_COMPANY_DEFAULT: ${impact.blockReason ?? 'Company default price list cannot be archived.'}`
+      )
+    }
+
+    await p.priceList.update({
       where: { id: priceListIdBigInt },
       data: {
         status: 'ARCHIVED',
@@ -186,6 +326,10 @@ export class PriceListService {
       action: 'UPDATED',
       actorEmployeeId: actorEmployeeIdBigInt,
       notes: 'Archived price list',
+      diffPayload: {
+        previousStatus: impact.status,
+        newStatus: 'ARCHIVED',
+      },
     })
 
     return this.getPriceListById(id)
@@ -202,6 +346,15 @@ export class PriceListService {
     const priceListIdBigInt = BigInt(id)
     const actorEmployeeIdBigInt = actorEmployeeId ? BigInt(actorEmployeeId) : null
 
+    const existing = await p.priceList.findUnique({
+      where: { id: priceListIdBigInt },
+      select: { id: true, status: true },
+    })
+
+    if (!existing) {
+      throw new Error(`PRICE_LIST_NOT_FOUND: Price list with ID ${id} was not found.`)
+    }
+
     await p.priceList.update({
       where: { id: priceListIdBigInt },
       data: {
@@ -215,7 +368,11 @@ export class PriceListService {
       priceListId: priceListIdBigInt,
       action: 'UPDATED',
       actorEmployeeId: actorEmployeeIdBigInt,
-      notes: 'Activated price list',
+      notes: 'Enabled price list (status set to ACTIVE)',
+      diffPayload: {
+        previousStatus: existing.status,
+        newStatus: 'ACTIVE',
+      },
     })
 
     return this.getPriceListById(id)
@@ -233,6 +390,13 @@ export class PriceListService {
       include: {
         versions: {
           orderBy: { versionNumber: 'desc' },
+          include: {
+            currency: { select: { id: true, code: true } },
+          },
+        },
+        assignments: {
+          where: { isActive: true },
+          select: { id: true },
         },
       },
     })
@@ -242,6 +406,7 @@ export class PriceListService {
     }
 
     const activePublished = priceList.versions.find((v: any) => v.status === 'PUBLISHED')
+    const representativeVersion = activePublished ?? priceList.versions[0] ?? null
 
     return {
       id: priceList.id.toString(),
@@ -261,6 +426,9 @@ export class PriceListService {
       versionsCount: priceList.versions.length,
       activeVersionId: activePublished ? activePublished.id.toString() : null,
       activeVersionNumber: activePublished ? activePublished.versionNumber : null,
+      currencyId: representativeVersion?.currencyId ? String(representativeVersion.currencyId) : null,
+      currencyCode: representativeVersion?.currency?.code ?? null,
+      activeAssignmentsCount: priceList.assignments?.length ?? 0,
     }
   }
 
@@ -306,6 +474,13 @@ export class PriceListService {
         include: {
           versions: {
             orderBy: { versionNumber: 'desc' },
+            include: {
+              currency: { select: { id: true, code: true } },
+            },
+          },
+          assignments: {
+            where: { isActive: true },
+            select: { id: true },
           },
         },
         orderBy: [{ isDefault: 'desc' }, { code: 'asc' }],
@@ -316,6 +491,7 @@ export class PriceListService {
 
     const items: PriceListDTO[] = records.map((pl: any) => {
       const activePublished = pl.versions.find((v: any) => v.status === 'PUBLISHED')
+      const representativeVersion = activePublished ?? pl.versions[0] ?? null
       return {
         id: pl.id.toString(),
         companyId: pl.companyId.toString(),
@@ -334,6 +510,9 @@ export class PriceListService {
         versionsCount: pl.versions.length,
         activeVersionId: activePublished ? activePublished.id.toString() : null,
         activeVersionNumber: activePublished ? activePublished.versionNumber : null,
+        currencyId: representativeVersion?.currencyId ? String(representativeVersion.currencyId) : null,
+        currencyCode: representativeVersion?.currency?.code ?? null,
+        activeAssignmentsCount: pl.assignments?.length ?? 0,
       }
     })
 

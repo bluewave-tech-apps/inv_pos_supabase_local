@@ -305,5 +305,84 @@ describe('Promotion Lifecycle, Approval Governance & Versioning', () => {
     expect(cloned.code).toBe('FLASH10_COPY')
     expect(cloned.status).toBe('DRAFT')
   })
+
+  it('allows self-approval only when allowSelfApproval is explicitly granted and records SoD bypass audit trail', async () => {
+    const promo = await promotionManagementService.createPromotion({
+      companyId: '1',
+      code: 'SODBYPASS10',
+      name: 'SoD Bypass Test Promo',
+      promotionType: 'PERCENTAGE_DISCOUNT',
+      priority: 10,
+      validFrom: '2026-01-01T00:00:00Z',
+      validTo: '2026-12-31T23:59:59Z',
+      actorEmployeeId: '11',
+    })
+    const versionId = String(mockState.versions[0].id)
+
+    await promotionApprovalService.submitVersion({
+      companyId: '1',
+      promotionId: promo.id,
+      versionId,
+      actorEmployeeId: '11',
+    })
+
+    // Default and explicit false still enforce SoD strictly
+    await expect(
+      promotionApprovalService.approveVersion({
+        companyId: '1',
+        promotionId: promo.id,
+        versionId,
+        actorEmployeeId: '11',
+      })
+    ).rejects.toThrow(/self-approve/i)
+
+    await expect(
+      promotionApprovalService.approveVersion(
+        {
+          companyId: '1',
+          promotionId: promo.id,
+          versionId,
+          actorEmployeeId: '11',
+        },
+        { allowSelfApproval: false }
+      )
+    ).rejects.toThrow(/self-approve/i)
+
+    // Explicit allowSelfApproval: true succeeds and records SoD bypass audit + outbox event
+    const approved = await promotionApprovalService.approveVersion(
+      {
+        companyId: '1',
+        promotionId: promo.id,
+        versionId,
+        actorEmployeeId: '11',
+      },
+      { allowSelfApproval: true }
+    )
+
+    expect(approved.status).toBe('APPROVED')
+    expect(approved.approvalStatus).toBe('APPROVED')
+
+    const auditEntry = mockState.auditLogs.find(
+      (a) => a.action === 'PROMOTION_APPROVED' && a.promotionVersionId === BigInt(versionId)
+    )
+    expect(auditEntry).toBeTruthy()
+    expect(auditEntry.reason).toContain('SoD Bypass Authorized')
+    expect(auditEntry.afterState).toMatchObject({
+      status: 'APPROVED',
+      approvalStatus: 'APPROVED',
+      sodBypassed: true,
+    })
+
+    const outboxEvent = mockState.outboxEvents.find(
+      (e) => e.eventType === 'promotion.approved' && e.aggregateId === versionId
+    )
+    expect(outboxEvent).toBeTruthy()
+    expect(outboxEvent.payload).toMatchObject({
+      promotionId: promo.id,
+      versionId,
+      approvedByEmployeeId: '11',
+      sodBypassed: true,
+    })
+  })
 })
 

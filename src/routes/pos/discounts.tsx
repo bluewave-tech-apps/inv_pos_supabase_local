@@ -1,7 +1,9 @@
 import React, { useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Percent } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import i18nInstance from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary'
@@ -12,8 +14,8 @@ import { usePOSCartStore, type POSCartItem } from '@/modules/pos/stores/pos-cart
 export const Route = createFileRoute('/pos/discounts')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'POS Discounts & Approvals',
-      description: 'Manage manual item discounts and supervisor override approvals.',
+      title: i18nInstance.t('pos:opsSeo.discountsTitle'),
+      description: i18nInstance.t('pos:opsSeo.discountsDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -23,6 +25,7 @@ export const Route = createFileRoute('/pos/discounts')({
 })
 
 function PosDiscountsPage() {
+  const { t } = useTranslation('pos')
   const { selectedTerminalId, selectedWarehouseId, items } = usePOSCartStore()
   const [modalItem, setModalItem] = useState<POSCartItem | null>(null)
   const [modalMode, setModalMode] = useState<'MANUAL_DISCOUNT' | 'PRICE_OVERRIDE'>('MANUAL_DISCOUNT')
@@ -34,29 +37,29 @@ function PosDiscountsPage() {
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                Terminal
+                <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+                {t('opsRoutes.nav.terminal')}
               </Link>
             </Button>
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold">
                 <Percent className="h-5 w-5 text-primary" />
-                POS Discounts & Overrides
+                {t('opsRoutes.discounts.title')}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Apply item-level discounts and verify supervisor PIN approvals when exceeding policy caps.
+                {t('opsRoutes.discounts.subtitle')}
               </p>
             </div>
           </div>
           <Button size="sm" asChild>
-            <Link to="/pos/checkout">Go to Checkout</Link>
+            <Link to="/pos/checkout">{t('opsRoutes.nav.goToCheckout')}</Link>
           </Button>
         </div>
 
         <div className="space-y-3">
           {items.length === 0 ? (
             <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-              Add items to the cart before applying discounts.
+              {t('opsRoutes.discounts.emptyCart')}
             </div>
           ) : (
             items.map((item) => (

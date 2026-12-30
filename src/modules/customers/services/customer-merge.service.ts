@@ -43,7 +43,7 @@ export class CustomerMergeService {
       const [firstId, secondId] =
         sourceId < masterId ? [sourceId, masterId] : [masterId, sourceId];
       await tx.$queryRaw`
-        SELECT id FROM public.customers
+        SELECT id FROM customers
         WHERE company_id = ${cid} AND id IN (${firstId}, ${secondId})
         ORDER BY id ASC
         FOR UPDATE

@@ -243,4 +243,36 @@ describe('Store-Warehouse Assignment: Capabilities, Priority & Lifecycles (User 
 
     expect(deactivated.isActive).toBe(false)
   })
+
+  it('should list assignable active warehouses with real branch names', async () => {
+    const warehouses = await StoreWarehousesService.listAssignableWarehouses()
+    const local = warehouses.find((w) => w.id === localWarehouseId.toString())
+    const cross = warehouses.find((w) => w.id === crossBranchWarehouseId.toString())
+
+    expect(local).toBeDefined()
+    expect(local?.branchName).toBe('Branch A')
+    expect(cross).toBeDefined()
+    expect(cross?.branchName).toBe('Branch B')
+  })
+
+  it('should reactivate a previously deactivated store-warehouse assignment', async () => {
+    const reactivated = await StoreWarehousesService.assignWarehouse(
+      {
+        storeId,
+        warehouseId: crossBranchWarehouseId.toString(),
+        canSell: true,
+        canFulfill: false,
+        canReplenish: true,
+        canReceiveReturns: true,
+        priority: 3,
+      },
+      actorEmployeeId
+    )
+
+    expect(reactivated.isActive).toBe(true)
+    expect(reactivated.approvalStatus).toBe('PENDING')
+    expect(reactivated.canFulfill).toBe(false)
+    expect(reactivated.canReplenish).toBe(true)
+    expect(reactivated.priority).toBe(3)
+  })
 })

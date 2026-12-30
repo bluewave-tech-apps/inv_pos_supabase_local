@@ -46,7 +46,7 @@ export function TimelineTab({ customerId }: { customerId: string }) {
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">Cross-Module Activity Timeline</h3>
         <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger className="w-48 h-8 text-xs">
+          <SelectTrigger className="w-48 h-8 text-xs" aria-label="Filter timeline category">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -80,7 +80,7 @@ export function TimelineTab({ customerId }: { customerId: string }) {
                   </div>
                   <p className="text-muted-foreground">{ev.description}</p>
                 </div>
-                <div className="text-right shrink-0 space-y-0.5">
+                <div className="text-start sm:text-end shrink-0 space-y-0.5">
                   {ev.amount !== null && (
                     <div className="font-mono font-semibold text-sm">
                       {Number(ev.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}

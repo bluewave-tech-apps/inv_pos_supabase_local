@@ -6,6 +6,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Dialog,
   DialogContent,
@@ -34,14 +35,14 @@ interface PosPriceOverrideDialogProps {
   currencySymbol?: string
 }
 
-const REASON_CODES = [
-  { value: 'PRICE_MATCH', label: 'Competitor Price Match' },
-  { value: 'DAMAGED_PACKAGING', label: 'Damaged Packaging / Minor Defect' },
-  { value: 'VIP_COMPENSATION', label: 'VIP Courtesy / Customer Care' },
-  { value: 'CLEARANCE_SPECIAL', label: 'Clearance / Unmarked Discount' },
-  { value: 'SUPERVISOR_DISCRETION', label: 'Supervisor Discretion' },
-  { value: 'OTHER', label: 'Other (Specify in notes)' },
-]
+const REASON_CODE_VALUES = [
+  'PRICE_MATCH',
+  'DAMAGED_PACKAGING',
+  'VIP_COMPENSATION',
+  'CLEARANCE_SPECIAL',
+  'SUPERVISOR_DISCRETION',
+  'OTHER',
+] as const
 
 export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
   item,
@@ -49,6 +50,7 @@ export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
   onOpenChange,
   currencySymbol = '$',
 }) => {
+  const { t } = useTranslation('pos')
   const updateItemPriceOverride = usePOSCartStore((s) => s.updateItemPriceOverride)
 
   const [newPrice, setNewPrice] = useState('')
@@ -72,12 +74,12 @@ export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
   const handleApply = () => {
     const priceNum = Number(newPrice)
     if (isNaN(priceNum) || priceNum < 0) {
-      setError('Please enter a valid non-negative unit price.')
+      setError(t('cartOps.priceOverride.invalidPriceError'))
       return
     }
 
     if (!reasonCode) {
-      setError('A reason code is required for manual price override.')
+      setError(t('cartOps.priceOverride.reasonRequiredError'))
       return
     }
 
@@ -95,8 +97,9 @@ export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
     onOpenChange(false)
   }
 
-  const selectedReasonLabel =
-    REASON_CODES.find((rc) => rc.value === reasonCode)?.label ?? 'Select reason'
+  const selectedReasonLabel = reasonCode
+    ? t(`cartOps.priceOverride.reasons.${reasonCode}`)
+    : t('cartOps.priceOverride.selectReason')
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -104,10 +107,11 @@ export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <Tag className="h-5 w-5 text-primary" />
-            <DialogTitle>Manual Price Override</DialogTitle>
+            <DialogTitle>{t('cartOps.priceOverride.title')}</DialogTitle>
           </div>
           <DialogDescription>
-            Override system price for <span className="font-semibold">{item.name}</span>.
+            {t('cartOps.priceOverride.descriptionPrefix')}{' '}
+            <span className="font-semibold">{item.name}</span>.
           </DialogDescription>
         </DialogHeader>
 
@@ -120,7 +124,9 @@ export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <Label className="text-xs text-muted-foreground">Original Unit Price</Label>
+              <Label className="text-xs text-muted-foreground">
+                {t('cartOps.priceOverride.originalUnitPrice')}
+              </Label>
               <div className="text-sm font-semibold mt-1.5 font-mono tabular-nums">
                 {currencySymbol}
                 {Number(item.basePrice || item.unitPrice).toFixed(2)}
@@ -128,7 +134,7 @@ export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="override-price" className="text-xs text-foreground">
-                New Unit Price ({currencySymbol.trim()})
+                {t('cartOps.priceOverride.newUnitPrice', { currency: currencySymbol.trim() })}
               </Label>
               <NumberStepperInput
                 id="override-price"
@@ -137,21 +143,23 @@ export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
                 precision={2}
                 value={newPrice}
                 onChange={setNewPrice}
-                ariaLabel="New unit price"
+                ariaLabel={t('cartOps.priceOverride.newUnitPriceAria')}
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs text-foreground">Reason Code</Label>
+            <Label className="text-xs text-foreground">
+              {t('cartOps.priceOverride.reasonCodeLabel')}
+            </Label>
             <Select value={reasonCode} onValueChange={setReasonCode}>
               <SelectTrigger>
                 <span className="truncate">{selectedReasonLabel}</span>
               </SelectTrigger>
               <SelectContent>
-                {REASON_CODES.map((rc) => (
-                  <SelectItem key={rc.value} value={rc.value}>
-                    {rc.label}
+                {REASON_CODE_VALUES.map((code) => (
+                  <SelectItem key={code} value={code}>
+                    {t(`cartOps.priceOverride.reasons.${code}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -160,11 +168,11 @@ export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
 
           <div className="space-y-1.5">
             <Label htmlFor="override-note" className="text-xs text-foreground">
-              Notes / Justification
+              {t('cartOps.priceOverride.notesLabel')}
             </Label>
             <Input
               id="override-note"
-              placeholder="e.g. Approved per store manager"
+              placeholder={t('cartOps.priceOverride.notesPlaceholder')}
               value={reasonNotes}
               onChange={(e) => setReasonNotes(e.target.value)}
             />
@@ -172,11 +180,11 @@ export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
 
           <div className="space-y-1.5">
             <Label htmlFor="supervisor-id" className="text-xs text-foreground">
-              Supervisor Employee ID / PIN (Optional)
+              {t('cartOps.priceOverride.supervisorLabel')}
             </Label>
             <Input
               id="supervisor-id"
-              placeholder="ID or badge"
+              placeholder={t('cartOps.priceOverride.supervisorPlaceholder')}
               value={supervisorCode}
               onChange={(e) => setSupervisorCode(e.target.value)}
             />
@@ -185,9 +193,9 @@ export const PosPriceOverrideDialog: React.FC<PosPriceOverrideDialogProps> = ({
 
         <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t('cartOps.priceOverride.cancel')}
           </Button>
-          <Button onClick={handleApply}>Apply Override</Button>
+          <Button onClick={handleApply}>{t('cartOps.priceOverride.apply')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

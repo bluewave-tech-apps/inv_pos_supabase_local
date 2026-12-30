@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { ArrowRightLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -31,6 +32,7 @@ export function ShiftHandoverDialog({
   eligibleOperators,
   onHandedOver,
 }: ShiftHandoverDialogProps) {
+  const { t } = useTranslation('pos')
   const queryClient = useQueryClient()
   const candidates = eligibleOperators.filter((op) => op.employeeId !== shift.employeeId)
   const [targetEmployeeId, setTargetEmployeeId] = useState(candidates[0]?.employeeId ?? '')
@@ -59,7 +61,7 @@ export function ShiftHandoverDialog({
       onOpenChange(false)
       onHandedOver?.(res)
     },
-    onError: (err) => setErrorMessage(err instanceof Error ? err.message : 'Shift handover failed.'),
+    onError: (err) => setErrorMessage(err instanceof Error ? err.message : t('cartOps.shiftHandover.handoverFailed')),
   })
 
   return (
@@ -68,11 +70,10 @@ export function ShiftHandoverDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ArrowRightLeft className="h-4 w-4 text-amber-400" />
-            Handover Cashier Shift #{shift.id}
+            {t('cartOps.shiftHandover.title', { shiftId: shift.id })}
           </DialogTitle>
           <DialogDescription>
-            Transfer active terminal &amp; register responsibility cleanly while keeping the open
-            cash drawer active.
+            {t('cartOps.shiftHandover.description')}
           </DialogDescription>
         </DialogHeader>
 
@@ -84,14 +85,14 @@ export function ShiftHandoverDialog({
           )}
 
           <div className="space-y-1.5">
-            <Label>Incoming Terminal Operator</Label>
+            <Label>{t('cartOps.shiftHandover.incomingOperatorLabel')}</Label>
             <select
               value={effectiveTargetId}
               onChange={(e) => setTargetEmployeeId(e.target.value)}
               className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
             >
               {candidates.length === 0 ? (
-                <option value="">No other assigned operators</option>
+                <option value="">{t('cartOps.shiftHandover.noOperators')}</option>
               ) : (
                 candidates.map((op) => (
                   <option key={op.employeeId} value={op.employeeId}>
@@ -103,23 +104,23 @@ export function ShiftHandoverDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label>Incoming Operator PIN</Label>
+            <Label>{t('cartOps.shiftHandover.incomingPinLabel')}</Label>
             <Input
               type="password"
               inputMode="numeric"
               maxLength={12}
               value={targetEmployeePin}
               onChange={(e) => setTargetEmployeePin(e.target.value.replace(/\D/g, '').slice(0, 12))}
-              placeholder="Enter incoming operator PIN (4-12 digits)"
+              placeholder={t('cartOps.shiftHandover.pinPlaceholder')}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label>Handover Notes</Label>
+            <Label>{t('cartOps.shiftHandover.notesLabel')}</Label>
             <Textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Mid-day cashier relief..."
+              placeholder={t('cartOps.shiftHandover.notesPlaceholder')}
               rows={2}
             />
           </div>
@@ -127,7 +128,7 @@ export function ShiftHandoverDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t('cartOps.shiftHandover.cancel')}
           </Button>
           <Button
             disabled={
@@ -135,7 +136,9 @@ export function ShiftHandoverDialog({
             }
             onClick={() => handoverMutation.mutate()}
           >
-            {handoverMutation.isPending ? 'Transferring...' : 'Complete Handover'}
+            {handoverMutation.isPending
+              ? t('cartOps.shiftHandover.transferring')
+              : t('cartOps.shiftHandover.completeButton')}
           </Button>
         </DialogFooter>
       </DialogContent>

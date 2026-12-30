@@ -24,11 +24,12 @@ import {
 export const updateTrackingPolicyServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => UpdateTrackingPolicySchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.items.update',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return updateTrackingPolicy(ctx.companyId, data, ctx.employeeId)
   })
 
@@ -42,22 +43,24 @@ export const getBatchesServerFn = createServerFn({ method: 'GET' })
 export const createBatchServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateBatchSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.batches.manage',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return createBatch(ctx.companyId, data, ctx.employeeId)
   })
 
 export const updateBatchStatusServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => UpdateBatchStatusSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.batches.manage',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return updateBatchStatus(ctx.companyId, data, ctx.employeeId)
   })
 

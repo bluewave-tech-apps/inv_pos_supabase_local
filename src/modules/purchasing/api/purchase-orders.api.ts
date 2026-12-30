@@ -8,14 +8,17 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { prisma } from '@/lib/db/prisma';
 import { getTenantContext } from '@/modules/products/api/tenant-context.server';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import { VIRTUAL_TRANSIT_WAREHOUSE_CODE } from '@/modules/transfers/services/transfer-settings.service';
 import { PurchaseOrderService } from '../services/purchase-order.service';
 import {
   CreatePurchaseOrderServerInputSchema,
+  UpdateDraftPurchaseOrderServerInputSchema,
   PurchaseOrderFilterSchema,
   SubmitPurchaseOrderRequestSchema,
   ApprovePurchaseOrderRequestSchema,
   RejectPurchaseOrderRequestSchema,
+  ReturnPurchaseOrderRequestSchema,
   RevisePurchaseOrderRequestSchema,
   ClosePurchaseOrderRequestSchema,
   ReassignPurchaseOrderWarehouseSchema,
@@ -40,12 +43,33 @@ export const createPurchaseOrderServerFn = createServerFn({ method: 'POST' })
   });
 
 /**
+ * Update an existing DRAFT Purchase Order (header and lines)
+ */
+export const updateDraftPurchaseOrderServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => UpdateDraftPurchaseOrderServerInputSchema.parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['purchasing.order.edit', 'purchasing.order.create'],
+    });
+    return await getPoService().updateDraftPurchaseOrder(
+      {
+        ...data,
+        companyId: ctx.companyId.toString(),
+      },
+      ctx.employeeId.toString()
+    );
+  });
+
+/**
  * Get single Purchase Order by ID
  */
 export const getPurchaseOrderServerFn = createServerFn({ method: 'GET' })
   .validator((id: unknown) => z.string().min(1).parse(id))
   .handler(async ({ data: id }) => {
-    return await getPoService().getPurchaseOrderById(id);
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['purchasing.order.view', 'purchasing.orders.view'],
+    });
+    return await getPoService().getPurchaseOrderById(id, ctx.companyId.toString());
   });
 
 /**
@@ -67,11 +91,14 @@ export const listPurchaseOrdersServerFn = createServerFn({ method: 'GET' })
 export const submitPurchaseOrderServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => SubmitPurchaseOrderRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['purchasing.order.create', 'purchasing.order.edit'],
+    });
     return await getPoService().submitPurchaseOrder(
       data.purchaseOrderId,
       data.comments,
-      ctx.employeeId ? ctx.employeeId.toString() : undefined
+      ctx.employeeId.toString(),
+      ctx.companyId.toString()
     );
   });
 
@@ -81,11 +108,14 @@ export const submitPurchaseOrderServerFn = createServerFn({ method: 'POST' })
 export const approvePurchaseOrderServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ApprovePurchaseOrderRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['purchasing.order.approve', 'purchasing.orders.approve'],
+    });
     return await getPoService().approvePurchaseOrder(
       data.purchaseOrderId,
       data.comments,
-      ctx.employeeId ? ctx.employeeId.toString() : undefined
+      ctx.employeeId.toString(),
+      ctx.companyId.toString()
     );
   });
 
@@ -95,11 +125,31 @@ export const approvePurchaseOrderServerFn = createServerFn({ method: 'POST' })
 export const rejectPurchaseOrderServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => RejectPurchaseOrderRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['purchasing.order.approve', 'purchasing.orders.approve'],
+    });
     return await getPoService().rejectPurchaseOrder(
       data.purchaseOrderId,
       data.rejectionReason,
-      ctx.employeeId ? ctx.employeeId.toString() : undefined
+      ctx.employeeId.toString(),
+      ctx.companyId.toString()
+    );
+  });
+
+/**
+ * Return Purchase Order for Correction (US2)
+ */
+export const returnPurchaseOrderForCorrectionServerFn = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => ReturnPurchaseOrderRequestSchema.parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['purchasing.order.approve', 'purchasing.orders.approve'],
+    });
+    return await getPoService().returnForCorrection(
+      data.purchaseOrderId,
+      data.comments,
+      ctx.employeeId.toString(),
+      ctx.companyId.toString()
     );
   });
 

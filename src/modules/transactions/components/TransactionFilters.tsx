@@ -27,7 +27,7 @@ export const TransactionFilters: React.FC<TransactionFiltersProps> = ({
   const { t } = useTranslation();
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1420] p-4 shadow-sm">
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4 shadow-sm">
       <div className="relative flex-1 min-w-[220px]">
         <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400 dark:text-slate-500" />
         <input
@@ -35,7 +35,7 @@ export const TransactionFilters: React.FC<TransactionFiltersProps> = ({
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder={t('transactions.searchPlaceholder')}
-          className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-9 pr-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+          className="w-full rounded-lg border border-border bg-card pl-9 pr-3 py-2 text-sm text-foreground placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-primary focus:outline-none"
         />
       </div>
 
@@ -44,7 +44,7 @@ export const TransactionFilters: React.FC<TransactionFiltersProps> = ({
         <select
           value={category}
           onChange={(e) => onCategoryChange(e.target.value)}
-          className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 focus:border-amber-500 focus:outline-none"
+          className="rounded-lg border border-border bg-card px-3 py-2 text-sm text-slate-700 dark:text-slate-200 focus:border-primary focus:outline-none"
         >
           <option value="">{t('transactions.allCategories')}</option>
           <option value="SALES">{t('transactions.catSales')}</option>
@@ -58,7 +58,7 @@ export const TransactionFilters: React.FC<TransactionFiltersProps> = ({
         <select
           value={status}
           onChange={(e) => onStatusChange(e.target.value)}
-          className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 focus:border-amber-500 focus:outline-none"
+          className="rounded-lg border border-border bg-card px-3 py-2 text-sm text-slate-700 dark:text-slate-200 focus:border-primary focus:outline-none"
         >
           <option value="">{t('transactions.allStatuses')}</option>
           <option value="POSTED">{t('transactions.statusPosted')}</option>

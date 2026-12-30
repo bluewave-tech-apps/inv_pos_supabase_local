@@ -85,10 +85,10 @@ function ReconciliationPage() {
       <div className="flex items-center gap-2.5">
         <ShieldCheck className="h-6 w-6 text-indigo-600 dark:text-amber-400" />
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-bold text-foreground">
             {t('transactions.reconTitle')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-muted-foreground">
             {t('transactions.reconSubtitle')}
           </p>
         </div>

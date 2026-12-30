@@ -14,6 +14,7 @@ import { prisma } from '@/lib/db/prisma'
 import type { PromotionChannelType } from '@/modules/promotions/types/promotions.types'
 import { computeCentralAvailable } from '../utils/inventory-policy-math'
 import { salesChannelPaymentService } from './sales-channel-payment.service'
+import { salesChannelResolutionService } from './sales-channel-resolution.service'
 
 export class SalesChannelExecutionError extends Error {
   constructor(
@@ -181,6 +182,8 @@ export class SalesChannelExecutionService {
       companyId: string | bigint
       salesChannelId?: string | null
       channelId?: string | null
+      actorEmployeeId?: string | bigint | null
+      posTerminalId?: string | null
       customer?: { id: bigint | string; isActive: boolean } | null
       customerId?: string | bigint | null
       orderTotal?: Decimal | string | number
@@ -203,6 +206,7 @@ export class SalesChannelExecutionService {
       payments?: Array<{
         paymentMethodCode?: string | null
         paymentMethod?: string | null
+        paymentMethodId?: string | null
         salesChannelPaymentMethodId?: string | null
         amount?: Decimal | string | number
       }>
@@ -222,6 +226,15 @@ export class SalesChannelExecutionService {
 
     if (!ctx) {
       throw new SalesChannelExecutionError('Sales channel not found.', 'CHANNEL_NOT_FOUND')
+    }
+
+    if (params.actorEmployeeId) {
+      await salesChannelResolutionService.assertUserChannelAccess(db, {
+        companyId: companyIdBig,
+        employeeId: params.actorEmployeeId,
+        salesChannelId: ctx.id,
+        posTerminalId: params.posTerminalId ?? null,
+      })
     }
 
     let customerObj = params.customer ?? null
@@ -332,27 +345,42 @@ export class SalesChannelExecutionService {
     }
 
     // 5. Canonical payment method check (whenever channel has configured tenders or explicitly required)
-    const paymentCodes: string[] = []
+    const paymentChecks: Array<{
+      salesChannelPaymentMethodId?: string | null
+      paymentMethodId?: string | null
+      paymentMethodCodeOrEnum?: string | null
+    }> = []
     if (params.paymentMethodCodes) {
-      paymentCodes.push(...params.paymentMethodCodes)
+      for (const code of params.paymentMethodCodes) {
+        if (code) paymentChecks.push({ paymentMethodCodeOrEnum: code })
+      }
     }
     if (params.payments) {
       for (const p of params.payments) {
         const code = p.paymentMethodCode ?? p.paymentMethod
-        if (code) paymentCodes.push(code)
+        if (code || p.salesChannelPaymentMethodId || p.paymentMethodId) {
+          paymentChecks.push({
+            salesChannelPaymentMethodId: p.salesChannelPaymentMethodId ?? null,
+            paymentMethodId: p.paymentMethodId ?? null,
+            paymentMethodCodeOrEnum: code ?? null,
+          })
+        }
       }
     }
 
-    if (paymentCodes.length > 0) {
+    if (paymentChecks.length > 0) {
       const configuredMethodCount = await db.salesChannelPaymentMethod.count({
         where: { companyId: companyIdBig, salesChannelId: ctx.id },
       })
       if (configuredMethodCount > 0 || params.enforceConfiguredPaymentMethods) {
-        for (const code of paymentCodes) {
+        for (const chk of paymentChecks) {
           await salesChannelPaymentService.assertPaymentMethodAllowed({
             companyId: companyIdBig,
             salesChannelId: ctx.id,
-            paymentMethodCodeOrEnum: code,
+            salesChannelPaymentMethodId: chk.salesChannelPaymentMethodId,
+            paymentMethodId: chk.paymentMethodId,
+            paymentMethodCodeOrEnum: chk.paymentMethodCodeOrEnum,
+            db,
           })
         }
       }
@@ -444,7 +472,7 @@ export class SalesChannelExecutionService {
         quantity_reserved: Prisma.Decimal
       }> = await tx.$queryRaw`
         SELECT id, quantity_on_hand, quantity_reserved
-        FROM public.stock_balances
+        FROM stock_balances
         WHERE company_id = ${companyIdBig}
           AND inventory_item_id = ${item.inventoryItemId}
           AND warehouse_id = ${item.warehouseId}
@@ -558,7 +586,7 @@ export class SalesChannelExecutionService {
           const lockedRows: Array<{ id: bigint; quantity_reserved: Prisma.Decimal }> =
             await tx.$queryRaw`
               SELECT id, quantity_reserved
-              FROM public.stock_balances
+              FROM stock_balances
               WHERE company_id = ${companyId}
                 AND inventory_item_id = ${rLine.inventoryItemId}
                 AND warehouse_id = ${rLine.warehouseId}
@@ -578,7 +606,7 @@ export class SalesChannelExecutionService {
             const nextRes = Decimal.max(0, curRes.minus(step))
 
             await tx.$executeRaw`
-              UPDATE public.stock_balances
+              UPDATE stock_balances
               SET quantity_reserved = ${nextRes.toFixed(4)}::numeric,
                   version = version + 1,
                   updated_at = now()

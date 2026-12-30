@@ -115,7 +115,7 @@ export function RefundConfigPage() {
       })
       setFeedback({
         ok: true,
-        msg: isAr ? 'تم حفظ سبب الاسترداد بنجاح.' : 'Refund reason saved.',
+        msg: t('config.reasonSaved', 'Refund reason saved.'),
       })
       setRCode('')
       setRNameEn('')
@@ -123,7 +123,7 @@ export function RefundConfigPage() {
     } catch (err: unknown) {
       setFeedback({
         ok: false,
-        msg: err instanceof Error ? err.message : 'Failed to save reason',
+        msg: err instanceof Error ? err.message : t('config.saveReasonFailed', 'Failed to save reason'),
       })
     }
   }
@@ -158,12 +158,12 @@ export function RefundConfigPage() {
       })
       setFeedback({
         ok: true,
-        msg: isAr ? 'تم حفظ السياسة والقواعد بنجاح.' : 'Policy & rules saved.',
+        msg: t('config.policySaved', 'Policy & rules saved.'),
       })
     } catch (err: unknown) {
       setFeedback({
         ok: false,
-        msg: err instanceof Error ? err.message : 'Failed to save policy',
+        msg: err instanceof Error ? err.message : t('config.savePolicyFailed', 'Failed to save policy'),
       })
     }
   }
@@ -183,7 +183,7 @@ export function RefundConfigPage() {
           <div className="flex items-center gap-3">
             <Button asChild variant="outline" size="sm">
               <Link to="/refunds">
-                <ArrowLeft className="h-4 w-4 me-1.5" />
+                <ArrowLeft className="h-4 w-4 me-1.5 rtl:rotate-180" />
                 {t('nav.dashboard', 'Dashboard')}
               </Link>
             </Button>
@@ -223,38 +223,38 @@ export function RefundConfigPage() {
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base">
-                    {isAr ? 'إضافة / تعديل سبب استرداد' : 'Upsert Refund Reason'}
+                    {t('config.upsertReasonTitle', 'Upsert Refund Reason')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleSaveReason} className="space-y-3">
                     <div className="space-y-1">
                       <Label htmlFor="reason-code" className="text-xs">
-                        Code
+                        {t('config.codeLabel', 'Code')}
                       </Label>
                       <Input
                         id="reason-code"
                         required
                         value={rCode}
                         onChange={(e) => setRCode(e.target.value)}
-                        placeholder="DAMAGED_IN_TRANSIT"
+                        placeholder={t('config.codePlaceholder', 'DAMAGED_IN_TRANSIT')}
                       />
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor="reason-name-en" className="text-xs">
-                        Name (English)
+                        {t('config.nameEnLabel', 'Name (English)')}
                       </Label>
                       <Input
                         id="reason-name-en"
                         required
                         value={rNameEn}
                         onChange={(e) => setRNameEn(e.target.value)}
-                        placeholder="Damaged Product"
+                        placeholder={t('config.nameEnPlaceholder', 'Damaged Product')}
                       />
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor="reason-name-ar" className="text-xs">
-                        Name (Arabic)
+                        {t('config.nameArLabel', 'Name (Arabic)')}
                       </Label>
                       <Input
                         id="reason-name-ar"
@@ -262,7 +262,7 @@ export function RefundConfigPage() {
                         dir="rtl"
                         value={rNameAr}
                         onChange={(e) => setRNameAr(e.target.value)}
-                        placeholder="منتج تالف"
+                        placeholder={t('config.nameArPlaceholder', 'منتج تالف')}
                       />
                     </div>
                     <div className="space-y-2.5 pt-2">
@@ -273,7 +273,7 @@ export function RefundConfigPage() {
                           onCheckedChange={setRReqApproval}
                         />
                         <Label htmlFor="reason-req-approval" className="text-xs cursor-pointer">
-                          Always Require Approval
+                          {t('config.alwaysRequireApproval', 'Always Require Approval')}
                         </Label>
                       </div>
                       <div className="flex items-center gap-2.5">
@@ -283,7 +283,7 @@ export function RefundConfigPage() {
                           onCheckedChange={setRReqPhysical}
                         />
                         <Label htmlFor="reason-req-physical" className="text-xs cursor-pointer">
-                          Requires Physical Return
+                          {t('config.requiresPhysicalReturn', 'Requires Physical Return')}
                         </Label>
                       </div>
                       <div className="flex items-center gap-2.5">
@@ -293,13 +293,13 @@ export function RefundConfigPage() {
                           onCheckedChange={setRReqInspect}
                         />
                         <Label htmlFor="reason-req-inspect" className="text-xs cursor-pointer">
-                          Requires Inspection
+                          {t('config.requiresInspection', 'Requires Inspection')}
                         </Label>
                       </div>
                     </div>
                     <Button type="submit" className="w-full" disabled={upsertReason.isPending}>
                       <Plus className="h-4 w-4 me-1.5" />
-                      {isAr ? 'حفظ السبب' : 'Save Reason'}
+                      {t('config.saveReason', 'Save Reason')}
                     </Button>
                   </form>
                 </CardContent>
@@ -316,10 +316,10 @@ export function RefundConfigPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Code</TableHead>
-                      <TableHead>EN</TableHead>
-                      <TableHead>AR</TableHead>
-                      <TableHead>Flags</TableHead>
+                      <TableHead>{t('config.tableCode', 'Code')}</TableHead>
+                      <TableHead>{t('config.tableEn', 'EN')}</TableHead>
+                      <TableHead>{t('config.tableAr', 'AR')}</TableHead>
+                      <TableHead>{t('config.tableFlags', 'Flags')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -336,9 +336,9 @@ export function RefundConfigPage() {
                         </TableCell>
                         <TableCell className="text-xs">
                           <div className="flex flex-wrap gap-1.5">
-                            {r.requiresApproval && <Badge variant="warning">Approval</Badge>}
-                            {r.requiresPhysicalReturn && <Badge variant="outline">Return</Badge>}
-                            {r.requiresInspection && <Badge variant="outline">Inspect</Badge>}
+                            {r.requiresApproval && <Badge variant="warning">{t('config.flagApproval', 'Approval')}</Badge>}
+                            {r.requiresPhysicalReturn && <Badge variant="outline">{t('config.flagReturn', 'Return')}</Badge>}
+                            {r.requiresInspection && <Badge variant="outline">{t('config.flagInspect', 'Inspect')}</Badge>}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -356,14 +356,14 @@ export function RefundConfigPage() {
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base">
-                    {isAr ? 'إنشاء / تحديث سياسة استرداد' : 'Upsert Policy & Rule'}
+                    {t('config.upsertPolicyTitle', 'Upsert Policy & Rule')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleSavePolicy} className="space-y-3">
                     <div className="space-y-1">
                       <Label htmlFor="policy-code" className="text-xs">
-                        Policy Code
+                        {t('config.policyCodeLabel', 'Policy Code')}
                       </Label>
                       <Input
                         id="policy-code"
@@ -375,7 +375,7 @@ export function RefundConfigPage() {
                     <div className="grid grid-cols-2 gap-2">
                       <div className="space-y-1">
                         <Label htmlFor="policy-name-en" className="text-xs">
-                          Name (EN)
+                          {t('config.policyNameEnLabel', 'Name (EN)')}
                         </Label>
                         <Input
                           id="policy-name-en"
@@ -386,7 +386,7 @@ export function RefundConfigPage() {
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="policy-name-ar" className="text-xs">
-                          Name (AR)
+                          {t('config.policyNameArLabel', 'Name (AR)')}
                         </Label>
                         <Input
                           id="policy-name-ar"
@@ -400,13 +400,13 @@ export function RefundConfigPage() {
                     <div className="grid grid-cols-3 gap-2">
                       <div className="space-y-1">
                         <Label htmlFor="policy-branch-id" className="text-xs">
-                          Branch ID
+                          {t('config.branchIdLabel', 'Branch ID')}
                         </Label>
                         <Input
                           id="policy-branch-id"
                           value={pBranchId}
                           onChange={(e) => setPBranchId(e.target.value)}
-                          placeholder="All"
+                          placeholder={t('config.branchAllPlaceholder', 'All')}
                         />
                       </div>
                       <div className="space-y-1">
@@ -456,7 +456,7 @@ export function RefundConfigPage() {
                           onCheckedChange={setPIsDefault}
                         />
                         <Label htmlFor="policy-is-default" className="text-xs cursor-pointer">
-                          Set as Default Policy
+                          {t('config.setAsDefault', 'Set as Default Policy')}
                         </Label>
                       </div>
                       <div className="flex items-center gap-2.5">
@@ -511,7 +511,7 @@ export function RefundConfigPage() {
                       </div>
                     </div>
                     <div>
-                      <Label className="text-xs">Allowed Refund Methods</Label>
+                      <Label className="text-xs">{t('config.allowedMethods', 'Allowed Refund Methods')}</Label>
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {ALL_METHODS.map((m) => (
                           <Button
@@ -522,13 +522,13 @@ export function RefundConfigPage() {
                             className="h-7 text-[11px]"
                             onClick={() => toggleMethod(m)}
                           >
-                            {m}
+                            {t(`paymentMethods.${m}`, m)}
                           </Button>
                         ))}
                       </div>
                     </div>
                     <Button type="submit" className="w-full" disabled={upsertPolicy.isPending}>
-                      {isAr ? 'حفظ السياسة' : 'Save Policy & Rule'}
+                      {t('config.savePolicy', 'Save Policy & Rule')}
                     </Button>
                   </form>
                 </CardContent>
@@ -549,16 +549,16 @@ export function RefundConfigPage() {
                         <span className="font-mono text-xs font-semibold">{p.policyCode}</span> —{' '}
                         <span className="text-sm font-medium">{isAr ? p.nameAr : p.nameEn}</span>
                       </div>
-                      {p.isDefault && <Badge>DEFAULT</Badge>}
+                      {p.isDefault && <Badge>{t('common.defaultBadge', 'DEFAULT')}</Badge>}
                     </div>
                     <div className="text-xs text-muted-foreground space-y-1">
                       {(p.rules ?? []).map((rule) => (
                         <div key={rule.id} className="flex flex-wrap gap-3 border-t pt-1.5">
-                          <span>Window: {rule.maxReturnDays}d</span>
-                          <span>Auto-Limit: {String(rule.maxAmountWithoutApproval)}</span>
-                          <span>Levels: {rule.approvalLevelsRequired}</span>
-                          <span>NoInv: {rule.allowRefundWithoutInvoice ? 'Yes' : 'No'}</span>
-                          <span>NoRet: {rule.allowRefundWithoutReturn ? 'Yes' : 'No'}</span>
+                          <span>{t('config.ruleWindow', 'Window')}: {rule.maxReturnDays}</span>
+                          <span>{t('config.ruleAutoLimit', 'Auto-Limit')}: {String(rule.maxAmountWithoutApproval)}</span>
+                          <span>{t('config.ruleLevels', 'Levels')}: {rule.approvalLevelsRequired}</span>
+                          <span>{t('config.ruleNoInv', 'NoInv')}: {rule.allowRefundWithoutInvoice ? t('common.yes', 'Yes') : t('common.no', 'No')}</span>
+                          <span>{t('config.ruleNoRet', 'NoRet')}: {rule.allowRefundWithoutReturn ? t('common.yes', 'Yes') : t('common.no', 'No')}</span>
                         </div>
                       ))}
                     </div>

@@ -1,3 +1,19 @@
+export interface CompanyCountryDTO {
+  id: number
+  iso2: string
+  iso3: string
+  name: string
+  phoneCode: string | null
+}
+
+export interface CompanyCurrencyDTO {
+  id: number
+  code: string
+  name: string
+  symbol: string | null
+  decimalPlaces: number
+}
+
 export interface CompanyProfile {
   id: string
   code: string
@@ -13,6 +29,12 @@ export interface CompanyProfile {
   isActive: boolean
   createdAt: string
   updatedAt: string
+}
+
+export interface CompanyProfileDTO extends CompanyProfile {
+  country?: CompanyCountryDTO | null
+  defaultCurrency?: CompanyCurrencyDTO | null
+  isBaseCurrencyLocked: boolean
 }
 
 export interface BranchManagerSummary {

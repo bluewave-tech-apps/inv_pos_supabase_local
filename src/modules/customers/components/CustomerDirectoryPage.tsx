@@ -2,7 +2,9 @@ import React from 'react';
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import {
+  AlertCircle,
   Download,
   FolderKanban,
   GitMerge,
@@ -59,7 +61,7 @@ export function CustomerDirectoryPage() {
     queryFn: () => listCustomerGroupsFn({ data: { onlyActive: false } }),
   });
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: [
       'customers',
       'list',
@@ -98,6 +100,9 @@ export function CustomerDirectoryPage() {
       a.download = `customers-export-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : t('messages.exportFailed', 'Failed to export customers'));
     },
   });
 
@@ -183,9 +188,14 @@ export function CustomerDirectoryPage() {
       <Card>
         <CardContent className="grid gap-3 pt-6 md:grid-cols-6">
           <div className="relative md:col-span-2">
-            <Search className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search
+              className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground"
+              aria-hidden="true"
+            />
             <Input
+              type="search"
               className="ps-8"
+              aria-label={t('directory.searchPlaceholder', 'Search customers')}
               placeholder={t('directory.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -196,7 +206,7 @@ export function CustomerDirectoryPage() {
             value={customerType}
             onValueChange={(v) => setCustomerType(v as CustomerType | 'ALL')}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label={t('fields.customerType', 'Customer type')}>
               <SelectValue placeholder={t('fields.customerType')} />
             </SelectTrigger>
             <SelectContent>
@@ -210,7 +220,7 @@ export function CustomerDirectoryPage() {
             value={status}
             onValueChange={(v) => setStatus(v as CustomerStatus | 'ALL')}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label={t('fields.status', 'Customer status')}>
               <SelectValue placeholder={t('fields.status')} />
             </SelectTrigger>
             <SelectContent>
@@ -226,7 +236,7 @@ export function CustomerDirectoryPage() {
             value={approvalStatus}
             onValueChange={(v) => setApprovalStatus(v as CustomerApprovalStatus | 'ALL')}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label={t('fields.approvalStatus', 'Approval status')}>
               <SelectValue placeholder={t('fields.approvalStatus')} />
             </SelectTrigger>
             <SelectContent>
@@ -242,7 +252,7 @@ export function CustomerDirectoryPage() {
               value={customerGroupId}
               onValueChange={(v) => setCustomerGroupId(v)}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label={t('fields.group', 'Customer group')}>
                 <SelectValue placeholder={t('fields.group')} />
               </SelectTrigger>
               <SelectContent>
@@ -256,27 +266,47 @@ export function CustomerDirectoryPage() {
             </Select>
             {hasFilters && (
               <Button
+                type="button"
                 variant="ghost"
                 size="icon"
+                aria-label={t('actions.clearFilters', 'Clear filters')}
                 title={t('actions.clearFilters')}
                 onClick={resetFilters}
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </Button>
             )}
           </div>
         </CardContent>
       </Card>
 
-      <CustomerTable
-        items={data?.items ?? []}
-        total={data?.total ?? 0}
-        page={data?.page ?? page}
-        pageSize={data?.pageSize ?? pageSize}
-        totalPages={data?.totalPages ?? 1}
-        isLoading={isLoading}
-        onPageChange={(nextPage) => setPage(nextPage)}
-      />
+      {isError ? (
+        <Card className="border-destructive/40 bg-destructive/5">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
+            <div className="flex items-center gap-2 text-sm text-destructive" role="alert">
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {error instanceof Error
+                  ? error.message
+                  : t('messages.loadFailed', 'Failed to load customers')}
+              </span>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={() => refetch()}>
+              {t('common:actions.retry', 'Retry')}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <CustomerTable
+          items={data?.items ?? []}
+          total={data?.total ?? 0}
+          page={data?.page ?? page}
+          pageSize={data?.pageSize ?? pageSize}
+          totalPages={data?.totalPages ?? 1}
+          isLoading={isLoading}
+          onPageChange={(nextPage) => setPage(nextPage)}
+        />
+      )}
     </div>
   );
 }

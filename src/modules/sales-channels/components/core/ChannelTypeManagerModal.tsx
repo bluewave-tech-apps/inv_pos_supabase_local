@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Lock, Plus, Tag } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -14,6 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate'
 import type { PromotionChannelMap, SalesChannelTypeDto } from '../../types/sales-channels.types'
+import { getLocalizedChannelName } from '../../utils/sales-channels-i18n'
 
 interface ChannelTypeManagerModalProps {
   open: boolean
@@ -38,6 +40,7 @@ export function ChannelTypeManagerModal({
   onClose,
   onCreateType,
 }: ChannelTypeManagerModalProps) {
+  const { t, i18n } = useTranslation('sales-channels')
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [nameAr, setNameAr] = useState('')
@@ -51,15 +54,15 @@ export function ChannelTypeManagerModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Tag className="h-5 w-5 text-amber-500" />
-            Extensible Sales Channel Types
+            {t('core.typesModal.title')}
           </DialogTitle>
           <DialogDescription>
-            System types are immutable. Register custom channel classifications without database schema changes.
+            {t('core.typesModal.description')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="rounded-md border border-slate-200 dark:border-[#1e2638] divide-y divide-slate-200 dark:divide-[#1e2638] max-h-60 overflow-y-auto">
+          <div className="rounded-md border border-border divide-y divide-slate-200 dark:divide-border max-h-60 overflow-y-auto">
             {channelTypes.map((ct) => (
               <div
                 key={ct.id}
@@ -68,7 +71,7 @@ export function ChannelTypeManagerModal({
                 <div>
                   <div className="font-medium flex items-center gap-2">
                     <span className="font-mono font-semibold">{ct.code}</span>
-                    <span>— {ct.name}</span>
+                    <span>— {getLocalizedChannelName(ct, i18n.language)}</span>
                   </div>
                   {ct.description && (
                     <div className="text-muted-foreground mt-0.5">{ct.description}</div>
@@ -76,16 +79,18 @@ export function ChannelTypeManagerModal({
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Badge variant="outline">
-                    {ct.defaultIsInternal ? 'Internal' : 'External'}
+                    {ct.defaultIsInternal
+                      ? t('core.labels.internal')
+                      : t('core.labels.external')}
                   </Badge>
                   {ct.isSystem ? (
                     <Badge variant="secondary" className="gap-1">
                       <Lock className="h-3 w-3" />
-                      System
+                      {t('core.typesModal.systemBadge')}
                     </Badge>
                   ) : (
                     <Badge variant="outline" className="border-amber-500 text-amber-600">
-                      Custom
+                      {t('core.typesModal.customBadge')}
                     </Badge>
                   )}
                 </div>
@@ -94,8 +99,10 @@ export function ChannelTypeManagerModal({
           </div>
 
           <PermissionGate permission="sales_channels.settings.update">
-            <div className="rounded-lg border border-slate-200 dark:border-[#1e2638] p-4 space-y-3">
-              <div className="text-sm font-medium">Register Custom Channel Type</div>
+            <div className="rounded-lg border border-border p-4 space-y-3">
+              <div className="text-sm font-medium">
+                {t('core.typesModal.registerHeading')}
+              </div>
               {error && (
                 <div className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
                   {error}
@@ -104,44 +111,44 @@ export function ChannelTypeManagerModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label htmlFor="ct-code" className="text-xs">
-                    Code
+                    {t('core.typesModal.fields.code')}
                   </Label>
                   <Input
                     id="ct-code"
                     value={code}
                     onChange={(e) => setCode(e.target.value.toUpperCase())}
-                    placeholder="KIOSK_SHOWROOM"
+                    placeholder={t('core.typesModal.placeholders.code')}
                     className="h-8 text-xs font-mono"
                   />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="ct-name" className="text-xs">
-                    Name (EN)
+                    {t('core.typesModal.fields.nameEn')}
                   </Label>
                   <Input
                     id="ct-name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Showroom Kiosk"
+                    placeholder={t('core.typesModal.placeholders.nameEn')}
                     className="h-8 text-xs"
                   />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="ct-name-ar" className="text-xs">
-                    Name (AR)
+                    {t('core.typesModal.fields.nameAr')}
                   </Label>
                   <Input
                     id="ct-name-ar"
                     dir="rtl"
                     value={nameAr}
                     onChange={(e) => setNameAr(e.target.value)}
-                    placeholder="كشك العرض"
+                    placeholder={t('core.typesModal.placeholders.nameAr')}
                     className="h-8 text-xs"
                   />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="ct-promo-map" className="text-xs">
-                    Promotions Channel Mapping
+                    {t('core.typesModal.fields.promotionMap')}
                   </Label>
                   <select
                     id="ct-promo-map"
@@ -149,14 +156,14 @@ export function ChannelTypeManagerModal({
                     onChange={(e) =>
                       setPromotionChannelMap(e.target.value as PromotionChannelMap)
                     }
-                    className="h-8 w-full rounded-md border border-slate-300 dark:border-[#222d42] bg-white dark:bg-[#0b0e14] px-2 text-xs"
+                    className="h-8 w-full rounded-md border border-border bg-card px-2 text-xs"
                   >
-                    <option value="ALL">ALL</option>
-                    <option value="POS">POS</option>
-                    <option value="ONLINE_STORE">ONLINE_STORE</option>
-                    <option value="MOBILE_APP">MOBILE_APP</option>
-                    <option value="DIRECT_SALES">DIRECT_SALES</option>
-                    <option value="B2B_WHOLESALE">B2B_WHOLESALE</option>
+                    <option value="ALL">{t('core.promotionMaps.ALL')}</option>
+                    <option value="POS">{t('core.promotionMaps.POS')}</option>
+                    <option value="ONLINE_STORE">{t('core.promotionMaps.ONLINE_STORE')}</option>
+                    <option value="MOBILE_APP">{t('core.promotionMaps.MOBILE_APP')}</option>
+                    <option value="DIRECT_SALES">{t('core.promotionMaps.DIRECT_SALES')}</option>
+                    <option value="B2B_WHOLESALE">{t('core.promotionMaps.B2B_WHOLESALE')}</option>
                   </select>
                 </div>
               </div>
@@ -167,7 +174,7 @@ export function ChannelTypeManagerModal({
                     checked={defaultIsInternal}
                     onCheckedChange={setDefaultIsInternal}
                   />
-                  <span>Default as Internal Enterprise Channel</span>
+                  <span>{t('core.typesModal.fields.defaultIsInternal')}</span>
                 </div>
                 <Button
                   size="sm"
@@ -185,8 +192,8 @@ export function ChannelTypeManagerModal({
                     setNameAr('')
                   }}
                 >
-                  <Plus className="h-3.5 w-3.5 mr-1" />
-                  {isSubmitting ? 'Adding...' : 'Add Type'}
+                  <Plus className="h-3.5 w-3.5 me-1" />
+                  {isSubmitting ? t('core.typesModal.adding') : t('core.typesModal.addType')}
                 </Button>
               </div>
             </div>

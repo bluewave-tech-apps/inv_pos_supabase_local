@@ -5,6 +5,7 @@
 
 import { create } from 'zustand';
 import Decimal from 'decimal.js';
+import type { TaxCalculationResult } from '@/modules/taxes/types/tax.types';
 
 export interface POSCartItem {
   inventoryItemId: string;
@@ -27,6 +28,7 @@ export interface POSCartItem {
   availableStock: string;
   isManualPriceOverride?: boolean;
   manualPriceReason?: string | null;
+  minimumSellingPrice?: string | null;
   approvedByUserId?: string | null;
   approvalId?: string | null;
   priceListId?: string | null;
@@ -78,6 +80,7 @@ interface POSCartState {
   items: POSCartItem[];
   overrideReason: string;
   approvedByEmployeeId: string;
+  overrideApprovalId: string | null;
   pendingCustomerChange: PendingCustomerChangeState | null;
   appliedCoupons: string[];
   appliedPromotionCodes: string[];
@@ -97,6 +100,9 @@ interface POSCartState {
     code: string;
     name: string;
     discountAmount: string;
+    uncappedDiscountAmount?: string;
+    wasCapped?: boolean;
+    capAmount?: string | null;
     couponCode?: string | null;
   }>;
   giftLines: Array<{
@@ -111,9 +117,21 @@ interface POSCartState {
     code: string;
     name: string;
     reason: string;
+    couponCode?: string | null;
+  }>;
+  couponValidationResults: Array<{
+    code: string;
+    codeNormalized: string;
+    isValid: boolean;
+    couponId?: string;
+    promotionId?: string;
+    reason?: string;
   }>;
   promotionDiscountTotal: string;
   promotionFallbackUsed: boolean;
+  isPreviewLoading: boolean;
+  previewError: string | null;
+  taxPreview: TaxCalculationResult | null;
 
   setTerminalSession: (params: {
     terminalId: string | null;
@@ -164,7 +182,8 @@ interface POSCartState {
     inventoryItemId: string,
     unitPrice: string,
     reason: string,
-    approvedByUserId?: string
+    approvedByUserId?: string,
+    approvalId?: string | null
   ) => void;
   setCartItemSnapshot: (
     inventoryItemId: string,
@@ -174,7 +193,11 @@ interface POSCartState {
     priceSource?: any
   ) => void;
   removeItem: (inventoryItemId: string) => void;
-  setOverrideApproval: (reason: string, approvedByEmployeeId: string) => void;
+  setOverrideApproval: (
+    reason: string,
+    approvedByEmployeeId: string,
+    overrideApprovalId?: string | null
+  ) => void;
   addCouponCode: (code: string) => void;
   removeCouponCode: (code: string) => void;
   addPromotionCode: (code: string) => void;
@@ -183,6 +206,7 @@ interface POSCartState {
     appliedPromotions: POSCartState['appliedPromotions'];
     giftLines: POSCartState['giftLines'];
     rejectedPromotions: POSCartState['rejectedPromotions'];
+    couponValidationResults?: POSCartState['couponValidationResults'];
     totalDiscount: string;
     fallbackUsed: boolean;
     lineAllocations?: Array<{
@@ -196,14 +220,59 @@ interface POSCartState {
       }>;
     }>;
   }) => void;
+  setPreviewLoading: (loading: boolean) => void;
+  setPreviewError: (error: string | null) => void;
+  setTaxPreview: (taxPreview: TaxCalculationResult | null) => void;
   clearPromotions: () => void;
   clearCart: () => void;
   getTotals: () => {
     subtotal: string;
+    manualDiscountTotal: string;
     discountTotal: string;
     promotionDiscountTotal: string;
     taxTotal: string;
     grandTotal: string;
+  };
+}
+
+export function computeCartLineNetFinancials(
+  item: Pick<POSCartItem, 'quantity' | 'unitPrice' | 'discountAmount' | 'taxRatePercent'>,
+  allocatedPromoDiscount: string | number = '0'
+): {
+  gross: Decimal;
+  manualDiscount: Decimal;
+  promoDiscount: Decimal;
+  totalDiscount: Decimal;
+  taxable: Decimal;
+  taxAmount: Decimal;
+  netLineTotal: Decimal;
+} {
+  const qty = new Decimal(item.quantity || '0');
+  const price = new Decimal(item.unitPrice || '0');
+  const rawManualDisc = Decimal.max(0, new Decimal(item.discountAmount || '0'));
+  const rawPromoDisc = Decimal.max(0, new Decimal(allocatedPromoDiscount || '0'));
+  const taxPct = Decimal.max(0, new Decimal(item.taxRatePercent || '0'));
+
+  const gross = qty.times(price);
+  const manualDiscount = Decimal.min(rawManualDisc, gross);
+  const remainingAfterManual = Decimal.max(0, gross.minus(manualDiscount));
+  const promoDiscount = Decimal.min(rawPromoDisc, remainingAfterManual);
+  const totalDiscount = manualDiscount.plus(promoDiscount);
+  const taxable = Decimal.max(0, gross.minus(totalDiscount));
+  const taxAmount = taxable
+    .times(taxPct)
+    .dividedBy(100)
+    .toDecimalPlaces(4, Decimal.ROUND_HALF_UP);
+  const netLineTotal = taxable.plus(taxAmount).toDecimalPlaces(4, Decimal.ROUND_HALF_UP);
+
+  return {
+    gross,
+    manualDiscount,
+    promoDiscount,
+    totalDiscount,
+    taxable,
+    taxAmount,
+    netLineTotal,
   };
 }
 
@@ -243,6 +312,7 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
   items: [],
   overrideReason: '',
   approvedByEmployeeId: '',
+  overrideApprovalId: null,
   pendingCustomerChange: null,
   appliedCoupons: [],
   appliedPromotionCodes: [],
@@ -250,8 +320,12 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
   appliedPromotions: [],
   giftLines: [],
   rejectedPromotions: [],
+  couponValidationResults: [],
   promotionDiscountTotal: '0.0000',
   promotionFallbackUsed: false,
+  isPreviewLoading: false,
+  previewError: null,
+  taxPreview: null,
 
   setTerminalSession: ({ terminalId, sessionId, warehouseId }) =>
     set({
@@ -420,7 +494,7 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       ),
     })),
 
-  updateItemPriceOverride: (inventoryItemId, unitPrice, reason, approvedByUserId) =>
+  updateItemPriceOverride: (inventoryItemId, unitPrice, reason, approvedByUserId, approvalId) =>
     set((state) => ({
       items: state.items.map((item) =>
         item.inventoryItemId === inventoryItemId
@@ -430,6 +504,7 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
               isManualPriceOverride: true,
               manualPriceReason: reason,
               approvedByUserId: approvedByUserId ?? null,
+              approvalId: approvalId ?? item.approvalId ?? null,
               priceSource: 'MANUAL_OVERRIDE',
             })
           : item
@@ -456,8 +531,8 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       items: state.items.filter((i) => i.inventoryItemId !== inventoryItemId),
     })),
 
-  setOverrideApproval: (overrideReason, approvedByEmployeeId) =>
-    set({ overrideReason, approvedByEmployeeId }),
+  setOverrideApproval: (overrideReason, approvedByEmployeeId, overrideApprovalId = null) =>
+    set({ overrideReason, approvedByEmployeeId, overrideApprovalId }),
 
   addCouponCode: (code) =>
     set((state) => {
@@ -504,11 +579,19 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
         appliedPromotions: preview.appliedPromotions,
         giftLines: preview.giftLines,
         rejectedPromotions: preview.rejectedPromotions,
+        couponValidationResults: preview.couponValidationResults ?? [],
         promotionDiscountTotal: preview.totalDiscount,
         promotionFallbackUsed: preview.fallbackUsed,
         linePromotionAllocations: allocMap,
+        previewError: null,
       };
     }),
+
+  setPreviewLoading: (isPreviewLoading) => set({ isPreviewLoading }),
+
+  setPreviewError: (previewError) => set({ previewError }),
+
+  setTaxPreview: (taxPreview) => set({ taxPreview }),
 
   clearPromotions: () =>
     set({
@@ -518,8 +601,12 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       appliedPromotions: [],
       giftLines: [],
       rejectedPromotions: [],
+      couponValidationResults: [],
       promotionDiscountTotal: '0.0000',
       promotionFallbackUsed: false,
+      isPreviewLoading: false,
+      previewError: null,
+      taxPreview: null,
     }),
 
   clearCart: () =>
@@ -532,6 +619,7 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       availableStoreCredit: '0.0000',
       overrideReason: '',
       approvedByEmployeeId: '',
+      overrideApprovalId: null,
       pendingCustomerChange: null,
       appliedCoupons: [],
       appliedPromotionCodes: [],
@@ -539,35 +627,83 @@ export const usePOSCartStore = create<POSCartState>((set, get) => ({
       appliedPromotions: [],
       giftLines: [],
       rejectedPromotions: [],
+      couponValidationResults: [],
       promotionDiscountTotal: '0.0000',
       promotionFallbackUsed: false,
+      isPreviewLoading: false,
+      previewError: null,
+      taxPreview: null,
     }),
 
   getTotals: () => {
-    const { items, promotionDiscountTotal } = get();
+    const { items, promotionDiscountTotal, linePromotionAllocations } = get();
     let subtotal = new Decimal(0);
     let manualDiscountTotal = new Decimal(0);
+    let effectivePromoTotal = new Decimal(0);
     let taxTotal = new Decimal(0);
-    let itemsGrandTotal = new Decimal(0);
+    let grandTotal = new Decimal(0);
 
-    for (const item of items) {
-      const gross = new Decimal(item.quantity).times(new Decimal(item.unitPrice));
-      subtotal = subtotal.plus(gross);
-      manualDiscountTotal = manualDiscountTotal.plus(new Decimal(item.discountAmount));
-      taxTotal = taxTotal.plus(new Decimal(item.taxAmount));
-      itemsGrandTotal = itemsGrandTotal.plus(new Decimal(item.lineTotal));
+    const promoDiscGlobal = Decimal.max(0, new Decimal(promotionDiscountTotal || '0'));
+    const hasLineAllocations = Object.keys(linePromotionAllocations).length > 0;
+
+    // Pre-compute fallback proportional shares if preview returned a total without per-line allocations
+    let fallbackRemainingSum = new Decimal(0);
+    if (!hasLineAllocations && promoDiscGlobal.gt(0)) {
+      for (const item of items) {
+        const gross = new Decimal(item.quantity || '0').times(new Decimal(item.unitPrice || '0'));
+        const manual = Decimal.min(Decimal.max(0, new Decimal(item.discountAmount || '0')), gross);
+        fallbackRemainingSum = fallbackRemainingSum.plus(Decimal.max(0, gross.minus(manual)));
+      }
     }
 
-    const promoDisc = new Decimal(promotionDiscountTotal || '0');
-    const totalDiscount = manualDiscountTotal.plus(promoDisc);
-    const grandTotal = Decimal.max(0, itemsGrandTotal.minus(promoDisc));
+    let fallbackAllocatedSoFar = new Decimal(0);
+
+    for (let idx = 0; idx < items.length; idx++) {
+      const item = items[idx];
+      let linePromoAlloc = new Decimal(0);
+
+      if (hasLineAllocations) {
+        linePromoAlloc = new Decimal(
+          linePromotionAllocations[item.inventoryItemId]?.discountAmount ?? '0'
+        );
+      } else if (promoDiscGlobal.gt(0) && fallbackRemainingSum.gt(0)) {
+        const gross = new Decimal(item.quantity || '0').times(new Decimal(item.unitPrice || '0'));
+        const manual = Decimal.min(Decimal.max(0, new Decimal(item.discountAmount || '0')), gross);
+        const remAfterManual = Decimal.max(0, gross.minus(manual));
+        if (idx === items.length - 1) {
+          linePromoAlloc = Decimal.min(
+            remAfterManual,
+            Decimal.max(0, promoDiscGlobal.minus(fallbackAllocatedSoFar))
+          );
+        } else {
+          linePromoAlloc = Decimal.min(
+            remAfterManual,
+            promoDiscGlobal
+              .times(remAfterManual)
+              .dividedBy(fallbackRemainingSum)
+              .toDecimalPlaces(4, Decimal.ROUND_HALF_UP)
+          );
+          fallbackAllocatedSoFar = fallbackAllocatedSoFar.plus(linePromoAlloc);
+        }
+      }
+
+      const fin = computeCartLineNetFinancials(item, linePromoAlloc.toFixed(4));
+      subtotal = subtotal.plus(fin.gross);
+      manualDiscountTotal = manualDiscountTotal.plus(fin.manualDiscount);
+      effectivePromoTotal = effectivePromoTotal.plus(fin.promoDiscount);
+      taxTotal = taxTotal.plus(fin.taxAmount);
+      grandTotal = grandTotal.plus(fin.netLineTotal);
+    }
+
+    const totalDiscount = manualDiscountTotal.plus(effectivePromoTotal);
 
     return {
       subtotal: subtotal.toFixed(4),
+      manualDiscountTotal: manualDiscountTotal.toFixed(4),
       discountTotal: totalDiscount.toFixed(4),
-      promotionDiscountTotal: promoDisc.toFixed(4),
+      promotionDiscountTotal: effectivePromoTotal.toFixed(4),
       taxTotal: taxTotal.toFixed(4),
-      grandTotal: grandTotal.toFixed(4),
+      grandTotal: Decimal.max(0, grandTotal).toFixed(4),
     };
   },
 }));

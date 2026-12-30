@@ -1,31 +1,32 @@
 import * as React from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { cva, type VariantProps } from 'class-variance-authority'
+import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center whitespace-nowrap rounded-md text-xs font-semibold ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
+  'inline-flex items-center justify-center whitespace-nowrap text-sm font-semibold ring-offset-background transition-all duration-150 active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-45 cursor-pointer',
   {
     variants: {
       variant: {
         default:
-          'bg-amber-400 text-slate-950 hover:bg-amber-300 active:bg-amber-500 shadow-sm',
+          'rounded-full bg-primary text-primary-foreground hover:bg-primary-hover',
         destructive:
-          'bg-rose-600 text-white hover:bg-rose-500 shadow-sm',
+          'rounded-full bg-destructive text-destructive-foreground hover:bg-destructive/90',
         outline:
-          'border border-[#222d42] bg-[#111622] text-slate-200 hover:bg-[#1e2638] hover:border-slate-600',
+          'rounded-full border border-border-strong bg-card text-foreground hover:bg-surface-subtle',
         secondary:
-          'bg-[#1e2638] text-slate-200 hover:bg-[#28334c]',
+          'rounded-full bg-secondary text-secondary-foreground hover:bg-secondary/80',
         ghost:
-          'text-slate-300 hover:bg-[#1e2638] hover:text-white',
+          'rounded-[8px] text-muted-foreground hover:bg-secondary/80 hover:text-foreground',
         link:
-          'text-amber-400 underline-offset-4 hover:underline',
+          'rounded-[5px] text-primary-text underline-offset-4 hover:underline',
       },
       size: {
-        default: 'h-8 px-3.5 py-1.5',
-        sm: 'h-7 rounded px-2.5 text-[11px]',
-        lg: 'h-9 rounded-md px-5 text-sm',
-        icon: 'h-8 w-8',
+        default: 'h-(--control-h) px-4 py-2',
+        sm: 'h-(--control-h-sm) px-3 text-xs',
+        lg: 'h-10 px-6 text-sm',
+        icon: 'h-(--control-h) w-(--control-h) min-h-9 min-w-9 rounded-[8px]',
       },
     },
     defaultVariants: {
@@ -39,17 +40,41 @@ export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean
+  isLoading?: boolean
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, isLoading = false, disabled, children, ...props }, ref) => {
     const Comp = asChild ? Slot : 'button'
+    if (asChild) {
+      return (
+        <Comp
+          className={cn(buttonVariants({ variant, size, className }))}
+          ref={ref}
+          aria-busy={isLoading || undefined}
+          {...props}
+        >
+          {children}
+        </Comp>
+      )
+    }
+
     return (
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
+        disabled={disabled || isLoading}
+        aria-busy={isLoading || undefined}
         {...props}
-      />
+      >
+        {isLoading && (
+          <Loader2
+            className="me-2 h-4 w-4 animate-spin motion-reduce:animate-none shrink-0"
+            aria-hidden="true"
+          />
+        )}
+        {children}
+      </Comp>
     )
   },
 )

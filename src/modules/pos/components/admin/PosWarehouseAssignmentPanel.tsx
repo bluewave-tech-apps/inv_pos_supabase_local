@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { Check, Plus, Star, Trash2 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -40,11 +41,12 @@ export function PosWarehouseAssignmentPanel({
     }>
   ) => Promise<void>
 }) {
+  const { t } = useTranslation('pos')
   const initialDrafts: WarehouseRowDraft[] = (terminal.warehouses ?? [])
     .filter((w) => w.isActive)
     .map((w: PosTerminalWarehouseDto) => ({
       warehouseId: w.warehouseId,
-      warehouseName: w.warehouseName ?? `Warehouse #${w.warehouseId}`,
+      warehouseName: w.warehouseName ?? t('adminExt.warehouseAssignment.warehouseFallback', { id: w.warehouseId }),
       warehouseCode: w.warehouseCode,
       isDefault: w.isDefault,
       canSell: w.canSell,
@@ -102,10 +104,21 @@ export function PosWarehouseAssignmentPanel({
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-4">
         <div>
-          <CardTitle className="text-base">Authorized Warehouse Allowlist</CardTitle>
+          <CardTitle className="text-base">{t('adminExt.warehouseAssignment.title')}</CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">
-            Terminal policy: <span className="font-medium">{terminal.warehouseSelectionPolicy}</span>
-            {' | '}Return policy: <span className="font-medium">{terminal.returnWarehousePolicy}</span>
+            {t('adminExt.warehouseAssignment.terminalPolicy')}:{' '}
+            <span className="font-medium">
+              {t(`adminExt.terminalForm.warehousePolicies.${terminal.warehouseSelectionPolicy}.label`, {
+                defaultValue: terminal.warehouseSelectionPolicy,
+              })}
+            </span>
+            {' | '}
+            {t('adminExt.warehouseAssignment.returnPolicy')}:{' '}
+            <span className="font-medium">
+              {t(`adminExt.terminalForm.returnPolicies.${terminal.returnWarehousePolicy}.label`, {
+                defaultValue: terminal.returnWarehousePolicy,
+              })}
+            </span>
           </p>
         </div>
         <Button
@@ -124,8 +137,8 @@ export function PosWarehouseAssignmentPanel({
             )
           }
         >
-          <Check className="mr-1.5 h-4 w-4" />
-          Save Warehouse Rules
+          <Check className="me-1.5 h-4 w-4" />
+          {t('adminExt.warehouseAssignment.saveRules')}
         </Button>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -141,7 +154,7 @@ export function PosWarehouseAssignmentPanel({
             value={selectedAddId}
             onChange={(e) => setSelectedAddId(e.target.value)}
           >
-            <option value="">Select authorized store warehouse to add...</option>
+            <option value="">{t('adminExt.warehouseAssignment.selectPlaceholder')}</option>
             {availableToAdd.map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name} ({w.code})
@@ -155,8 +168,8 @@ export function PosWarehouseAssignmentPanel({
             disabled={!selectedAddId}
             onClick={handleAddWarehouse}
           >
-            <Plus className="mr-1 h-4 w-4" />
-            Add Warehouse
+            <Plus className="me-1 h-4 w-4" />
+            {t('adminExt.warehouseAssignment.addWarehouse')}
           </Button>
         </div>
 
@@ -171,7 +184,7 @@ export function PosWarehouseAssignmentPanel({
                   {row.warehouseName}
                   {row.isDefault && (
                     <Badge variant="outline" className="border-amber-500/50 text-amber-300">
-                      Default
+                      {t('adminExt.warehouseAssignment.defaultBadge')}
                     </Badge>
                   )}
                 </div>
@@ -182,7 +195,7 @@ export function PosWarehouseAssignmentPanel({
 
               <div className="flex flex-wrap items-center gap-4 text-xs">
                 <label className="flex items-center gap-2">
-                  <span>Sell</span>
+                  <span>{t('adminExt.warehouseAssignment.sell')}</span>
                   <Switch
                     checked={row.canSell}
                     onCheckedChange={(v) =>
@@ -195,7 +208,7 @@ export function PosWarehouseAssignmentPanel({
                   />
                 </label>
                 <label className="flex items-center gap-2">
-                  <span>Return</span>
+                  <span>{t('adminExt.warehouseAssignment.return')}</span>
                   <Switch
                     checked={row.canReturn}
                     onCheckedChange={(v) =>
@@ -208,7 +221,7 @@ export function PosWarehouseAssignmentPanel({
                   />
                 </label>
                 <label className="flex items-center gap-2">
-                  <span>Priority</span>
+                  <span>{t('adminExt.warehouseAssignment.priority')}</span>
                   <Input
                     type="number"
                     min={1}
@@ -236,8 +249,8 @@ export function PosWarehouseAssignmentPanel({
                     size="sm"
                     onClick={() => handleMakeDefault(row.warehouseId)}
                   >
-                    <Star className="mr-1 h-3.5 w-3.5" />
-                    Set Default
+                    <Star className="me-1 h-3.5 w-3.5" />
+                    {t('adminExt.warehouseAssignment.setDefault')}
                   </Button>
                 )}
                 {rows.length > 1 && (

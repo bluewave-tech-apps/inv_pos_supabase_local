@@ -15,6 +15,10 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import i18n from '@/lib/i18n'
+import { formatLocaleDateTime, formatLocaleNumber } from '@/lib/i18n/format'
+import { generateSeoMeta } from '@/lib/seo/meta'
+import { requirePermission } from '@/modules/rbac/utils/route-guards'
 import { StockBalanceLayout } from '@/modules/stock-balance/components/layout/StockBalanceLayout'
 import {
   getStoreAvailabilityServerFn,
@@ -25,11 +29,23 @@ import { WarehouseRoutingBreakdown } from '@/modules/stock-balance/components/st
 import type { ItemStoreAvailability } from '@/modules/stock-balance/types/stock-balance.types'
 
 export const Route = createFileRoute('/stock-balance/store-availability')({
+  beforeLoad: async () => {
+    await requirePermission('inventory.stock.view', '/stock-balance/store-availability')
+  },
+  head: () => ({
+    meta: generateSeoMeta({
+      title: i18n.t('stockBalance:seo.storeAvailabilityTitle', 'Store Sellable Availability | Inventory ERP'),
+      description: i18n.t(
+        'stockBalance:seo.storeAvailabilityDescription',
+        'Dynamic sellable inventory matrix computed across authorized retail store warehouses.'
+      ),
+    }),
+  }),
   component: StoreAvailabilityPage,
 })
 
 function StoreAvailabilityPage() {
-  const { t } = useTranslation()
+  const { t, i18n: i18nInstance } = useTranslation()
   const [selectedStoreId, setSelectedStoreId] = useState<string>('')
   const [selectedItemForBreakdown, setSelectedItemForBreakdown] =
     useState<ItemStoreAvailability | null>(null)
@@ -74,7 +90,7 @@ function StoreAvailabilityPage() {
       disabled={isLoadingAvailability}
     >
       <RefreshCw
-        className={`w-4 h-4 mr-1.5 ${isLoadingAvailability ? 'animate-spin' : ''}`}
+        className={`w-4 h-4 me-1.5 ${isLoadingAvailability ? 'animate-spin' : ''}`}
       />
       {t('common.refresh', 'Refresh')}
     </Button>
@@ -99,7 +115,7 @@ function StoreAvailabilityPage() {
                 htmlFor="store-select"
                 className="text-xs font-semibold text-muted-foreground block"
               >
-                Active Retail Store:
+                {t('stockBalance.storeAvailability.activeStoreLabel', 'Active Retail Store:')}
               </label>
               <select
                 id="store-select"
@@ -120,11 +136,18 @@ function StoreAvailabilityPage() {
           {availabilityData && (
             <div className="flex items-center gap-4 text-xs">
               <Badge variant="outline" className="px-2.5 py-1">
-                <Building2 className="w-3.5 h-3.5 mr-1 text-primary" />
-                {availabilityData.authorizedWarehousesCount} Warehouses Authorized
+                <Building2 className="w-3.5 h-3.5 me-1 text-primary" />
+                {t('stockBalance.storeAvailability.authorizedWarehousesBadge', {
+                  count: formatLocaleNumber(
+                    availabilityData.authorizedWarehousesCount,
+                    i18nInstance.language
+                  ),
+                })}
               </Badge>
               <span className="text-muted-foreground">
-                Last synced: {new Date(availabilityData.queriedAt).toLocaleTimeString()}
+                {t('stockBalance.storeAvailability.lastSynced', {
+                  time: formatLocaleDateTime(availabilityData.queriedAt, i18nInstance.language),
+                })}
               </span>
             </div>
           )}
@@ -134,7 +157,12 @@ function StoreAvailabilityPage() {
         {isLoadingAvailability ? (
           <div className="border rounded-xl p-12 flex flex-col items-center justify-center text-muted-foreground gap-3">
             <Clock className="w-8 h-8 animate-spin text-primary" />
-            <p className="text-sm">Calculating real-time store availability matrix...</p>
+            <p className="text-sm">
+              {t(
+                'stockBalance.storeAvailability.loadingMatrix',
+                'Calculating real-time store availability matrix...'
+              )}
+            </p>
           </div>
         ) : availabilityData ? (
           <StoreAvailabilityMatrix
@@ -144,7 +172,12 @@ function StoreAvailabilityPage() {
           />
         ) : (
           <div className="border rounded-xl p-12 text-center text-muted-foreground">
-            <p>Please select a store to view sellable stock.</p>
+            <p>
+              {t(
+                'stockBalance.storeAvailability.selectStorePrompt',
+                'Please select a store to view sellable stock.'
+              )}
+            </p>
           </div>
         )}
 

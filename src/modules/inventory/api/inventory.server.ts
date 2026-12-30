@@ -3,15 +3,19 @@ import { prisma } from '@/lib/db/prisma'
 import { createProductSchema, adjustStockSchema } from '../schemas/inventory.schema'
 import { stageEventInOutbox } from '@/lib/events/outbox'
 import { InventoryItem } from '../types/inventory.types'
-import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 
 /**
  * Server function: Fetch inventory stock list
  */
 export const getInventoryListServerFn = createServerFn({ method: 'GET' })
   .handler(async (): Promise<InventoryItem[]> => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['inventory.stock.view', 'products.product.view'],
+    })
+
     const products = await prisma.product.findMany({
-      where: { deletedAt: null },
+      where: { companyId: ctx.companyId, deletedAt: null },
       include: {
         category: { select: { name: true } },
       },
@@ -44,25 +48,18 @@ export const getInventoryListServerFn = createServerFn({ method: 'GET' })
 export const createProductServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createProductSchema.parse(data))
   .handler(async ({ data }) => {
-    // Enforce business authorization
-    await authorizeOperation({
-      requiredPermission: 'inventory.products.create',
-      throwOnDenied: false,
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['inventory.products.create', 'products.product.create'],
     })
 
     return prisma.$transaction(async (tx) => {
-      let company = await tx.company.findFirst()
-      if (!company) {
-        throw new Error('No company found for product creation')
-      }
-
       let category = await tx.productCategory.findFirst({
-        where: { companyId: company.id, deletedAt: null },
+        where: { companyId: ctx.companyId, deletedAt: null },
       })
       if (!category) {
         category = await tx.productCategory.create({
           data: {
-            companyId: company.id,
+            companyId: ctx.companyId,
             code: 'CAT-GEN',
             name: data.category || 'General',
           },
@@ -76,7 +73,7 @@ export const createProductServerFn = createServerFn({ method: 'POST' })
 
       const product = await tx.product.create({
         data: {
-          companyId: company.id,
+          companyId: ctx.companyId,
           productCode: `PRD-${Date.now().toString().slice(-6)}`,
           name: data.name,
           primarySku: data.sku,
@@ -105,17 +102,18 @@ export const createProductServerFn = createServerFn({ method: 'POST' })
 export const adjustStockServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => adjustStockSchema.parse(data))
   .handler(async ({ data }) => {
-    // Enforce business authorization
-    await authorizeOperation({
+    const ctx = await requireAuthenticatedContext({
       requiredPermission: 'inventory.adjustments.create',
-      throwOnDenied: false,
     })
 
     return prisma.$transaction(async (tx) => {
       const productId = BigInt(data.productId)
-      const product = await tx.product.findUniqueOrThrow({
-        where: { id: productId },
+      const product = await tx.product.findFirst({
+        where: { id: productId, companyId: ctx.companyId },
       })
+      if (!product) {
+        throw new Error('Product not found in active company')
+      }
 
       const newStock = 100 + data.quantity
 

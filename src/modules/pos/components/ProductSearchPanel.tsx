@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Search, Plus, Warehouse, PackageCheck, AlertCircle, Tag } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ export function ProductSearchPanel({
   storeId,
   branchId,
 }: ProductSearchPanelProps) {
+  const { t } = useTranslation('pos');
   const [search, setSearch] = useState('');
   const [addingId, setAddingId] = useState<string | null>(null);
   const { customerId, addItem } = usePOSCartStore();
@@ -106,17 +108,17 @@ export function ProductSearchPanel({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[240px]">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search products by name, SKU, inventory code, or barcode..."
-            className="pl-9"
+            placeholder={t('cartOps.productSearch.searchPlaceholder')}
+            className="ps-9"
           />
         </div>
         <Badge variant="outline" className="gap-1 py-1.5 px-3">
           <Warehouse className="h-3.5 w-3.5" />
-          WH #{warehouseId}
+          {t('cartOps.productSearch.warehouseBadge', { id: warehouseId })}
         </Badge>
         {products[0]?.activePriceListCode && (
           <Badge variant="outline" className="gap-1 py-1.5 px-3 border-primary/30 bg-primary/5">
@@ -135,7 +137,7 @@ export function ProductSearchPanel({
         </div>
       ) : products.length === 0 ? (
         <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          No sellable POS products found matching your query.
+          {t('cartOps.productSearch.empty')}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -158,14 +160,17 @@ export function ProductSearchPanel({
                           </span>
                         ) : (
                           <span className="flex items-center gap-1">
-                            <AlertCircle className="h-3 w-3" /> Out
+                            <AlertCircle className="h-3 w-3" /> {t('cartOps.productSearch.outBadge')}
                           </span>
                         )}
                       </Badge>
                     </div>
                     <p className="mt-2 text-[11px] text-muted-foreground">
-                      OnHand {Number(prod.quantityOnHand).toFixed(0)} · Reserved {Number(prod.quantityReserved).toFixed(0)}
-                      {safety > 0 ? ` · Safety ${safety.toFixed(0)}` : ''}
+                      {t('cartOps.productSearch.stockMeta', {
+                        onHand: Number(prod.quantityOnHand).toFixed(0),
+                        reserved: Number(prod.quantityReserved).toFixed(0),
+                      })}
+                      {safety > 0 ? ` · ${t('cartOps.productSearch.safetyMeta', { safety: safety.toFixed(0) })}` : ''}
                     </p>
                   </div>
 
@@ -175,7 +180,7 @@ export function ProductSearchPanel({
                         variant="outline"
                         className="text-[10px] px-1.5 py-0 border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300"
                       >
-                        Unpriced
+                        {t('cartOps.productSearch.unpricedBadge')}
                       </Badge>
                     ) : (
                       <div className="flex flex-col">
@@ -196,8 +201,8 @@ export function ProductSearchPanel({
                       disabled={addingId === prod.inventoryItemId || prod.hasPublishedPrice === false}
                       onClick={() => handleAdd(prod)}
                     >
-                      <Plus className="h-3.5 w-3.5 mr-1" />
-                      Add
+                      <Plus className="h-3.5 w-3.5 me-1" />
+                      {t('cartOps.productSearch.addButton')}
                     </Button>
                   </div>
                 </CardContent>

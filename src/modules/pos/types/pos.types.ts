@@ -116,6 +116,7 @@ export type PosSuspendedCartStatus =
 export type PosApprovalOperationType =
   | 'MANUAL_DISCOUNT'
   | 'PRICE_OVERRIDE'
+  | 'MINIMUM_PRICE_EXCEPTION'
   | 'STOCK_OVERRIDE'
   | 'REFUND_OVERRIDE'
   | 'PAYMENT_VOID'
@@ -504,6 +505,7 @@ export interface PosSuspendedCartDto {
   cartReference: string
   status: PosSuspendedCartStatus
   couponCodes: string[]
+  promotionCodes?: string[]
   notes?: string | null
   expiresAt?: string | null
   resumedAt?: string | null
@@ -675,6 +677,9 @@ export interface PosProductCategoryRollup {
 
 export interface PosPaymentMixReportRow {
   paymentMethod: string
+  paymentMethodCode?: string | null
+  paymentMethodName?: string | null
+  paymentMethodNameAr?: string | null
   transactionCount: number
   totalAmount: number
   averageTicket: number
@@ -719,6 +724,9 @@ export interface PosRegisterXZReportDto {
   }
   tenders: Array<{
     paymentMethod: string
+    paymentMethodCode?: string | null
+    paymentMethodName?: string | null
+    paymentMethodNameAr?: string | null
     count: number
     amount: number
   }>
@@ -744,6 +752,32 @@ export interface PosRegisterXZReportDto {
     performedByName?: string | null
     createdAt: string
   }>
+}
+
+export interface PosEffectivePaymentMethodDto {
+  key: string
+  salesChannelPaymentMethodId: string | null
+  paymentMethodId: string | null
+  code: string
+  name: string
+  nameAr: string | null
+  legacyEnumValue: PaymentMethod
+  priority: number
+  requiresReference: boolean
+  minAmount: string | null
+  maxAmount: string | null
+  allowRefund: boolean
+  source: 'SALES_CHANNEL' | 'TERMINAL' | 'DEFAULT'
+}
+
+export interface PosEffectivePaymentMethodsResponse {
+  terminalId: string
+  salesChannelId: string | null
+  salesChannelCode: string | null
+  salesChannelName: string | null
+  salesChannelNameAr: string | null
+  channelHasConfiguredMethods: boolean
+  methods: PosEffectivePaymentMethodDto[]
 }
 
 export interface PosRecentReturnRefundSummaryDTO {

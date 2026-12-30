@@ -5,6 +5,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import {
   CreatePurchaseReturnRequestSchema,
   PostPurchaseReturnRequestSchema,
@@ -19,8 +20,12 @@ export const createPurchaseReturnServerFn = createServerFn({ method: 'POST' })
       }).parse(input)
   )
   .handler(async ({ data }) => {
-    const { createdByEmployeeId, ...payload } = data;
-    return await purchaseReturnService.createPurchaseReturn(payload, createdByEmployeeId);
+    const ctx = await requireAuthenticatedContext({ requiredPermission: 'purchasing.returns' });
+    const { createdByEmployeeId: _ignored, ...payload } = data;
+    return await purchaseReturnService.createPurchaseReturn(
+      { ...payload, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
+    );
   });
 
 export const approvePurchaseReturnServerFn = createServerFn({ method: 'POST' })
@@ -29,13 +34,17 @@ export const approvePurchaseReturnServerFn = createServerFn({ method: 'POST' })
       z
         .object({
           purchaseReturnId: z.string().min(1),
-          approverEmployeeId: z.string().min(1),
+          approverEmployeeId: z.string().min(1).optional(),
           notes: z.string().optional(),
         })
         .parse(input)
   )
   .handler(async ({ data }) => {
-    return await purchaseReturnService.approvePurchaseReturn(data);
+    const ctx = await requireAuthenticatedContext({ requiredPermission: 'purchasing.approvals' });
+    return await purchaseReturnService.approvePurchaseReturn({
+      ...data,
+      approverEmployeeId: ctx.employeeId.toString(),
+    });
   });
 
 export const postPurchaseReturnServerFn = createServerFn({ method: 'POST' })
@@ -46,8 +55,20 @@ export const postPurchaseReturnServerFn = createServerFn({ method: 'POST' })
       }).parse(input)
   )
   .handler(async ({ data }) => {
-    const { actorEmployeeId, ...payload } = data;
-    return await purchaseReturnService.postPurchaseReturn(payload, actorEmployeeId);
+    const ctx = await requireAuthenticatedContext({ requiredPermission: 'purchasing.returns' });
+    const { prisma } = await import('@/lib/db/prisma');
+    const existing = await prisma.purchaseReturn.findFirst({
+      where: { id: BigInt(data.purchaseReturnId), companyId: ctx.companyId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new Error('FORBIDDEN: Purchase return does not belong to your company');
+    }
+    const { actorEmployeeId: _ignored, ...payload } = data;
+    return await purchaseReturnService.postPurchaseReturn(
+      payload,
+      ctx.employeeId.toString()
+    );
   });
 
 export const listPurchaseReturnsServerFn = createServerFn({ method: 'GET' })
@@ -55,7 +76,7 @@ export const listPurchaseReturnsServerFn = createServerFn({ method: 'GET' })
     (input: unknown) =>
       z
         .object({
-          companyId: z.string().min(1),
+          companyId: z.string().min(1).optional(),
           branchId: z.string().optional(),
           supplierId: z.string().optional(),
           status: z.string().optional(),
@@ -64,6 +85,13 @@ export const listPurchaseReturnsServerFn = createServerFn({ method: 'GET' })
         .parse(input)
   )
   .handler(async ({ data }) => {
-    return await purchaseReturnService.listPurchaseReturns(data);
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['purchasing.returns', 'purchasing.orders.view'],
+      branchId: data.branchId,
+    });
+    return await purchaseReturnService.listPurchaseReturns({
+      ...data,
+      companyId: ctx.companyId.toString(),
+    });
   });
 

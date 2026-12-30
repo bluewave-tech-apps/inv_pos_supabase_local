@@ -6,6 +6,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import {
   RecordQualityInspectionSchema,
   ManagerQualityOverrideSchema,
@@ -20,12 +21,16 @@ export const recordQualityInspectionFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['sales.fulfillment.pack', 'sales.fulfillment.pick'],
+      isMutation: true,
+    });
     const { fulfillmentQualityService } = await import(
       '../services/fulfillment-quality.service'
     );
     return await fulfillmentQualityService.recordInspection(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
@@ -37,19 +42,23 @@ export const approveQualityOverrideFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.manage_backorders',
+      isMutation: true,
+    });
     const { fulfillmentQualityService } = await import(
       '../services/fulfillment-quality.service'
     );
     return await fulfillmentQualityService.approveQualityOverride(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
 export const listQualityInspectionsFn = createServerFn({ method: 'GET' })
   .validator(
     z.object({
-      companyId: z.string(),
+      companyId: z.string().optional(),
       fulfillmentId: z.string().optional(),
       overallOutcome: z.string().optional(),
       limit: z.number().optional().default(50),
@@ -57,7 +66,10 @@ export const listQualityInspectionsFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const companyIdBigInt = BigInt(payload.companyId);
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
+    const companyIdBigInt = ctx.companyId;
 
     const inspections = await prisma.qualityInspectionRecord.findMany({
       where: {

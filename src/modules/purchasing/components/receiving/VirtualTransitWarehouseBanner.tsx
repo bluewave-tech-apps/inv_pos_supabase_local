@@ -6,6 +6,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { AlertCircle, Warehouse as WarehouseIcon, ArrowRightLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { listPurchasingWarehousesServerFn } from '@/modules/purchasing/api/purchase-orders.api';
@@ -14,7 +15,7 @@ interface VirtualTransitWarehouseBannerProps {
   branchId: string;
   branchName: string;
   currentWarehouseName: string;
-  entityLabel: 'Goods Receipt' | 'Purchase Order';
+  entityLabel: 'Goods Receipt' | 'Purchase Order' | 'RECEIPT' | 'ORDER';
   onReassignWarehouse: (newWarehouseId: string) => Promise<void> | void;
   isReassigning?: boolean;
 }
@@ -27,7 +28,12 @@ export const VirtualTransitWarehouseBanner: React.FC<VirtualTransitWarehouseBann
   onReassignWarehouse,
   isReassigning = false,
 }) => {
+  const { t } = useTranslation('purchasing');
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('');
+  const translatedEntity =
+    entityLabel === 'RECEIPT' || entityLabel === 'Goods Receipt'
+      ? t('receipts.entityGoodsReceipt')
+      : t('receipts.entityPurchaseOrder');
 
   const { data: physicalWarehouses = [], isLoading } = useQuery({
     queryKey: ['purchasing-physical-warehouses', branchId],
@@ -51,18 +57,18 @@ export const VirtualTransitWarehouseBanner: React.FC<VirtualTransitWarehouseBann
         <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
         <div className="space-y-1">
           <p className="font-semibold">
-            {entityLabel} is assigned to Virtual Transit Warehouse ({currentWarehouseName})
+            {t('receipts.virtualTransitTitle', {
+              entity: translatedEntity,
+              warehouse: currentWarehouseName,
+            })}
           </p>
           <p className="text-xs opacity-90">
-            <span className="font-mono font-semibold">WH-TRANSIT-VIRTUAL</span> is reserved
-            exclusively for inter-warehouse stock transfers and cannot receive or post vendor
-            purchases. Select a physical warehouse in <span className="font-semibold">{branchName}</span>{' '}
-            to continue.
+            {t('receipts.virtualTransitDesc', { branch: branchName })}
           </p>
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pl-7">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 ps-7">
         <div className="flex items-center gap-2 flex-1 max-w-md">
           <WarehouseIcon className="h-4 w-4 shrink-0" />
           <select
@@ -73,13 +79,13 @@ export const VirtualTransitWarehouseBanner: React.FC<VirtualTransitWarehouseBann
           >
             {physicalWarehouses.length === 0 ? (
               <option value="">
-                {isLoading ? 'Loading physical warehouses...' : 'No active physical warehouses in branch'}
+                {isLoading ? t('receipts.loadingPhysicalWarehouses') : t('receipts.noPhysicalWarehouses')}
               </option>
             ) : (
               physicalWarehouses.map((w) => (
                 <option key={w.id} value={w.id}>
                   [{w.warehouseCode}] {w.name}
-                  {w.isCentral ? ' (Central)' : ''}
+                  {w.isCentral ? ` (${t('common.central')})` : ''}
                 </option>
               ))
             )}
@@ -94,7 +100,7 @@ export const VirtualTransitWarehouseBanner: React.FC<VirtualTransitWarehouseBann
           className="gap-1.5 shrink-0"
         >
           <ArrowRightLeft className="h-3.5 w-3.5" />
-          {isReassigning ? 'Switching...' : 'Switch to Physical Warehouse'}
+          {isReassigning ? t('receipts.switchingWarehouse') : t('receipts.switchToPhysical')}
         </Button>
       </div>
     </div>

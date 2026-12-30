@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   flexRender,
   getCoreRowModel,
@@ -31,11 +32,13 @@ export function SuspendedCartsTable({
   onCancel,
   isBusyId,
 }: SuspendedCartsTableProps) {
+  const { t, i18n } = useTranslation('pos');
+  const isAr = i18n.language.startsWith('ar');
   const columns = useMemo<ColumnDef<PosSuspendedCartDto>[]>(
     () => [
       {
         accessorKey: 'cartReference',
-        header: 'Reference',
+        header: t('cartOps.suspendedTable.colReference'),
         cell: ({ row }) => (
           <div>
             <span className="font-mono font-semibold text-xs">{row.original.cartReference}</span>
@@ -47,24 +50,26 @@ export function SuspendedCartsTable({
       },
       {
         accessorKey: 'customerName',
-        header: 'Customer',
+        header: t('cartOps.suspendedTable.colCustomer'),
         cell: ({ row }) => (
-          <span className="text-xs">{row.original.customerName || 'Walk-in Customer'}</span>
+          <span className="text-xs">
+            {row.original.customerName || t('cartOps.suspendedTable.walkinCustomer')}
+          </span>
         ),
       },
       {
         id: 'items',
-        header: 'Items',
+        header: t('cartOps.suspendedTable.colItems'),
         cell: ({ row }) => (
           <span className="flex items-center gap-1 text-xs">
             <ShoppingBag className="h-3.5 w-3.5 text-muted-foreground" />
-            {row.original.lines.length} line(s)
+            {t('cartOps.suspendedTable.lineCount', { count: row.original.lines.length })}
           </span>
         ),
       },
       {
         accessorKey: 'status',
-        header: 'Status',
+        header: t('cartOps.suspendedTable.colStatus'),
         cell: ({ row }) => (
           <Badge
             variant={
@@ -75,23 +80,25 @@ export function SuspendedCartsTable({
                   : 'outline'
             }
           >
-            {row.original.status}
+            {t(`cartOps.suspendedTable.statusLabels.${row.original.status}`, {
+              defaultValue: row.original.status,
+            })}
           </Badge>
         ),
       },
       {
         accessorKey: 'createdAt',
-        header: 'Held At',
+        header: t('cartOps.suspendedTable.colHeldAt'),
         cell: ({ row }) => (
           <div className="text-xs text-muted-foreground flex items-center gap-1">
             <Clock className="h-3 w-3" />
-            {new Date(row.original.createdAt).toLocaleString()}
+            {new Date(row.original.createdAt).toLocaleString(isAr ? 'ar-EG' : 'en-US')}
           </div>
         ),
       },
       {
         id: 'actions',
-        header: () => <div className="text-right">Actions</div>,
+        header: () => <div className="text-end">{t('cartOps.suspendedTable.colActions')}</div>,
         cell: ({ row }) => {
           const c = row.original;
           const busy = isBusyId === c.id;
@@ -105,8 +112,8 @@ export function SuspendedCartsTable({
                   onClick={() => onResume(c)}
                   className="h-7 text-xs"
                 >
-                  <Play className="h-3 w-3 mr-1" />
-                  Resume
+                  <Play className="h-3 w-3 me-1" />
+                  {t('cartOps.suspendedTable.resume')}
                 </Button>
               )}
               {(c.status === 'SUSPENDED' || c.status === 'RESUMED') && onCancel && (
@@ -117,8 +124,8 @@ export function SuspendedCartsTable({
                   onClick={() => onCancel(c)}
                   className="h-7 text-xs text-destructive"
                 >
-                  <XCircle className="h-3 w-3 mr-1" />
-                  Void Hold
+                  <XCircle className="h-3 w-3 me-1" />
+                  {t('cartOps.suspendedTable.voidHold')}
                 </Button>
               )}
             </div>
@@ -126,7 +133,7 @@ export function SuspendedCartsTable({
         },
       },
     ],
-    [isBusyId, onCancel, onResume]
+    [isBusyId, onCancel, onResume, t, isAr]
   );
 
   const table = useReactTable({
@@ -155,7 +162,7 @@ export function SuspendedCartsTable({
           {table.getRowModel().rows.length === 0 ? (
             <TableRow>
               <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
-                No held / suspended carts found.
+                {t('cartOps.suspendedTable.empty')}
               </TableCell>
             </TableRow>
           ) : (

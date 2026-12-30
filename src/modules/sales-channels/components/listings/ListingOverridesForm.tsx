@@ -2,6 +2,7 @@ import React from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Save } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -26,6 +27,7 @@ export function ListingOverridesForm({
   errorMessage,
   onSave,
 }: ListingOverridesFormProps) {
+  const { t } = useTranslation('sales-channels')
   const form = useForm({
     resolver: zodResolver(UpdateChannelListingContractSchema),
     defaultValues: {
@@ -53,21 +55,27 @@ export function ListingOverridesForm({
       })}
     >
       <div className="space-y-1.5">
-        <Label htmlFor="listing-display-name">Channel Display Name Override</Label>
+        <Label htmlFor="listing-display-name">
+          {t('listings.overridesForm.fields.displayName')}
+        </Label>
         <Input
           id="listing-display-name"
-          placeholder={listing.productName ?? 'Leave blank to use centralized product name'}
+          placeholder={
+            listing.productName ?? t('listings.overridesForm.placeholders.displayName')
+          }
           disabled={!canManage || isSaving}
           {...form.register('displayName')}
         />
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="listing-description">Channel Description Override</Label>
+        <Label htmlFor="listing-description">
+          {t('listings.overridesForm.fields.description')}
+        </Label>
         <Textarea
           id="listing-description"
           rows={4}
-          placeholder="Channel-specific merchandising copy..."
+          placeholder={t('listings.overridesForm.placeholders.description')}
           disabled={!canManage || isSaving}
           {...form.register('descriptionOverride')}
         />
@@ -75,20 +83,24 @@ export function ListingOverridesForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <Label htmlFor="listing-ext-product-id">External Product ID</Label>
+          <Label htmlFor="listing-ext-product-id">
+            {t('listings.overridesForm.fields.externalProductId')}
+          </Label>
           <Input
             id="listing-ext-product-id"
-            placeholder="e.g. amz-asin-123"
+            placeholder={t('listings.overridesForm.placeholders.externalProductId')}
             disabled={!canManage || isSaving}
             {...form.register('externalProductId')}
           />
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="listing-ext-sku">External SKU</Label>
+          <Label htmlFor="listing-ext-sku">
+            {t('listings.overridesForm.fields.externalSku')}
+          </Label>
           <Input
             id="listing-ext-sku"
-            placeholder="e.g. EXT-SKU-001"
+            placeholder={t('listings.overridesForm.placeholders.externalSku')}
             disabled={!canManage || isSaving}
             {...form.register('externalSku')}
           />
@@ -105,7 +117,7 @@ export function ListingOverridesForm({
         <div className="flex justify-end">
           <Button type="submit" size="sm" disabled={isSaving} className="gap-1.5">
             <Save className="h-3.5 w-3.5" />
-            {isSaving ? 'Saving...' : 'Save Overrides'}
+            {isSaving ? t('listings.overridesForm.saving') : t('listings.overridesForm.save')}
           </Button>
         </div>
       )}

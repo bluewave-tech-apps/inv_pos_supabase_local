@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CreditCard, Save } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -40,6 +41,7 @@ const PAYMENT_METHODS: PaymentMethod[] = [
 ]
 
 export const PosPaymentMethodsPanel: React.FC = () => {
+  const { t } = useTranslation('pos')
   const qc = useQueryClient()
   const [selectedTerminalId, setSelectedTerminalId] = useState('')
   const [method, setMethod] = useState<PaymentMethod>('CARD')
@@ -83,10 +85,10 @@ export const PosPaymentMethodsPanel: React.FC = () => {
       }),
     onSuccess: (res) => {
       setErrorMsg(null)
-      setSavedNotice(`Saved ${res.paymentMethod} configuration for terminal.`)
+      setSavedNotice(t('adminExt.paymentMethods.savedNotice', { method: t(`adminExt.paymentMethodNames.${res.paymentMethod}`, { defaultValue: res.paymentMethod }) }))
       qc.invalidateQueries({ queryKey: ['pos-payment-methods', effectiveTerminalId] })
     },
-    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Save failed.'),
+    onError: (err) => setErrorMsg(err instanceof Error ? err.message : t('adminExt.paymentMethods.saveFailed')),
   })
 
   return (
@@ -106,31 +108,31 @@ export const PosPaymentMethodsPanel: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <CreditCard className="h-4 w-4 text-primary" />
-            Configure Terminal Payment Method & Limits
+            {t('adminExt.paymentMethods.title')}
           </CardTitle>
           <CardDescription>
-            Control accepted payment methods, refund permissions, reference enforcement, and min/max tender thresholds per terminal.
+            {t('adminExt.paymentMethods.description')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div className="space-y-1.5">
-              <Label>Target POS Terminal</Label>
+              <Label>{t('adminExt.paymentMethods.targetTerminal')}</Label>
               <Select value={effectiveTerminalId} onValueChange={setSelectedTerminalId}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select terminal" />
+                  <SelectValue placeholder={t('adminExt.paymentMethods.selectTerminal')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {(hierarchy?.terminals ?? []).map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.code} - {t.name}
+                  {(hierarchy?.terminals ?? []).map((term) => (
+                    <SelectItem key={term.id} value={term.id}>
+                      {term.code} - {term.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Payment Method</Label>
+              <Label>{t('adminExt.paymentMethods.paymentMethod')}</Label>
               <Select value={method} onValueChange={(v) => setMethod(v as PaymentMethod)}>
                 <SelectTrigger>
                   <SelectValue />
@@ -138,42 +140,42 @@ export const PosPaymentMethodsPanel: React.FC = () => {
                 <SelectContent>
                   {PAYMENT_METHODS.map((pm) => (
                     <SelectItem key={pm} value={pm}>
-                      {pm}
+                      {t(`adminExt.paymentMethodNames.${pm}`, { defaultValue: pm })}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Gateway Provider (Optional)</Label>
+              <Label>{t('adminExt.paymentMethods.gatewayProvider')}</Label>
               <Input
-                placeholder="stripe / paymob / reference"
+                placeholder={t('adminExt.paymentMethods.gatewayPlaceholder')}
                 value={gatewayProvider}
                 onChange={(e) => setGatewayProvider(e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Minimum Tender Amount</Label>
+              <Label>{t('adminExt.paymentMethods.minAmount')}</Label>
               <Input
                 type="number"
                 step="0.01"
-                placeholder="No minimum"
+                placeholder={t('adminExt.paymentMethods.minPlaceholder')}
                 value={minAmount}
                 onChange={(e) => setMinAmount(e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Maximum Tender Amount</Label>
+              <Label>{t('adminExt.paymentMethods.maxAmount')}</Label>
               <Input
                 type="number"
                 step="0.01"
-                placeholder="No maximum"
+                placeholder={t('adminExt.paymentMethods.maxPlaceholder')}
                 value={maxAmount}
                 onChange={(e) => setMaxAmount(e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Display Order</Label>
+              <Label>{t('adminExt.paymentMethods.displayOrder')}</Label>
               <Input
                 type="number"
                 value={displayOrder}
@@ -186,15 +188,15 @@ export const PosPaymentMethodsPanel: React.FC = () => {
             <div className="flex flex-wrap items-center gap-6">
               <label className="flex items-center gap-2 text-xs font-medium">
                 <Switch checked={isEnabled} onCheckedChange={setIsEnabled} />
-                Enabled for Checkout
+                {t('adminExt.paymentMethods.enabledForCheckout')}
               </label>
               <label className="flex items-center gap-2 text-xs font-medium">
                 <Switch checked={allowRefund} onCheckedChange={setAllowRefund} />
-                Allow Refunds
+                {t('adminExt.paymentMethods.allowRefunds')}
               </label>
               <label className="flex items-center gap-2 text-xs font-medium">
                 <Switch checked={requiresReference} onCheckedChange={setRequiresReference} />
-                Require Auth Reference
+                {t('adminExt.paymentMethods.requireAuthRef')}
               </label>
             </div>
 
@@ -202,8 +204,8 @@ export const PosPaymentMethodsPanel: React.FC = () => {
               disabled={!effectiveTerminalId || saveMutation.isPending}
               onClick={() => saveMutation.mutate()}
             >
-              <Save className="mr-1.5 h-4 w-4" />
-              Save Payment Method Rule
+              <Save className="me-1.5 h-4 w-4" />
+              {t('adminExt.paymentMethods.saveRule')}
             </Button>
           </div>
         </CardContent>
@@ -212,27 +214,27 @@ export const PosPaymentMethodsPanel: React.FC = () => {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
-            Active Method Matrix ({configuredMethods.length})
+            {t('adminExt.paymentMethods.activeMatrixTitle', { count: configuredMethods.length })}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Method</TableHead>
-                <TableHead>Enabled</TableHead>
-                <TableHead>Refunds</TableHead>
-                <TableHead>Reference</TableHead>
-                <TableHead>Min / Max</TableHead>
-                <TableHead>Provider</TableHead>
-                <TableHead className="text-right">Order</TableHead>
+                <TableHead>{t('adminExt.paymentMethods.colMethod')}</TableHead>
+                <TableHead>{t('adminExt.paymentMethods.colEnabled')}</TableHead>
+                <TableHead>{t('adminExt.paymentMethods.colRefunds')}</TableHead>
+                <TableHead>{t('adminExt.paymentMethods.colReference')}</TableHead>
+                <TableHead>{t('adminExt.paymentMethods.colMinMax')}</TableHead>
+                <TableHead>{t('adminExt.paymentMethods.colProvider')}</TableHead>
+                <TableHead className="text-end">{t('adminExt.paymentMethods.colOrder')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {configuredMethods.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={7} className="text-center text-muted-foreground">
-                    No explicit payment overrides configured; terminal uses system defaults.
+                    {t('adminExt.paymentMethods.emptyMatrix')}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -251,21 +253,25 @@ export const PosPaymentMethodsPanel: React.FC = () => {
                       setDisplayOrder(String(m.displayOrder))
                     }}
                   >
-                    <TableCell className="font-mono font-semibold">{m.paymentMethod}</TableCell>
+                    <TableCell className="font-mono font-semibold">
+                      {t(`adminExt.paymentMethodNames.${m.paymentMethod}`, { defaultValue: m.paymentMethod })}
+                    </TableCell>
                     <TableCell>
                       <Badge variant={m.isEnabled ? 'default' : 'secondary'}>
-                        {m.isEnabled ? 'ENABLED' : 'DISABLED'}
+                        {m.isEnabled ? t('adminExt.paymentMethods.enabledBadge') : t('adminExt.paymentMethods.disabledBadge')}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-xs">{m.allowRefund ? 'Allowed' : 'Blocked'}</TableCell>
                     <TableCell className="text-xs">
-                      {m.requiresReference ? 'Mandatory' : 'Optional'}
+                      {m.allowRefund ? t('adminExt.paymentMethods.allowed') : t('adminExt.paymentMethods.blocked')}
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      {m.requiresReference ? t('adminExt.paymentMethods.mandatory') : t('adminExt.paymentMethods.optional')}
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       {m.minAmount ?? '-'} / {m.maxAmount ?? '-'}
                     </TableCell>
                     <TableCell className="text-xs">{m.gatewayProvider ?? '-'}</TableCell>
-                    <TableCell className="text-right font-mono text-xs">{m.displayOrder}</TableCell>
+                    <TableCell className="text-end font-mono text-xs">{m.displayOrder}</TableCell>
                   </TableRow>
                 ))
               )}

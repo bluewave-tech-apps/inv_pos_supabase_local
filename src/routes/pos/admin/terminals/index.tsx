@@ -3,6 +3,8 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Search, RefreshCw, Monitor } from 'lucide-react'
 import { motion } from 'framer-motion'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard, PermissionGate } from '@/modules/rbac/components/PermissionGate'
 import { Button } from '@/components/ui/button'
@@ -20,8 +22,8 @@ import { PosTerminalStatusDialog } from '@/modules/pos/components/admin/PosTermi
 export const Route = createFileRoute('/pos/admin/terminals/')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'POS Terminals',
-      description: 'Manage store POS terminals, lifecycle states, and warehouse assignments.',
+      title: i18n.t('pos:adminSeo.terminalsListTitle'),
+      description: i18n.t('pos:adminSeo.terminalsListDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -31,6 +33,7 @@ export const Route = createFileRoute('/pos/admin/terminals/')({
 })
 
 function PosTerminalsListPage() {
+  const { t } = useTranslation('pos')
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<PosTerminalStatus | ''>('')
@@ -70,7 +73,7 @@ function PosTerminalsListPage() {
       }),
     onSuccess: async () => {
       setStatusTarget(null)
-      setFeedback('Terminal lifecycle status updated.')
+      setFeedback(t('adminRoutes.terminals.statusUpdated'))
       await queryClient.invalidateQueries({ queryKey: ['pos-admin-terminals'] })
     },
   })
@@ -78,10 +81,10 @@ function PosTerminalsListPage() {
   const deleteMutation = useMutation({
     mutationFn: (terminal: PosTerminalDto) =>
       softDeleteDraftTerminalServerFn({
-        data: { terminalId: terminal.id, reason: 'Deleted unused draft terminal from admin list' },
+        data: { terminalId: terminal.id, reason: t('adminRoutes.terminals.deleteDraftReason') },
       }),
     onSuccess: async () => {
-      setFeedback('Draft terminal removed.')
+      setFeedback(t('adminRoutes.terminals.draftRemoved'))
       await queryClient.invalidateQueries({ queryKey: ['pos-admin-terminals'] })
     },
   })
@@ -97,22 +100,22 @@ function PosTerminalsListPage() {
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
               <Monitor className="h-6 w-6 text-amber-400" />
-              POS Terminals Directory
+              {t('adminRoutes.terminals.listTitle')}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Configure store terminals, inventory policies, hardware peripherals, and lifecycle state.
+              {t('adminRoutes.terminals.listSubtitle')}
             </p>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => void refetch()}>
-              <RefreshCw className="mr-1.5 h-4 w-4" />
-              Refresh
+              <RefreshCw className="me-1.5 h-4 w-4" />
+              {t('adminRoutes.common.refresh')}
             </Button>
             <PermissionGate permission="pos.terminal.create">
               <Button size="sm" asChild>
                 <Link to="/pos/admin/terminals/create">
-                  <Plus className="mr-1.5 h-4 w-4" />
-                  New Terminal
+                  <Plus className="me-1.5 h-4 w-4" />
+                  {t('adminRoutes.terminals.newTerminal')}
                 </Link>
               </Button>
             </PermissionGate>
@@ -127,10 +130,10 @@ function PosTerminalsListPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[240px] flex-1">
-            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
+            <Search className="pointer-events-none absolute top-2.5 start-3 h-4 w-4 text-muted-foreground" />
             <Input
-              className="pl-9"
-              placeholder="Search code, terminal name, or store..."
+              className="ps-9"
+              placeholder={t('adminRoutes.terminals.searchPlaceholder')}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
@@ -146,13 +149,15 @@ function PosTerminalsListPage() {
               setPage(1)
             }}
           >
-            <option value="">All Statuses</option>
-            <option value="DRAFT">DRAFT</option>
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="INACTIVE">INACTIVE</option>
-            <option value="MAINTENANCE">MAINTENANCE</option>
-            <option value="SUSPENDED">SUSPENDED</option>
-            <option value="DECOMMISSIONED">DECOMMISSIONED</option>
+            <option value="">{t('adminRoutes.terminals.allStatuses')}</option>
+            <option value="DRAFT">{t('adminRoutes.terminals.terminalStatuses.DRAFT')}</option>
+            <option value="ACTIVE">{t('adminRoutes.terminals.terminalStatuses.ACTIVE')}</option>
+            <option value="INACTIVE">{t('adminRoutes.terminals.terminalStatuses.INACTIVE')}</option>
+            <option value="MAINTENANCE">{t('adminRoutes.terminals.terminalStatuses.MAINTENANCE')}</option>
+            <option value="SUSPENDED">{t('adminRoutes.terminals.terminalStatuses.SUSPENDED')}</option>
+            <option value="DECOMMISSIONED">
+              {t('adminRoutes.terminals.terminalStatuses.DECOMMISSIONED')}
+            </option>
           </select>
           <select
             className="h-9 rounded-md border border-input bg-background px-3 text-sm"
@@ -162,30 +167,36 @@ function PosTerminalsListPage() {
               setPage(1)
             }}
           >
-            <option value="">All Types</option>
-            <option value="COUNTER">COUNTER</option>
-            <option value="MOBILE">MOBILE</option>
-            <option value="TABLET">TABLET</option>
-            <option value="SELF_SERVICE">SELF_SERVICE</option>
+            <option value="">{t('adminRoutes.terminals.allTypes')}</option>
+            <option value="COUNTER">{t('adminRoutes.terminals.terminalTypes.COUNTER')}</option>
+            <option value="MOBILE">{t('adminRoutes.terminals.terminalTypes.MOBILE')}</option>
+            <option value="TABLET">{t('adminRoutes.terminals.terminalTypes.TABLET')}</option>
+            <option value="SELF_SERVICE">
+              {t('adminRoutes.terminals.terminalTypes.SELF_SERVICE')}
+            </option>
           </select>
         </div>
 
         {isLoading ? (
           <div className="rounded-lg border border-border p-10 text-center text-sm text-muted-foreground">
-            Loading POS terminals...
+            {t('adminRoutes.terminals.loadingList')}
           </div>
         ) : (
           <PosTerminalsTable
             terminals={data?.items ?? []}
-            onOpenStatusDialog={(t) => setStatusTarget(t)}
-            onDeleteDraft={(t) => void deleteMutation.mutateAsync(t)}
+            onOpenStatusDialog={(item) => setStatusTarget(item)}
+            onDeleteDraft={(item) => void deleteMutation.mutateAsync(item)}
           />
         )}
 
         {data && data.totalPages > 1 && (
           <div className="flex items-center justify-between text-sm text-muted-foreground">
             <span>
-              Page {data.page} of {data.totalPages} ({data.total} terminals)
+              {t('adminRoutes.terminals.paginationSummary', {
+                page: data.page,
+                totalPages: data.totalPages,
+                total: data.total,
+              })}
             </span>
             <div className="flex gap-2">
               <Button
@@ -194,7 +205,7 @@ function PosTerminalsListPage() {
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                Previous
+                {t('adminRoutes.common.previous')}
               </Button>
               <Button
                 variant="outline"
@@ -202,7 +213,7 @@ function PosTerminalsListPage() {
                 disabled={page >= data.totalPages}
                 onClick={() => setPage((p) => p + 1)}
               >
-                Next
+                {t('adminRoutes.common.next')}
               </Button>
             </div>
           </div>

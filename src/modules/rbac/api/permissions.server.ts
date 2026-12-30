@@ -7,6 +7,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import type { PermissionEntity } from '../types/rbac.types'
 
 export interface PermissionCatalogItem extends PermissionEntity {
@@ -29,6 +30,9 @@ export const getPermissionsCatalogServerFn = createServerFn({ method: 'GET' })
       .parse(data || {})
   )
   .handler(async ({ data }): Promise<PermissionCatalogItem[]> => {
+    await requireAuthenticatedContext({
+      requiredPermission: ['security.permissions.view', 'security.permissions'],
+    })
     const where: any = {}
 
     if (data.moduleId) {

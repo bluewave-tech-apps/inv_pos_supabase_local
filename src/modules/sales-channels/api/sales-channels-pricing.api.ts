@@ -25,18 +25,29 @@ export const listChannelPriceListsServerFn = createServerFn({ method: 'GET' })
     const { salesChannelPricingService } = await import(
       '../services/sales-channel-pricing.service'
     )
+    const { prisma } = await import('@/lib/db/prisma')
 
     const ctx = await requireAuthorizedSalesChannelContext({
       requiredPermission: 'sales_channels.pricing.view',
       salesChannelId: data.channelId,
     })
 
-    const [assignments, availablePriceLists] = await Promise.all([
+    const [assignments, availablePriceLists, channel] = await Promise.all([
       salesChannelPricingService.listChannelPriceLists(ctx.companyId, data.channelId),
       salesChannelPricingService.listAvailablePriceLists(ctx.companyId, data.channelId),
+      prisma.salesChannel.findFirst({
+        where: { id: data.channelId, companyId: ctx.companyId },
+        select: {
+          defaultCurrency: { select: { id: true, code: true } },
+        },
+      }),
     ])
 
-    return { assignments, availablePriceLists }
+    return {
+      assignments,
+      availablePriceLists,
+      channelCurrencyCode: channel?.defaultCurrency?.code ?? null,
+    }
   })
 
 export const assignChannelPriceListServerFn = createServerFn({ method: 'POST' })

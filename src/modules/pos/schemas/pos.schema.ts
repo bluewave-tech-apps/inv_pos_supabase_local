@@ -52,6 +52,15 @@ export const POSCartItemInputSchema = z.object({
   manualPriceReason: z.string().optional().nullable(),
   approvedByUserId: z.string().optional().nullable(),
   approvalId: z.string().optional().nullable(),
+  manualTaxOverride: z
+    .object({
+      approvalId: z.string().min(1),
+      overrideTaxRate: z.string().optional().nullable(),
+      overrideTaxAmount: z.string().optional().nullable(),
+      reason: z.string().min(3),
+    })
+    .optional()
+    .nullable(),
 });
 
 export const POSPaymentInputSchema = z.object({
@@ -59,6 +68,7 @@ export const POSPaymentInputSchema = z.object({
   amount: z.string().refine((val) => Number(val) > 0, 'Amount must be positive'),
   paymentReference: z.string().optional().nullable(),
   salesChannelPaymentMethodId: z.string().uuid().optional().nullable(),
+  paymentMethodId: z.string().uuid().optional().nullable(),
   paymentMethodCode: z.string().optional().nullable(),
 });
 
@@ -98,8 +108,18 @@ export const OpenPOSSessionRequestSchema = z.object({
   companyId: z.string().optional(),
   posTerminalId: z.string().min(1, 'Terminal ID is required'),
   cashierEmployeeId: z.string().optional(),
-  openingFloat: z.string().refine((val) => Number(val) >= 0, 'Opening float cannot be negative'),
-  notes: z.string().optional().nullable(),
+  openingFloat: z.string().refine((val) => {
+    const trimmed = val.trim();
+    if (!trimmed) return false;
+    const num = Number(trimmed);
+    return Number.isFinite(num) && num >= 0;
+  }, 'Opening float cannot be negative'),
+  notes: z.string().max(500).optional().nullable(),
+  confirmFloatOverride: z.boolean().optional(),
+});
+
+export const GetPreviousClosedSessionInputSchema = z.object({
+  terminalId: z.string().min(1, 'Terminal ID is required'),
 });
 
 export const ClosePOSSessionRequestSchema = z.object({
@@ -300,6 +320,7 @@ export type POSCartItemInput = z.infer<typeof POSCartItemInputSchema>;
 export type POSPaymentInput = z.infer<typeof POSPaymentInputSchema>;
 export type POSCheckoutRequest = z.input<typeof POSCheckoutRequestSchema>;
 export type OpenPOSSessionRequest = z.infer<typeof OpenPOSSessionRequestSchema>;
+export type GetPreviousClosedSessionInput = z.infer<typeof GetPreviousClosedSessionInputSchema>;
 export type ClosePOSSessionRequest = z.infer<typeof ClosePOSSessionRequestSchema>;
 export type ReconcilePOSSessionRequest = z.infer<typeof ReconcilePOSSessionRequestSchema>;
 export type ReconcilePOSSessionInput = z.infer<typeof ReconcilePOSSessionInputSchema>;

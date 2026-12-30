@@ -90,11 +90,11 @@ function UserOverridesPage() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20">
               <ShieldAlert className="h-4 w-4" />
             </div>
-            <h1 className="text-xl font-bold text-white tracking-tight">
+            <h1 className="text-xl font-bold text-foreground tracking-tight">
               {t('security.overrides.title')}
             </h1>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             {t('security.overrides.subtitle')}
           </p>
         </div>
@@ -102,7 +102,7 @@ function UserOverridesPage() {
         <div className="flex items-center gap-3">
           <Link
             to={'/settings/security' as any}
-            className="inline-flex items-center text-xs text-slate-400 hover:text-white"
+            className="inline-flex items-center text-xs text-muted-foreground hover:text-white"
           >
             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
             {t('security.title')}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -62,6 +62,8 @@ export function CustomerForm({
   isSubmitting,
 }: CustomerFormProps) {
   const { t } = useTranslation('customers');
+  const formId = useId();
+  const fieldId = (name: string) => `${formId}-${name}`;
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>(
     initialCustomer?.tags.map((tg) => tg.id) ?? []
   );
@@ -193,7 +195,7 @@ export function CustomerForm({
     <form onSubmit={handleFormSubmit} className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">
+          <CardTitle as="h1" className="text-base">
             {mode === 'create' ? t('nav.create', 'New Customer') : t('actions.edit', 'Edit Customer')}
           </CardTitle>
         </CardHeader>
@@ -208,29 +210,43 @@ export function CustomerForm({
           >
             <TabsList className="grid w-full max-w-md grid-cols-2">
               <TabsTrigger value="INDIVIDUAL" disabled={mode === 'edit' && activeType !== 'INDIVIDUAL'}>
-                <User className="h-4 w-4 mr-1.5" />
+                <User className="h-4 w-4 me-1.5" aria-hidden="true" />
                 {t('types.INDIVIDUAL', 'Individual')}
               </TabsTrigger>
               <TabsTrigger value="BUSINESS" disabled={mode === 'edit' && activeType !== 'BUSINESS'}>
-                <Building2 className="h-4 w-4 mr-1.5" />
+                <Building2 className="h-4 w-4 me-1.5" aria-hidden="true" />
                 {t('types.BUSINESS', 'Business')}
               </TabsTrigger>
             </TabsList>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
               <div className="space-y-1.5">
-                <Label>{t('fields.displayName', 'Display Name')} *</Label>
-                <Input {...form.register('displayName')} placeholder="Display / Account Name" />
+                <Label htmlFor={fieldId('displayName')}>
+                  {t('fields.displayName', 'Display Name')} *
+                </Label>
+                <Input
+                  id={fieldId('displayName')}
+                  autoComplete="name"
+                  aria-invalid={Boolean(form.formState.errors.displayName)}
+                  aria-describedby={
+                    form.formState.errors.displayName ? fieldId('displayName-error') : undefined
+                  }
+                  {...form.register('displayName')}
+                  placeholder="Display / Account Name"
+                />
                 {form.formState.errors.displayName && (
-                  <p className="text-xs text-destructive">
+                  <p id={fieldId('displayName-error')} role="alert" className="text-xs text-destructive">
                     {form.formState.errors.displayName.message}
                   </p>
                 )}
               </div>
 
               <div className="space-y-1.5">
-                <Label>{t('fields.customerCode', 'Customer Code')}</Label>
+                <Label htmlFor={fieldId('customerCode')}>
+                  {t('fields.customerCode', 'Customer Code')}
+                </Label>
                 <Input
+                  id={fieldId('customerCode')}
                   {...form.register('customerCode')}
                   disabled={mode === 'edit'}
                   placeholder="Auto-generated CUS-*"
@@ -238,12 +254,14 @@ export function CustomerForm({
               </div>
 
               <div className="space-y-1.5">
-                <Label>{t('fields.group', 'Customer Group')}</Label>
+                <Label htmlFor={fieldId('customerGroupId')}>
+                  {t('fields.group', 'Customer Group')}
+                </Label>
                 <Select
                   value={form.watch('customerGroupId') || 'NONE'}
                   onValueChange={(v) => form.setValue('customerGroupId', v === 'NONE' ? '' : v)}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id={fieldId('customerGroupId')}>
                     <SelectValue placeholder="Select group" />
                   </SelectTrigger>
                   <SelectContent>
@@ -260,85 +278,179 @@ export function CustomerForm({
 
             <TabsContent value="INDIVIDUAL" className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-4">
               <div className="space-y-1.5">
-                <Label>{t('fields.firstName', 'First Name')} *</Label>
-                <Input {...form.register('firstName')} placeholder="First name" />
+                <Label htmlFor={fieldId('firstName')}>
+                  {t('fields.firstName', 'First Name')} *
+                </Label>
+                <Input
+                  id={fieldId('firstName')}
+                  autoComplete="given-name"
+                  aria-invalid={Boolean(form.formState.errors.firstName)}
+                  aria-describedby={
+                    form.formState.errors.firstName ? fieldId('firstName-error') : undefined
+                  }
+                  {...form.register('firstName')}
+                  placeholder="First name"
+                />
                 {form.formState.errors.firstName && (
-                  <p className="text-xs text-destructive">
+                  <p id={fieldId('firstName-error')} role="alert" className="text-xs text-destructive">
                     {form.formState.errors.firstName.message}
                   </p>
                 )}
               </div>
               <div className="space-y-1.5">
-                <Label>{t('fields.lastName', 'Last Name')} *</Label>
-                <Input {...form.register('lastName')} placeholder="Last name" />
+                <Label htmlFor={fieldId('lastName')}>
+                  {t('fields.lastName', 'Last Name')} *
+                </Label>
+                <Input
+                  id={fieldId('lastName')}
+                  autoComplete="family-name"
+                  aria-invalid={Boolean(form.formState.errors.lastName)}
+                  aria-describedby={
+                    form.formState.errors.lastName ? fieldId('lastName-error') : undefined
+                  }
+                  {...form.register('lastName')}
+                  placeholder="Last name"
+                />
                 {form.formState.errors.lastName && (
-                  <p className="text-xs text-destructive">
+                  <p id={fieldId('lastName-error')} role="alert" className="text-xs text-destructive">
                     {form.formState.errors.lastName.message}
                   </p>
                 )}
               </div>
               <div className="space-y-1.5">
-                <Label>{t('fields.dateOfBirth', 'Date of Birth')}</Label>
-                <Input {...form.register('dateOfBirth')} type="date" />
+                <Label htmlFor={fieldId('dateOfBirth')}>
+                  {t('fields.dateOfBirth', 'Date of Birth')}
+                </Label>
+                <Input
+                  id={fieldId('dateOfBirth')}
+                  autoComplete="bday"
+                  {...form.register('dateOfBirth')}
+                  type="date"
+                />
               </div>
               <div className="space-y-1.5">
-                <Label>{t('fields.nationalId', 'National ID')}</Label>
-                <Input {...form.register('nationalId')} placeholder="National / Passport ID" />
+                <Label htmlFor={fieldId('nationalId')}>
+                  {t('fields.nationalId', 'National ID')}
+                </Label>
+                <Input
+                  id={fieldId('nationalId')}
+                  {...form.register('nationalId')}
+                  placeholder="National / Passport ID"
+                />
               </div>
             </TabsContent>
 
             <TabsContent value="BUSINESS" className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
               <div className="space-y-1.5">
-                <Label>{t('fields.legalName', 'Legal Name')} *</Label>
-                <Input {...form.register('legalName')} placeholder="Registered legal entity name" />
+                <Label htmlFor={fieldId('legalName')}>
+                  {t('fields.legalName', 'Legal Name')} *
+                </Label>
+                <Input
+                  id={fieldId('legalName')}
+                  autoComplete="organization"
+                  aria-invalid={Boolean(form.formState.errors.legalName)}
+                  aria-describedby={
+                    form.formState.errors.legalName ? fieldId('legalName-error') : undefined
+                  }
+                  {...form.register('legalName')}
+                  placeholder="Registered legal entity name"
+                />
                 {form.formState.errors.legalName && (
-                  <p className="text-xs text-destructive">
+                  <p id={fieldId('legalName-error')} role="alert" className="text-xs text-destructive">
                     {form.formState.errors.legalName.message}
                   </p>
                 )}
               </div>
               <div className="space-y-1.5">
-                <Label>{t('fields.tradeName', 'Trade Name')}</Label>
-                <Input {...form.register('tradeName')} placeholder="Commercial trade name" />
+                <Label htmlFor={fieldId('tradeName')}>
+                  {t('fields.tradeName', 'Trade Name')}
+                </Label>
+                <Input
+                  id={fieldId('tradeName')}
+                  {...form.register('tradeName')}
+                  placeholder="Commercial trade name"
+                />
               </div>
               <div className="space-y-1.5">
-                <Label>{t('fields.commercialRegistrationNumber', 'Commercial Registration No.')}</Label>
-                <Input {...form.register('commercialRegistrationNumber')} placeholder="CR Number" />
+                <Label htmlFor={fieldId('commercialRegistrationNumber')}>
+                  {t('fields.commercialRegistrationNumber', 'Commercial Registration No.')}
+                </Label>
+                <Input
+                  id={fieldId('commercialRegistrationNumber')}
+                  {...form.register('commercialRegistrationNumber')}
+                  placeholder="CR Number"
+                />
               </div>
               <div className="space-y-1.5">
-                <Label>{t('fields.businessType', 'Business Type')}</Label>
-                <Input {...form.register('businessType')} placeholder="Retail, Wholesale, B2B..." />
+                <Label htmlFor={fieldId('businessType')}>
+                  {t('fields.businessType', 'Business Type')}
+                </Label>
+                <Input
+                  id={fieldId('businessType')}
+                  {...form.register('businessType')}
+                  placeholder="Retail, Wholesale, B2B..."
+                />
               </div>
               <div className="space-y-1.5 md:col-span-2">
-                <Label>{t('fields.website', 'Website')}</Label>
-                <Input {...form.register('website')} placeholder="https://..." />
+                <Label htmlFor={fieldId('website')}>{t('fields.website', 'Website')}</Label>
+                <Input
+                  id={fieldId('website')}
+                  type="url"
+                  autoComplete="url"
+                  {...form.register('website')}
+                  placeholder="https://..."
+                />
               </div>
             </TabsContent>
           </Tabs>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2">
             <div className="space-y-1.5">
-              <Label>{t('fields.phone', 'Phone')}</Label>
-              <Input {...form.register('phone')} placeholder="+20..." />
+              <Label htmlFor={fieldId('phone')}>{t('fields.phone', 'Phone')}</Label>
+              <Input
+                id={fieldId('phone')}
+                type="tel"
+                autoComplete="tel"
+                {...form.register('phone')}
+                placeholder="+20..."
+              />
             </div>
             <div className="space-y-1.5">
-              <Label>{t('fields.email', 'Email')}</Label>
-              <Input {...form.register('email')} type="email" placeholder="customer@example.com" />
+              <Label htmlFor={fieldId('email')}>{t('fields.email', 'Email')}</Label>
+              <Input
+                id={fieldId('email')}
+                autoComplete="email"
+                aria-invalid={Boolean(form.formState.errors.email)}
+                aria-describedby={form.formState.errors.email ? fieldId('email-error') : undefined}
+                {...form.register('email')}
+                type="email"
+                placeholder="customer@example.com"
+              />
               {form.formState.errors.email && (
-                <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
+                <p id={fieldId('email-error')} role="alert" className="text-xs text-destructive">
+                  {form.formState.errors.email.message}
+                </p>
               )}
             </div>
             <div className="space-y-1.5">
-              <Label>{t('fields.taxNumber', 'Tax Number / VAT ID')}</Label>
-              <Input {...form.register('taxNumber')} placeholder="Tax / VAT ID" />
+              <Label htmlFor={fieldId('taxNumber')}>
+                {t('fields.taxNumber', 'Tax Number / VAT ID')}
+              </Label>
+              <Input
+                id={fieldId('taxNumber')}
+                {...form.register('taxNumber')}
+                placeholder="Tax / VAT ID"
+              />
             </div>
             <div className="space-y-1.5">
-              <Label>{t('fields.source', 'Acquisition Source')}</Label>
+              <Label htmlFor={fieldId('source')}>
+                {t('fields.source', 'Acquisition Source')}
+              </Label>
               <Select
                 value={form.watch('source')}
                 onValueChange={(v) => form.setValue('source', v as any)}
               >
-                <SelectTrigger>
+                <SelectTrigger id={fieldId('source')}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -354,16 +466,23 @@ export function CustomerForm({
 
           {tags.length > 0 && (
             <div className="space-y-1.5 pt-2">
-              <Label>{t('fields.tags', 'Tags')}</Label>
-              <div className="flex flex-wrap gap-2">
+              <span id={fieldId('tags-label')} className="text-sm font-medium leading-none">
+                {t('fields.tags', 'Tags')}
+              </span>
+              <div
+                role="group"
+                aria-labelledby={fieldId('tags-label')}
+                className="flex flex-wrap gap-2"
+              >
                 {tags.map((tg) => {
                   const selected = selectedTagIds.includes(tg.id);
                   return (
                     <button
                       key={tg.id}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => toggleTag(tg.id)}
-                      className="focus:outline-none"
+                      className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     >
                       <Badge variant={selected ? 'default' : 'outline'} className="cursor-pointer">
                         {tg.name}
@@ -376,26 +495,32 @@ export function CustomerForm({
           )}
 
           <div className="space-y-1.5 pt-2">
-            <Label>{t('fields.notes', 'Notes')}</Label>
-            <Textarea {...form.register('notes')} rows={2} placeholder="Internal notes..." />
+            <Label htmlFor={fieldId('notes')}>{t('fields.notes', 'Notes')}</Label>
+            <Textarea
+              id={fieldId('notes')}
+              {...form.register('notes')}
+              rows={2}
+              placeholder="Internal notes..."
+            />
           </div>
 
           {formError && (
-            <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+            <div
+              role="alert"
+              className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive"
+            >
               {formError}
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-3">
+          <div className="flex flex-wrap justify-end gap-2 pt-3">
             <Button type="button" variant="outline" onClick={onCancel}>
               {t('actions.cancel', 'Cancel')}
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting
-                ? 'Saving...'
-                : mode === 'create'
-                  ? t('actions.create', 'Create Customer')
-                  : t('actions.save', 'Save Changes')}
+            <Button type="submit" disabled={isSubmitting} isLoading={isSubmitting}>
+              {mode === 'create'
+                ? t('actions.create', 'Create Customer')
+                : t('actions.save', 'Save Changes')}
             </Button>
           </div>
         </CardContent>

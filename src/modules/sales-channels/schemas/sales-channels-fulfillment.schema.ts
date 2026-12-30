@@ -108,7 +108,29 @@ export const CreatePaymentMethodCatalogContractSchema = z.object({
       'OTHER',
     ])
     .default('OTHER'),
+  requiresReference: z.boolean().default(false),
+  supportsRefund: z.boolean().default(true),
   isActive: z.boolean().default(true),
+})
+
+export const UpdatePaymentMethodCatalogContractSchema = z.object({
+  paymentMethodId: z.string().uuid(),
+  name: z.string().trim().min(2).max(100).optional(),
+  nameAr: z.string().trim().max(100).optional().nullable(),
+  legacyEnumValue: z
+    .enum([
+      'CASH',
+      'CARD',
+      'BANK_TRANSFER',
+      'MOBILE_WALLET',
+      'STORE_CREDIT',
+      'GIFT_CARD',
+      'OTHER',
+    ])
+    .optional(),
+  requiresReference: z.boolean().optional(),
+  supportsRefund: z.boolean().optional(),
+  isActive: z.boolean().optional(),
 })
 
 export const UpsertCustomerAddressContractSchema = z.object({
@@ -137,6 +159,9 @@ export type ConfigureChannelPaymentMethodsInput = z.infer<
 >
 export type CreatePaymentMethodCatalogInput = z.infer<
   typeof CreatePaymentMethodCatalogContractSchema
+>
+export type UpdatePaymentMethodCatalogInput = z.infer<
+  typeof UpdatePaymentMethodCatalogContractSchema
 >
 export type UpsertCustomerAddressInput = z.infer<typeof UpsertCustomerAddressContractSchema>
 

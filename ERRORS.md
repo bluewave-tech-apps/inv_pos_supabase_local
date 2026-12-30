@@ -142,3 +142,99 @@
 - **Status**: Fixed
 
 ---
+
+## [2026-12-01 22:45] - `RefundDetailsPage` Rules of Hooks Crash & Realtime WebSocket HTTP `431` via Kong `Cookie` Forwarding
+
+- **Type**: Runtime & Infrastructure
+- **Severity**: Critical
+- **File**: `src/modules/refunds/components/pages/RefundDetailsPage.tsx:85`, `inventory/volumes/api/kong.yml:231`, `src/modules/rbac/services/realtime-invalidation.ts:24`, `src/router.tsx:38`, `src/routes/__root.tsx:78`
+- **Agent**: @software-engineer
+- **Root Cause**:
+  1. **Rules of Hooks violation**: `RefundDetailsPage.tsx` invoked `useReverseCompletedRefund`, `useExecuteExchangeRefund`, and five `useState` hooks *after* the `if (isLoading)` and `if (error || !refund)` early returns. When `useRefundDetail` transitioned from loading (57 hooks) to loaded (58+ hooks), React threw `Error: Rendered more hooks than during the previous render`.
+  2. **Realtime WebSocket HTTP `431`**: Browser requests to `ws://localhost:8001/realtime/v1/websocket?apikey=...` failed with `HTTP 431 Request Header Fields Too Large` in Kong/Realtime because Chrome attaches all shared `localhost` cookies (exceeding Phoenix/Bandit's ~6 KB header threshold) to `ws://localhost:8001`, and Kong forwarded the `Cookie` header verbatim to `realtime-dev.supabase-realtime:4000` even though Supabase Realtime authenticates via `apikey`/`x-api-key` and WebSocket tokens. Additionally, `useSecurityRealtimeListener` subscribed before `profile?.employeeId` resolved.
+  3. **Missing Route Error Fallback**: Neither `src/router.tsx` nor `src/routes/__root.tsx` configured `defaultErrorComponent` / `errorComponent`.
+- **Error Message**:
+  ```text
+  WebSocket connection to 'ws://localhost:8001/realtime/v1/websocket?apikey=...' failed
+  [Realtime] Security channel notice: CHANNEL_ERROR channel error: transport failure
+  Error: Rendered more hooks than during the previous render. at useReverseCompletedRefund (useRefunds.ts:318:10) at RefundDetailsPage (RefundDetailsPage.tsx:101:27)
+  Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+  ```
+- **Fix Applied**:
+  1. Hoisted `useReverseCompletedRefund`, `useExecuteExchangeRefund`, and all five exchange `useState` calls above the early returns in [RefundDetailsPage.tsx](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/modules/refunds/components/pages/RefundDetailsPage.tsx), deriving `const activeRefundId = refund?.id ?? refundId`.
+  2. Stripped the `Cookie` header via `request-transformer` (`remove.headers: [Cookie]`) on `realtime-v1-ws` and `realtime-v1-rest` in [kong.yml](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/inventory/volumes/api/kong.yml) and restarted `supabase-inventory-kong`.
+  3. Guarded `useSecurityRealtimeListener()` in [realtime-invalidation.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/modules/rbac/services/realtime-invalidation.ts) until `currentEmployeeId` is resolved.
+  4. Added bilingual [RouteErrorPage.tsx](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/components/common/RouteErrorPage.tsx), registered `defaultErrorComponent` in [router.tsx](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/router.tsx), and added a non-exported `RootErrorComponent` to [__root.tsx](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/routes/__root.tsx).
+- **Prevention**: Never place React hooks after conditional returns; strip unused browser `Cookie` headers on WebSocket/Realtime Kong routes; configure `defaultErrorComponent` and root `errorComponent` in TanStack Router.
+- **Status**: Fixed
+
+---
+
+## [2026-12-07 10:47] - First-Login Password Change Server Error (Missing `SUPABASE_SERVICE_ROLE_KEY` in `.env`)
+
+- **Type**: Configuration & Security
+- **Severity**: High
+- **File**: `.env`, `src/lib/supabase/config.ts`, `src/lib/supabase/admin.ts`, `vite.config.ts`, `src/modules/auth/api/auth.server.ts:564`
+- **Agent**: @software-engineer
+- **Root Cause**:
+  1. In commit `6ee67f5`, `FirstLoginPasswordDialog` moved password updates from the client Supabase session to `completeFirstLoginPasswordChangeServerFn` -> `getSupabaseAdmin().auth.admin.updateUserById(...)`.
+  2. Local `.env` stored the Supabase secret key under `VITE_SUPABASE_SECRET_KEY` instead of `SUPABASE_SERVICE_ROLE_KEY` (as documented in `.env.example` and `.env.production`).
+  3. `src/lib/supabase/config.ts` captured `SUPABASE_SERVICE_ROLE_KEY` once at module load time, preventing Vite's `refreshDotenvOnRestartPlugin` from hot-reloading changes, and `getSupabaseAdmin()` threw an untyped `Error` that `formatSanitizedDatabaseError(err)` reduced to `{ name: 'Error', code: 'UNKNOWN' }`, leaving only the generic `"Unable to complete password update due to a server error. Please try again."` response.
+- **Error Message**:
+  ```json
+  {
+    "success": false,
+    "message": "Unable to complete password update due to a server error. Please try again."
+  }
+  ```
+- **Fix Applied**:
+  1. Renamed `VITE_SUPABASE_SECRET_KEY` to `SUPABASE_SERVICE_ROLE_KEY` in local `.env` (removing the unsafe `VITE_` client exposure prefix).
+  2. Added dynamic getters (`getSupabaseUrl`, `getSupabaseAnonKey`, `getSupabaseServiceRoleKey`) in [config.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/lib/supabase/config.ts) and updated [admin.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/lib/supabase/admin.ts) to read them dynamically with URL/key-fingerprinted singleton caching and a typed `SupabaseAdminConfigError` (`code: 'SUPABASE_ADMIN_NOT_CONFIGURED'`).
+  3. Added `checkSupabaseAdminKeyEnv()` startup/watch warnings and `'**/lib/supabase/admin*'` client `importProtection` in [vite.config.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/vite.config.ts).
+  4. Added unit tests in [supabase-admin.test.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/test/auth-rbac/supabase-admin.test.ts) and [auth-session.server.test.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/test/auth-rbac/auth-session.server.test.ts).
+- **Prevention**: Never prefix Supabase service secrets with `VITE_`; validate `SUPABASE_SERVICE_ROLE_KEY` on dev startup; use typed configuration errors with explicit `code` properties when errors pass through `formatSanitizedDatabaseError`.
+- **Status**: Fixed
+
+---
+
+## [2026-12-10 08:05] - Multi-Tenant Raw SQL Foreign Key Violation (`stock_balances_company_id_fkey` / Code `23503`)
+
+- **Type**: Multi-Tenancy & Database Isolation
+- **Severity**: Critical
+- **File**: `src/lib/db/prisma.ts:189`, `src/modules/stock-balance/services/stock-posting-engine.service.ts:156` (and 44 additional raw SQL modules/repositories)
+- **Agent**: @software-engineer
+- **Root Cause**:
+  1. **Hardcoded `public.` table prefixes in raw SQL**: In `StockPostingEngine.postTransaction`, `tx.inventoryTransaction.create(...)` used Prisma's model query builder (which honored `PrismaPg({ schema })` and targeted the active dedicated tenant schema where `companies.id = 1` exists). Immediately afterward, `tx.$executeRaw` executed `INSERT INTO public.stock_balances (...)`, bypassing the tenant schema and targeting `public.stock_balances` (where `public.companies` did not contain `id = 1`), triggering PostgreSQL error `23503` on `stock_balances_company_id_fkey`. The same hardcoded `public.<table_name>` pattern existed across 45 service and repository files (~498 occurrences).
+  2. **`@prisma/adapter-pg` does not configure PostgreSQL `search_path`**: `new PrismaPg(pgPool, { schema })` only passes `schemaName` to Prisma's query engine for generated model SQL; it never sets `search_path` on `pgPool` connections. Without transaction-local `search_path`, unqualified tables and schema-local enum casts (e.g., `::"StockStatus"`) in raw SQL would still resolve to `public` instead of the active `tenant_*` schema.
+- **Error Message**:
+  ```text
+  prisma:error
+  Invalid `prisma.$executeRaw()` invocation:
+
+  Raw query failed. Code: `23503`. Message: `insert or update on table "stock_balances" violates foreign key constraint "stock_balances_company_id_fkey"`
+  ```
+- **Fix Applied**:
+  1. Added `TenantScopedPrismaPg` in [prisma.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/lib/db/prisma.ts) for all non-`public` tenant schemas, executing `SET LOCAL search_path TO "<tenant_schema>", public, extensions` at the start of every transaction and wrapping standalone `$queryRaw` / `$executeRaw` calls in a transaction-local `BEGIN / SET LOCAL / COMMIT` (or `ROLLBACK` on error) so `search_path` never leaks across the shared `pgPool`.
+  2. Removed hardcoded `public.` table prefixes from raw SQL across all 45 production modules/repositories in `src/modules/` (stock balance, inventory, customers, documents, fulfillment, POS, products, refunds, returns, sales, sales channels, transfers, and dashboard repositories).
+  3. Added transactional raw SQL, standalone raw SQL, shared pool `search_path` hygiene, and static `public.<table_name>` regression guard tests in [tenant-security-isolation.test.ts](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/src/test/tenant-context/tenant-security-isolation.test.ts).
+- **Prevention**: Never qualify tenant operational tables with `public.` in raw SQL (`$queryRaw` / `$executeRaw`); always let the schema-scoped adapter's transaction-local `search_path` resolve operational tables and schema-local enum types. Enforced automatically by the static regression test in `tenant-security-isolation.test.ts`.
+- **Status**: Fixed
+
+---
+
+## [2026-12-14 21:22] - `pnpm run dev` Blocked Before Port `3055` (`@prisma/config` `TypeError: Cannot read properties of undefined (reading 'right')`)
+
+- **Type**: Dependency Resolution & Tooling
+- **Severity**: Critical
+- **File**: `package.json:123`, `pnpm-lock.yaml`
+- **Agent**: `@software-engineer`
+- **Root Cause**: Commit `1c6f2c0` added unbounded `>=` ranges in `pnpm.overrides` (`"effect": ">=3.22.1"`, etc.). pnpm resolved `@prisma/config@7.10.1`'s `effect` dependency across a breaking major version to `effect@4.2.1`, where `Either` was removed. Running `pnpm run dev` triggered `predev` (`prisma generate`), which crashed in `@prisma/config/dist/index.js:254` (`import_effect.Either.right(config)`) before Vite could bind to port `3055`. The same unbounded `>=` ranges also pushed `cross-spawn` (`8.0.0`), `glob` (`15.0.5`), and `uuid` (`14.0.3`) across major versions.
+- **Error Message**:
+  ```text
+  Failed to load config file "E:\web-projects\web-mobile-work-apps\inventory_marketplace\inv_pos_supabase_local" as a TypeScript/JavaScript module. Error: TypeError: Cannot read properties of undefined (reading 'right')
+  ```
+- **Fix Applied**: Replaced all 8 unbounded `>=` overrides in [package.json](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/package.json) with caret (`^`) major-bounded ranges (`^3.22.1`, `^7.1.1`, `^14.0.6`, `^11.1.1`, `^11.0.8`, `^5.51.3`, `^2.1.2`, `^0.12.5`) and regenerated [pnpm-lock.yaml](file:///e:/web-projects/web-mobile-work-apps/inventory_marketplace/inv_pos_supabase_local/pnpm-lock.yaml) via `pnpm install`.
+- **Prevention**: Always use major-bounded version ranges (`^x.y.z` or `>=x.y.z <nextMajor.0.0`) in `pnpm.overrides`; never use unbounded `>=` overrides that can silently cross breaking major versions.
+- **Status**: Fixed
+
+---

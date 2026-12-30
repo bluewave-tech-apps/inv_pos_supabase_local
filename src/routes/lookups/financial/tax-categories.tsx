@@ -74,7 +74,7 @@ function TaxCategoriesPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create tax category')
+      setFormError(err?.message || t('lookups.pages.taxCategories.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
@@ -95,7 +95,7 @@ function TaxCategoriesPage() {
     {
       header: t('lookups.pages.taxCategories.colDescription'),
       accessorKey: 'description',
-      cell: (item) => item.description || <span className="text-slate-400">—</span>,
+      cell: (item) => item.description || <span className="text-muted-foreground">—</span>,
     },
     {
       header: t('lookups.pages.taxCategories.colStatus'),
@@ -145,12 +145,12 @@ function TaxCategoriesPage() {
 
         <div className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxCategories.codeLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
-              placeholder="e.g. REVERSE_CHARGE"
+              placeholder={t('lookups.pages.taxCategories.placeholderCode')}
               value={formData.code}
               onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
               required
@@ -159,12 +159,12 @@ function TaxCategoriesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxCategories.nameLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
-              placeholder="e.g. Reverse Charge Mechanism (B2B Import)"
+              placeholder={t('lookups.pages.taxCategories.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
@@ -173,12 +173,12 @@ function TaxCategoriesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.taxCategories.descLabel')}
             </label>
             <Input
               type="text"
-              placeholder="Rules governing application on invoice line items..."
+              placeholder={t('lookups.pages.taxCategories.placeholderDesc')}
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               className="text-xs"
@@ -191,9 +191,9 @@ function TaxCategoriesPage() {
               id="tc-active"
               checked={formData.isActive}
               onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              className="rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
-            <label htmlFor="tc-active" className="text-xs text-slate-700 dark:text-slate-300">
+            <label htmlFor="tc-active" className="text-xs text-muted-foreground">
               {t('lookups.pages.taxCategories.activeLabel')}
             </label>
           </div>

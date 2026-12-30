@@ -13,7 +13,7 @@ const {
   const mockPoolEnd = vi.fn().mockResolvedValue(undefined)
   const mockPoolOn = vi.fn()
   const mockDisconnect = vi.fn().mockResolvedValue(undefined)
-  const poolCtorCalls: Array<{ connectionString?: string }> = []
+  const poolCtorCalls: Array<Record<string, unknown>> = []
   const clientCtorCalls: string[] = []
 
   class MockPrismaClientV1 {
@@ -59,7 +59,7 @@ vi.mock('pg', () => {
   class MockPool {
     on = mockPoolOn
     end = mockPoolEnd
-    constructor(opts: { connectionString?: string }) {
+    constructor(opts: Record<string, unknown>) {
       poolCtorCalls.push(opts)
     }
   }
@@ -91,10 +91,13 @@ vi.mock('../../generated/prisma/client.ts', () => ({
 describe('Prisma singleton connectionString & schema invalidation', () => {
   const originalDbUrl = process.env.DATABASE_URL
   const originalDirectUrl = process.env.DIRECT_URL
+  const originalPgSsl = process.env.PG_SSL
+  const originalPgConnTimeout = process.env.PG_CONNECTION_TIMEOUT_MS
   const globalForPrisma = globalThis as unknown as {
     prisma?: unknown
     pgPool?: unknown
     pgConnectionString?: string
+    pgSslFingerprint?: string
     prismaSchemaFingerprint?: string
   }
 
@@ -106,7 +109,12 @@ describe('Prisma singleton connectionString & schema invalidation', () => {
     globalForPrisma.prisma = undefined
     globalForPrisma.pgPool = undefined
     globalForPrisma.pgConnectionString = undefined
+    globalForPrisma.pgSslFingerprint = undefined
     globalForPrisma.prismaSchemaFingerprint = undefined
+    delete process.env.DATABASE_URL
+    delete process.env.DIRECT_URL
+    delete process.env.PG_SSL
+    delete process.env.PG_CONNECTION_TIMEOUT_MS
     mockPrismaState.PrismaClient = MockPrismaClientV1
     mockPrismaState.Prisma = {
       ModelName: { Warehouse: 'Warehouse' },
@@ -125,6 +133,16 @@ describe('Prisma singleton connectionString & schema invalidation', () => {
       delete process.env.DIRECT_URL
     } else {
       process.env.DIRECT_URL = originalDirectUrl
+    }
+    if (originalPgSsl === undefined) {
+      delete process.env.PG_SSL
+    } else {
+      process.env.PG_SSL = originalPgSsl
+    }
+    if (originalPgConnTimeout === undefined) {
+      delete process.env.PG_CONNECTION_TIMEOUT_MS
+    } else {
+      process.env.PG_CONNECTION_TIMEOUT_MS = originalPgConnTimeout
     }
   })
 
@@ -206,5 +224,67 @@ describe('Prisma singleton connectionString & schema invalidation', () => {
     expect(clientCtorCalls).toEqual(['v1', 'v2'])
     expect(mockDisconnect).toHaveBeenCalledTimes(1)
     expect(mockPoolEnd).toHaveBeenCalledTimes(1)
+  })
+
+  it('passes ssl: false for PG_SSL=disable/false along with keepAlive and default 10s connect timeout', async () => {
+    process.env.DATABASE_URL = 'postgresql://postgres:pw@supabase-db:5432/postgres'
+    process.env.PG_SSL = 'disable'
+
+    await import('@/lib/db/prisma')
+    expect(poolCtorCalls).toHaveLength(1)
+    expect(poolCtorCalls[0]).toMatchObject({
+      ssl: false,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10000,
+      connectionTimeoutMillis: 10000,
+    })
+
+    process.env.PG_SSL = 'false'
+    vi.resetModules()
+    const modSame = await import('@/lib/db/prisma')
+    expect(modSame.pgPool).toBeDefined()
+    expect(poolCtorCalls).toHaveLength(1)
+  })
+
+  it('passes rejectUnauthorized: false for PG_SSL=no-verify and recreates pool when PG_SSL changes', async () => {
+    process.env.DATABASE_URL = 'postgresql://postgres:pw@supabase-db:5432/postgres'
+    process.env.PG_SSL = 'disable'
+
+    const mod1 = await import('@/lib/db/prisma')
+    expect(poolCtorCalls[0]?.ssl).toBe(false)
+
+    process.env.PG_SSL = 'no-verify'
+    vi.resetModules()
+    const mod2 = await import('@/lib/db/prisma')
+
+    expect(mod2.pgPool).not.toBe(mod1.pgPool)
+    expect(poolCtorCalls).toHaveLength(2)
+    expect(poolCtorCalls[1]?.ssl).toEqual({ rejectUnauthorized: false })
+    expect(mockDisconnect).toHaveBeenCalledTimes(1)
+    expect(mockPoolEnd).toHaveBeenCalledTimes(1)
+  })
+
+  it('prioritizes DIRECT_URL over DATABASE_URL when both are configured', async () => {
+    process.env.DATABASE_URL = 'postgresql://postgres.pool:pw@pooler:6543/postgres?pgbouncer=true'
+    process.env.DIRECT_URL = 'postgresql://postgres:pw@supabase-db:5432/postgres'
+
+    await import('@/lib/db/prisma')
+    expect(poolCtorCalls).toHaveLength(1)
+    expect(poolCtorCalls[0]?.connectionString).toBe(
+      'postgresql://postgres:pw@supabase-db:5432/postgres',
+    )
+  })
+
+  it('strips conflicting sslmode and ssl query params from DIRECT_URL when PG_SSL=disable', async () => {
+    process.env.DIRECT_URL =
+      'postgresql://postgres:pw@supabase-db:5432/postgres?sslmode=require&ssl=true&application_name=invpos'
+    process.env.PG_SSL = 'disable'
+
+    await import('@/lib/db/prisma')
+    expect(poolCtorCalls).toHaveLength(1)
+    expect(poolCtorCalls[0]?.ssl).toBe(false)
+    expect(poolCtorCalls[0]?.connectionString).toBe(
+      'postgresql://postgres:pw@supabase-db:5432/postgres?application_name=invpos',
+    )
   })
 })

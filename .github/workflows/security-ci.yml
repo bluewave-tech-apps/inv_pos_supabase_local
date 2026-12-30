@@ -1,0 +1,68 @@
+name: Security CI
+
+on:
+  push:
+    branches: [main, prod, security/*]
+  pull_request:
+    branches: [main, prod]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  secret-scan:
+    name: Gitleaks Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  sca-and-tests:
+    name: Dependency Audit, Typecheck & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Generate Prisma client
+        run: pnpm run prisma:generate
+      - name: Production dependency critical vulnerability audit
+        run: pnpm audit --prod --audit-level=critical
+      - name: Production dependency high vulnerability audit (advisory tracking)
+        # zod <4.6.6 (GHSA-mrhx-c7xc-m3w5) requires major v4 migration; mitigated by body size caps
+        continue-on-error: true
+        run: pnpm audit --prod --audit-level=high
+      - name: TypeScript typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: pnpm run typecheck
+      - name: Run security and unit tests
+        run: pnpm vitest run src/test/security src/tests/security.test.ts src/tests/rate-limit
+
+  container-scan:
+    name: Trivy Filesystem & Container Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production Docker image
+        run: docker build -f Dockerfile.prod -t invpos-security-scan:ci .
+      - name: Run Trivy image vulnerability scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: invpos-security-scan:ci
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH

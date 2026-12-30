@@ -18,6 +18,31 @@ export const CouponStatusZod = z.enum([
   'DISABLED',
 ])
 
+export const CouponValidityFilterZod = z.enum(['ALL', 'ACTIVE', 'EXPIRED', 'UPCOMING'])
+
+export const CouponUsageFilterZod = z.enum([
+  'ALL',
+  'UNUSED',
+  'PARTIALLY_USED',
+  'EXHAUSTED',
+  'RESERVED',
+])
+
+export const ListCouponsInputSchema = z.object({
+  companyId: z.string().optional().default('1'),
+  search: z.string().trim().max(64).optional(),
+  status: CouponStatusZod.optional(),
+  campaignId: z.string().trim().min(1).optional(),
+  validity: CouponValidityFilterZod.optional().default('ALL'),
+  usage: CouponUsageFilterZod.optional().default('ALL'),
+  page: z.coerce.number().int().min(1).optional().default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).optional().default(25),
+})
+
+export type CouponValidityFilter = z.infer<typeof CouponValidityFilterZod>
+export type CouponUsageFilter = z.infer<typeof CouponUsageFilterZod>
+export type ListCouponsInput = z.infer<typeof ListCouponsInputSchema>
+
 export const CreateCouponCampaignInputSchema = z
   .object({
     companyId: z.string().default('1'),
@@ -57,6 +82,8 @@ export const ValidateCouponInputSchema = z.object({
   code: z.string().trim().min(1).max(64),
   customerId: z.string().optional().nullable(),
   channel: z.string().optional().nullable(),
+  salesChannelId: z.string().optional().nullable(),
+  salesChannelCode: z.string().optional().nullable(),
   rateLimitKey: z.string().optional().nullable(),
 })
 
@@ -85,6 +112,8 @@ export const RedeemCouponInputSchema = z.object({
   channel: z
     .enum(['POS', 'ONLINE_STORE', 'MOBILE_APP', 'DIRECT_SALES', 'B2B_WHOLESALE', 'ALL'])
     .default('POS'),
+  salesChannelId: z.string().optional().nullable(),
+  salesChannelCode: z.string().optional().nullable(),
   discountAmount: z.string().or(z.number()),
   reservationToken: z.string().optional().nullable(),
   idempotencyKey: z.string().min(4).max(128),

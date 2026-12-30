@@ -7,6 +7,8 @@
 import React, { useState, useEffect } from 'react';
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '@/lib/i18n/format';
 import {
   ArrowLeft,
   Truck,
@@ -56,6 +58,7 @@ export const Route = createFileRoute('/purchasing/receipts/create')({
 });
 
 function CreatePurchaseReceiptPage() {
+  const { t, i18n } = useTranslation('purchasing');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const searchParams = Route.useSearch();
@@ -139,30 +142,33 @@ function CreatePurchaseReceiptPage() {
           branchId: poDetails.branchId,
           warehouseId: poDetails.warehouseId,
           supplierId: poDetails.supplierId,
-          supplierName: poDetails.supplierName || 'Supplier',
+          supplierName: poDetails.supplierName || t('common.supplier'),
         },
         lineBalances
       );
     }
-  }, [poDetails, lineBalances, initFromPOLines]);
+  }, [poDetails, lineBalances, initFromPOLines, t]);
 
   // Create receipt mutation
   const createMutation = useMutation({
     mutationFn: async () => {
       setErrorMessage(null);
       if (!purchaseOrderId || !branchId || !warehouseId || !supplierId) {
-        throw new Error('Please select an approved Purchase Order.');
+        throw new Error(t('receipts.errSelectApprovedPo'));
       }
 
       const activeLines = lines.filter((l) => Number(l.receivedQuantity) > 0);
       if (activeLines.length === 0) {
-        throw new Error('At least one line item must have received quantity > 0.');
+        throw new Error(t('receipts.errNoReceivedQty'));
       }
 
       const missingInv = activeLines.find((l) => !l.inventoryItemId);
       if (missingInv) {
         throw new Error(
-          `Line ${missingInv.lineNumber} (${missingInv.productName}) is missing an Inventory Item association. Click "Link / Add Item" on that line first.`
+          t('receipts.errLineMissingInv', {
+            lineNumber: missingInv.lineNumber,
+            productName: missingInv.productName,
+          })
         );
       }
 
@@ -206,7 +212,7 @@ function CreatePurchaseReceiptPage() {
       });
     },
     onError: (err: unknown) => {
-      setErrorMessage(formatPurchasingError(err, 'Failed to create Goods Receipt.'));
+      setErrorMessage(formatPurchasingError(err, t('receipts.errCreateFailed')));
     },
   });
 
@@ -246,23 +252,23 @@ function CreatePurchaseReceiptPage() {
         <div className="flex items-center gap-3">
           <Link to="/purchasing/receipts">
             <Button variant="ghost" size="icon" className="h-9 w-9">
-              <ArrowLeft className="h-5 w-5" />
+              <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
             </Button>
           </Link>
           <div>
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
               <Truck className="h-6 w-6 text-primary" />
-              Inbound Goods Receiving Dock
+              {t('receipts.createTitle')}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Record delivered goods against approved Purchase Orders with receiving UOM conversion
+              {t('receipts.createSubtitle')}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           <Link to="/purchasing/receipts">
-            <Button variant="outline">Cancel</Button>
+            <Button variant="outline">{t('common.cancel')}</Button>
           </Link>
           <Button
             onClick={() => createMutation.mutate()}
@@ -273,13 +279,13 @@ function CreatePurchaseReceiptPage() {
             }
             title={
               missingInventoryLines.length > 0
-                ? 'Associate or create Inventory Items for all receiving lines first'
+                ? t('receipts.associateAllTooltip')
                 : undefined
             }
             className="gap-2"
           >
             <Save className="h-4 w-4" />
-            {createMutation.isPending ? 'Saving Receipt...' : 'Save Draft Goods Receipt'}
+            {createMutation.isPending ? t('receipts.savingReceipt') : t('receipts.saveDraftReceipt')}
           </Button>
         </div>
       </div>
@@ -297,14 +303,14 @@ function CreatePurchaseReceiptPage() {
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <PackageCheck className="h-4 w-4 text-primary" />
-              Source Purchase Order & Delivery Details
+              {t('receipts.sourceCardTitle')}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
-                  <FileText className="h-3.5 w-3.5" /> Purchase Order *
+                  <FileText className="h-3.5 w-3.5" /> {t('receipts.purchaseOrderRequired')}
                 </label>
                 <select
                   className="w-full h-9 px-3 rounded-md border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
@@ -312,7 +318,7 @@ function CreatePurchaseReceiptPage() {
                   onChange={(e) => setSelectedOrderId(e.target.value)}
                   disabled={isLoadingOrders}
                 >
-                  <option value="">-- Select Approved Purchase Order --</option>
+                  <option value="">{t('receipts.selectApprovedPo')}</option>
                   {approvedOrdersData?.items.map((po) => (
                     <option key={po.id} value={po.id}>
                       {po.poNumber} — {po.supplierName} ({po.warehouseName})
@@ -323,7 +329,7 @@ function CreatePurchaseReceiptPage() {
 
               <div>
                 <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
-                  <Calendar className="h-3.5 w-3.5" /> Received Date *
+                  <Calendar className="h-3.5 w-3.5" /> {t('receipts.receivedDateRequired')}
                 </label>
                 <Input
                   type="date"
@@ -335,10 +341,10 @@ function CreatePurchaseReceiptPage() {
 
               <div>
                 <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
-                  <Truck className="h-3.5 w-3.5" /> Delivery Note / Waybill #
+                  <Truck className="h-3.5 w-3.5" /> {t('receipts.deliveryNoteLabel')}
                 </label>
                 <Input
-                  placeholder="e.g. DN-2026-9812"
+                  placeholder={t('receipts.deliveryNotePlaceholder')}
                   value={deliveryNoteNumber}
                   onChange={(e) => setHeader({ deliveryNoteNumber: e.target.value })}
                   className="h-9"
@@ -347,10 +353,10 @@ function CreatePurchaseReceiptPage() {
 
               <div>
                 <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
-                  <FileText className="h-3.5 w-3.5" /> Receiving Notes
+                  <FileText className="h-3.5 w-3.5" /> {t('receipts.receivingNotesLabel')}
                 </label>
                 <Input
-                  placeholder="Delivery truck, seal condition, driver name..."
+                  placeholder={t('receipts.receivingNotesPlaceholder')}
                   value={notes}
                   onChange={(e) => setHeader({ notes: e.target.value })}
                   className="h-9"
@@ -366,11 +372,11 @@ function CreatePurchaseReceiptPage() {
                 </span>
                 <span>•</span>
                 <span className="flex items-center gap-1">
-                  <Building className="h-3.5 w-3.5" /> Branch: {poDetails.branchName}
+                  <Building className="h-3.5 w-3.5" /> {t('receipts.branchMeta', { name: poDetails.branchName })}
                 </span>
                 <span>•</span>
                 <span className="flex items-center gap-1">
-                  <WarehouseIcon className="h-3.5 w-3.5" /> Warehouse: {poDetails.warehouseName}
+                  <WarehouseIcon className="h-3.5 w-3.5" /> {t('receipts.warehouseMeta', { name: poDetails.warehouseName })}
                 </span>
               </div>
             )}
@@ -380,34 +386,37 @@ function CreatePurchaseReceiptPage() {
         {/* Dock Summary Card */}
         <Card className="shadow-sm">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base font-semibold">Receiving Dock Summary</CardTitle>
+            <CardTitle className="text-base font-semibold">{t('receipts.dockSummaryTitle')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex justify-between items-center text-sm">
-              <span className="text-muted-foreground">Order Lines:</span>
-              <span className="font-semibold">{lines.length} lines</span>
+              <span className="text-muted-foreground">{t('receipts.orderLinesLabel')}</span>
+              <span className="font-semibold">{t('receipts.linesCount', { count: lines.length })}</span>
             </div>
             <div className="flex justify-between items-center text-sm">
-              <span className="text-muted-foreground">Total Units (Base):</span>
+              <span className="text-muted-foreground">{t('receipts.totalBaseUnitsLabel')}</span>
               <span className="font-mono font-bold text-foreground">
-                {totalBaseQty.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
+                {formatLocaleNumber(totalBaseQty, i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
               </span>
             </div>
             <div className="flex justify-between items-center text-sm">
-              <span className="text-muted-foreground">Inspection Items:</span>
+              <span className="text-muted-foreground">{t('receipts.inspectionItemsLabel')}</span>
               <span className="font-medium text-amber-600">
-                {totalInspectionItems} {totalInspectionItems === 1 ? 'item' : 'items'}
+                {totalInspectionItems === 1
+                  ? t('receipts.itemsSingular')
+                  : t('receipts.itemsPlural', { count: totalInspectionItems })}
               </span>
             </div>
 
             <div className="pt-3 border-t">
               <div className="p-3 bg-muted/40 rounded-md text-xs text-muted-foreground space-y-1.5">
                 <div className="flex items-center gap-1 font-medium text-foreground">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Single-Warehouse Enforced
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> {t('receipts.singleWarehouseTitle')}
                 </div>
                 <p>
-                  Goods receipt strictly updates inventory at destination warehouse{' '}
-                  <span className="font-semibold">{poDetails?.warehouseName || 'selected above'}</span>.
+                  {t('receipts.singleWarehouseDesc', {
+                    warehouse: poDetails?.warehouseName || t('receipts.selectedAbove'),
+                  })}
                 </p>
               </div>
             </div>
@@ -422,13 +431,10 @@ function CreatePurchaseReceiptPage() {
             <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 mt-0.5" />
             <div>
               <p className="font-semibold">
-                {missingInventoryLines.length}{' '}
-                {missingInventoryLines.length === 1 ? 'line is' : 'lines are'} missing an Inventory
-                Item association
+                {t('receipts.missingInvBannerTitle', { count: missingInventoryLines.length })}
               </p>
               <p className="text-xs opacity-90">
-                Stock balances and ledger entries require every received line to link to an
-                Inventory Item. Create or link it right here before saving this Goods Receipt.
+                {t('receipts.missingInvCreateDesc')}
               </p>
             </div>
           </div>
@@ -445,7 +451,7 @@ function CreatePurchaseReceiptPage() {
             }}
           >
             <PackagePlus className="h-4 w-4 text-amber-600" />
-            Fix Line #{missingInventoryLines[0].lineNumber}
+            {t('receipts.fixLineBtn', { lineNumber: missingInventoryLines[0].lineNumber })}
           </Button>
         </div>
       )}
@@ -453,15 +459,15 @@ function CreatePurchaseReceiptPage() {
       {/* Line Items Table */}
       <div className="space-y-2">
         <div className="flex justify-between items-center">
-          <h2 className="text-lg font-semibold tracking-tight">Delivery Line Items</h2>
+          <h2 className="text-lg font-semibold tracking-tight">{t('receipts.deliveryLinesTitle')}</h2>
           <span className="text-xs text-muted-foreground">
-            Adjust received quantities matching actual physical count
+            {t('receipts.deliveryLinesHint')}
           </span>
         </div>
 
         {isLoadingPO || isLoadingBalances ? (
           <div className="p-12 text-center text-muted-foreground bg-card border rounded-md">
-            Loading Purchase Order line balances...
+            {t('receipts.loadingPoBalances')}
           </div>
         ) : (
           <GoodsReceivingLinesTable

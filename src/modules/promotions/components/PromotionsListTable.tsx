@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
+import { formatLocaleDate } from '@/lib/i18n/format'
 import {
   useReactTable,
   getCoreRowModel,
@@ -39,6 +41,7 @@ export function PromotionsListTable({
   onClone,
   onFilterChange,
 }: PromotionsListTableProps) {
+  const { t, i18n } = useTranslation('promotions')
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
 
@@ -46,7 +49,7 @@ export function PromotionsListTable({
     () => [
       {
         accessorKey: 'code',
-        header: 'Code',
+        header: t('list.colCode'),
         cell: ({ row }) => (
           <Link
             to="/promotions/$promotionId"
@@ -59,54 +62,60 @@ export function PromotionsListTable({
       },
       {
         accessorKey: 'name',
-        header: 'Promotion Name',
+        header: t('list.colName'),
         cell: ({ row }) => (
           <div>
             <div className="font-medium">{row.original.name}</div>
             <div className="text-xs text-muted-foreground">
-              {row.original.promotionType.replace(/_/g, ' ')} • v{row.original.currentVersionNumber}
+              {t(`types.${row.original.promotionType}`, {
+                defaultValue: row.original.promotionType.replace(/_/g, ' '),
+              })}{' '}
+              • v{row.original.currentVersionNumber}
             </div>
           </div>
         ),
       },
       {
         accessorKey: 'status',
-        header: 'Status',
+        header: t('list.colStatus'),
         cell: ({ row }) => <PromotionStatusBadge status={row.original.status} />,
       },
       {
         accessorKey: 'priority',
-        header: 'Priority',
+        header: t('list.colPriority'),
         cell: ({ row }) => <span className="font-mono">{row.original.priority}</span>,
       },
       {
         id: 'validity',
-        header: 'Validity Window',
+        header: t('list.colValidity'),
         cell: ({ row }) => (
           <div className="text-xs text-muted-foreground">
-            <div>{new Date(row.original.validFrom).toLocaleDateString()}</div>
-            <div>→ {new Date(row.original.validTo).toLocaleDateString()}</div>
+            <div>{formatLocaleDate(row.original.validFrom, i18n.language)}</div>
+            <div>
+              <span className="inline-block rtl:rotate-180">→</span>{' '}
+              {formatLocaleDate(row.original.validTo, i18n.language)}
+            </div>
           </div>
         ),
       },
       {
         id: 'usage',
-        header: 'Uses / Spent',
+        header: t('list.colUsage'),
         cell: ({ row }) => (
           <div className="text-xs">
             <span className="font-medium">{row.original.currentTotalUses}</span>
             {row.original.maxTotalUses ? ` / ${row.original.maxTotalUses}` : ' / ∞'}
-            <div className="text-muted-foreground">${row.original.currentDiscountSpent}</div>
+            <div className="text-muted-foreground font-mono">${row.original.currentDiscountSpent}</div>
           </div>
         ),
       },
       {
         id: 'actions',
-        header: 'Actions',
+        header: t('list.colActions'),
         cell: ({ row }) => (
           <div className="flex items-center gap-1">
             <Link to="/promotions/$promotionId" params={{ promotionId: row.original.id }}>
-              <Button variant="ghost" size="icon" title="Inspect details">
+              <Button variant="ghost" size="icon" title={t('list.inspectTooltip')}>
                 <Eye className="h-4 w-4" />
               </Button>
             </Link>
@@ -115,7 +124,7 @@ export function PromotionsListTable({
                 <Button
                   variant="ghost"
                   size="icon"
-                  title="Pause promotion"
+                  title={t('list.pauseTooltip')}
                   onClick={() => onPause(row.original.id)}
                 >
                   <Pause className="h-4 w-4 text-amber-600" />
@@ -125,7 +134,7 @@ export function PromotionsListTable({
                 <Button
                   variant="ghost"
                   size="icon"
-                  title="Resume promotion"
+                  title={t('list.resumeTooltip')}
                   onClick={() => onResume(row.original.id)}
                 >
                   <Play className="h-4 w-4 text-emerald-600" />
@@ -136,7 +145,7 @@ export function PromotionsListTable({
               <Button
                 variant="ghost"
                 size="icon"
-                title="Clone promotion"
+                title={t('list.cloneTooltip')}
                 onClick={() => onClone(row.original)}
               >
                 <Copy className="h-4 w-4" />
@@ -146,7 +155,7 @@ export function PromotionsListTable({
         ),
       },
     ],
-    [onClone, onPause, onResume]
+    [onClone, onPause, onResume, t, i18n.language]
   )
 
   const table = useReactTable({
@@ -159,16 +168,16 @@ export function PromotionsListTable({
     <Card>
       <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <CardTitle className="text-xl">Promotions Catalog</CardTitle>
+          <CardTitle className="text-xl">{t('list.title')}</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Manage commercial offers, versions, approvals, stacking priorities, and budgets.
+            {t('list.subtitle')}
           </p>
         </div>
         <PermissionGate permission="promotions.promotion.create">
           <Link to="/promotions/create">
             <Button className="gap-2">
               <Plus className="h-4 w-4" />
-              Create Promotion
+              {t('list.createPromotionBtn')}
             </Button>
           </Link>
         </PermissionGate>
@@ -176,10 +185,10 @@ export function PromotionsListTable({
       <CardContent className="space-y-4">
         <div className="flex flex-wrap gap-3">
           <div className="relative flex-1 min-w-[220px]">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
-              className="pl-9"
-              placeholder="Search code or promotion name..."
+              className="ps-9"
+              placeholder={t('list.searchPlaceholder')}
               value={search}
               onChange={(e) => {
                 const v = e.target.value
@@ -197,16 +206,16 @@ export function PromotionsListTable({
               onFilterChange({ search: search || undefined, status: v || undefined })
             }}
           >
-            <option value="">All Statuses</option>
-            <option value="DRAFT">Draft</option>
-            <option value="PENDING_APPROVAL">Pending Approval</option>
-            <option value="APPROVED">Approved</option>
-            <option value="SCHEDULED">Scheduled</option>
-            <option value="ACTIVE">Active</option>
-            <option value="PAUSED">Paused</option>
-            <option value="REJECTED">Rejected</option>
-            <option value="EXPIRED">Expired</option>
-            <option value="ARCHIVED">Archived</option>
+            <option value="">{t('common.allStatuses')}</option>
+            <option value="DRAFT">{t('status.DRAFT')}</option>
+            <option value="PENDING_APPROVAL">{t('status.PENDING_APPROVAL')}</option>
+            <option value="APPROVED">{t('status.APPROVED')}</option>
+            <option value="SCHEDULED">{t('status.SCHEDULED')}</option>
+            <option value="ACTIVE">{t('status.ACTIVE')}</option>
+            <option value="PAUSED">{t('status.PAUSED')}</option>
+            <option value="REJECTED">{t('status.REJECTED')}</option>
+            <option value="EXPIRED">{t('status.EXPIRED')}</option>
+            <option value="ARCHIVED">{t('status.ARCHIVED')}</option>
           </select>
         </div>
 
@@ -227,13 +236,13 @@ export function PromotionsListTable({
               {isLoading ? (
                 <TableRow>
                   <TableCell colSpan={columns.length} className="text-center py-8 text-muted-foreground">
-                    Loading promotions...
+                    {t('list.loading')}
                   </TableCell>
                 </TableRow>
               ) : table.getRowModel().rows.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={columns.length} className="text-center py-8 text-muted-foreground">
-                    No promotions match the current filters.
+                    {t('list.empty')}
                   </TableCell>
                 </TableRow>
               ) : (

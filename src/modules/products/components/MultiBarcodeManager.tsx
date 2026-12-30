@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Barcode, Plus, Trash2, CheckCircle2, Star, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,6 +12,7 @@ interface MultiBarcodeManagerProps {
 }
 
 export function MultiBarcodeManager({ productId, variantId }: MultiBarcodeManagerProps) {
+  const { t } = useTranslation()
   const { data: barcodes = [], isLoading } = useProductBarcodes(productId, variantId)
   const addBarcodeMutation = useAddBarcode()
   const removeBarcodeMutation = useRemoveBarcode()
@@ -34,7 +36,7 @@ export function MultiBarcodeManager({ productId, variantId }: MultiBarcodeManage
     setError(null)
 
     if (!barcodeStr.trim()) {
-      setError('Barcode value is required')
+      setError(t('products.barcodes.errRequired'))
       return
     }
 
@@ -48,16 +50,16 @@ export function MultiBarcodeManager({ productId, variantId }: MultiBarcodeManage
       })
       handleResetForm()
     } catch (err: any) {
-      setError(err?.message || 'Failed to add barcode')
+      setError(err?.message || t('products.barcodes.errAdd'))
     }
   }
 
   const handleRemoveBarcode = async (barcodeId: string) => {
-    if (!confirm('Are you sure you want to remove this barcode?')) return
+    if (!confirm(t('products.barcodes.confirmRemove'))) return
     try {
       await removeBarcodeMutation.mutateAsync({ barcodeId })
     } catch (err: any) {
-      alert(err?.message || 'Failed to remove barcode')
+      alert(err?.message || t('products.barcodes.errRemove'))
     }
   }
 
@@ -66,12 +68,12 @@ export function MultiBarcodeManager({ productId, variantId }: MultiBarcodeManage
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Barcode className="h-5 w-5 text-primary" />
-          <h3 className="text-base font-semibold text-foreground">Scannable Barcodes</h3>
+          <h3 className="text-base font-semibold text-foreground">{t('products.barcodes.title')}</h3>
         </div>
         {!isAdding && (
           <Button size="sm" variant="outline" onClick={() => setIsAdding(true)}>
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            Add Barcode
+            <Plus className="me-1 h-3.5 w-3.5" />
+            {t('products.barcodes.addBarcodeBtn')}
           </Button>
         )}
       </div>
@@ -83,7 +85,7 @@ export function MultiBarcodeManager({ productId, variantId }: MultiBarcodeManage
         >
           <div className="flex items-center justify-between pb-1">
             <h4 className="text-xs font-semibold text-foreground uppercase tracking-wide">
-              New Barcode Registration
+              {t('products.barcodes.newRegistrationTitle')}
             </h4>
           </div>
 
@@ -96,9 +98,11 @@ export function MultiBarcodeManager({ productId, variantId }: MultiBarcodeManage
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1 sm:col-span-2">
-              <label className="text-xs font-semibold text-muted-foreground">Barcode String *</label>
+              <label className="text-xs font-semibold text-muted-foreground">
+                {t('products.barcodes.barcodeStringRequired')}
+              </label>
               <Input
-                placeholder="e.g. 6291048201923"
+                placeholder={t('products.barcodes.barcodePlaceholder')}
                 value={barcodeStr}
                 onChange={(e) => setBarcodeStr(e.target.value)}
                 className="font-mono text-xs"
@@ -107,16 +111,18 @@ export function MultiBarcodeManager({ productId, variantId }: MultiBarcodeManage
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground">Symbology</label>
+              <label className="text-xs font-semibold text-muted-foreground">
+                {t('products.barcodes.symbologyLabel')}
+              </label>
               <select
                 value={barcodeType}
                 onChange={(e) => setBarcodeType(e.target.value as BarcodeType)}
                 className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
               >
-                <option value="EAN13">EAN-13 (Standard)</option>
-                <option value="UPC_A">UPC-A (North America)</option>
-                <option value="CODE128">Code 128 (Logistics)</option>
-                <option value="QR_CODE">QR Code (2D Matrix)</option>
+                <option value="EAN13">{t('products.barcodes.symbologyOptions.EAN13')}</option>
+                <option value="UPC_A">{t('products.barcodes.symbologyOptions.UPC_A')}</option>
+                <option value="CODE128">{t('products.barcodes.symbologyOptions.CODE128')}</option>
+                <option value="QR_CODE">{t('products.barcodes.symbologyOptions.QR_CODE')}</option>
               </select>
             </div>
           </div>
@@ -130,37 +136,39 @@ export function MultiBarcodeManager({ productId, variantId }: MultiBarcodeManage
               className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
             />
             <label htmlFor="is-primary-barcode" className="text-xs font-medium text-foreground cursor-pointer">
-              Set as Primary Barcode for this item
+              {t('products.barcodes.setAsPrimary')}
             </label>
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" size="sm" onClick={handleResetForm}>
-              Cancel
+              {t('products.common.cancel')}
             </Button>
             <Button type="submit" size="sm" disabled={addBarcodeMutation.isPending}>
-              {addBarcodeMutation.isPending ? 'Saving...' : 'Register Barcode'}
+              {addBarcodeMutation.isPending
+                ? t('products.common.saving')
+                : t('products.barcodes.registerBtn')}
             </Button>
           </div>
         </form>
       )}
 
       {isLoading ? (
-        <div className="py-6 text-center text-xs text-muted-foreground">Loading barcodes...</div>
+        <div className="py-6 text-center text-xs text-muted-foreground">{t('products.barcodes.loading')}</div>
       ) : barcodes.length === 0 ? (
         <div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
-          No barcodes configured yet. Add an EAN-13, UPC, or Code-128 barcode for point-of-sale scanning.
+          {t('products.barcodes.empty')}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="border-b bg-muted/40 font-medium text-muted-foreground">
               <tr>
-                <th className="px-3 py-2.5">Barcode</th>
-                <th className="px-3 py-2.5">Symbology</th>
-                <th className="px-3 py-2.5">Packaging Unit</th>
-                <th className="px-3 py-2.5">Primary</th>
-                <th className="px-3 py-2.5 text-right">Action</th>
+                <th className="px-3 py-2.5">{t('products.barcodes.colBarcode')}</th>
+                <th className="px-3 py-2.5">{t('products.barcodes.colSymbology')}</th>
+                <th className="px-3 py-2.5">{t('products.barcodes.colPackagingUnit')}</th>
+                <th className="px-3 py-2.5">{t('products.barcodes.colPrimary')}</th>
+                <th className="px-3 py-2.5 text-end">{t('products.barcodes.colAction')}</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -175,18 +183,18 @@ export function MultiBarcodeManager({ productId, variantId }: MultiBarcodeManage
                     </span>
                   </td>
                   <td className="px-3 py-2.5 text-muted-foreground">
-                    {b.uomName || 'Base Unit'}
+                    {b.uomName || t('products.barcodes.baseUnitFallback')}
                   </td>
                   <td className="px-3 py-2.5">
                     {b.isPrimary ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-600">
-                        <Star className="h-3 w-3 fill-emerald-600" /> Primary
+                        <Star className="h-3 w-3 fill-emerald-600" /> {t('products.barcodes.primaryBadge')}
                       </span>
                     ) : (
-                      <span className="text-[11px] text-muted-foreground">Secondary</span>
+                      <span className="text-[11px] text-muted-foreground">{t('products.barcodes.secondaryBadge')}</span>
                     )}
                   </td>
-                  <td className="px-3 py-2.5 text-right">
+                  <td className="px-3 py-2.5 text-end">
                     <Button
                       variant="ghost"
                       size="sm"

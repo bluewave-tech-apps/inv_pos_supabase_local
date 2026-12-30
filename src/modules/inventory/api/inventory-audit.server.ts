@@ -12,11 +12,12 @@ import { queryInventoryAuditLogs } from '../services/inventory-audit-query.servi
 export const getInventoryAuditLogsServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => ListInventoryAuditLogsSchema.parse(data ?? {}))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.audit.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return queryInventoryAuditLogs(ctx.companyId, data)
   })
 

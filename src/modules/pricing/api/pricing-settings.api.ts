@@ -16,13 +16,13 @@ export const getPricingSettingsServerFn = createServerFn({ method: 'GET' })
       })
       .optional()
   )
-  .handler(async ({ data }) => {
+  .handler(async () => {
     const { requirePricingPermission } = await import('../utils/pricing-auth.server')
-    await requirePricingPermission([
+    const auth = await requirePricingPermission([
       'products.pricing.settings.view',
       'products.pricing.resolve',
     ])
-    return await PricingSettingsService.getSettings(data?.companyId || '1')
+    return await PricingSettingsService.getSettings(auth.companyId)
   })
 
 export const updatePricingSettingsServerFn = createServerFn({ method: 'POST' })
@@ -49,8 +49,8 @@ export const updatePricingSettingsServerFn = createServerFn({ method: 'POST' })
     const { requirePricingPermission } = await import('../utils/pricing-auth.server')
     const auth = await requirePricingPermission('products.pricing.settings.manage')
     return await PricingSettingsService.updateSettings(
-      data.companyId || '1',
+      auth.companyId,
       data.settings,
-      auth.employeeId ?? undefined
+      auth.employeeId
     )
   })

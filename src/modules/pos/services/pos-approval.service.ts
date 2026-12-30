@@ -11,6 +11,7 @@ import { prisma } from '@/lib/db/prisma';
 import { posAuditService } from './pos-audit.service';
 import { posAuthorizationService, PosAuthorizationError } from './pos-authorization.service';
 import { posPinService } from './pos-pin.service';
+import { priceChangeAuditService } from '@/modules/pricing/services/price-change-audit.service';
 import {
   GrantPosActionApprovalSchema,
   RequestPosApprovalSchema,
@@ -26,6 +27,7 @@ import type {
 const OPERATION_OVERRIDE_PERMISSION: Record<PosApprovalOperationType, string> = {
   MANUAL_DISCOUNT: 'pos.discount.override',
   PRICE_OVERRIDE: 'pos.price.override',
+  MINIMUM_PRICE_EXCEPTION: 'sales.pricing.minimum_price.override',
   STOCK_OVERRIDE: 'pos.stock.override',
   REFUND_OVERRIDE: 'pos.return.override',
   PAYMENT_VOID: 'pos.payment.void',
@@ -104,6 +106,16 @@ export class PosApprovalService {
           requestedPercent: validated.requestedPercent
             ? new Prisma.Decimal(Number(validated.requestedPercent).toFixed(2))
             : null,
+          inventoryItemId: validated.inventoryItemId
+            ? BigInt(validated.inventoryItemId)
+            : null,
+          expectedUnitPrice: validated.expectedUnitPrice
+            ? new Prisma.Decimal(Number(validated.expectedUnitPrice).toFixed(4))
+            : null,
+          minimumSellingPrice: validated.minimumSellingPrice
+            ? new Prisma.Decimal(Number(validated.minimumSellingPrice).toFixed(4))
+            : null,
+          approvalContextHash: validated.approvalContextHash ?? null,
           reason: validated.reason,
           metadata: (validated.metadata as Prisma.InputJsonValue) ?? undefined,
           expiresAt,
@@ -145,6 +157,26 @@ export class PosApprovalService {
           },
         },
       });
+
+      if (
+        ['PRICE_OVERRIDE', 'MANUAL_DISCOUNT', 'MINIMUM_PRICE_EXCEPTION'].includes(
+          approval.operationType
+        )
+      ) {
+        await priceChangeAuditService.recordEventInTx(tx, {
+          companyId,
+          eventType:
+            approval.operationType === 'MINIMUM_PRICE_EXCEPTION'
+              ? 'MINIMUM_PRICE_VIOLATION'
+              : 'APPROVAL_REQUESTED',
+          actorEmployeeId: requesterId,
+          requestedPrice: approval.expectedUnitPrice?.toString() ?? null,
+          minimumSellingPrice: approval.minimumSellingPrice?.toString() ?? null,
+          overrideReason: validated.reason,
+          approvalRequestId: approval.id,
+          approvalSource: 'POS_ACTION_APPROVAL',
+        });
+      }
 
       return approval;
     });
@@ -254,19 +286,44 @@ export class PosApprovalService {
     }
 
     const updated = await prisma.$transaction(async (tx) => {
-      const row = await tx.posActionApproval.update({
-        where: { id: existing.id },
-        data: {
-          status: validated.decision,
-          approverEmployeeId: approverId,
-          decisionNotes: validated.decisionNotes ?? null,
-          decidedAt: new Date(),
-        },
-        include: {
-          requestedByEmployee: { select: { firstName: true, lastName: true } },
-          approverEmployee: { select: { firstName: true, lastName: true } },
-        },
-      });
+      let row: any;
+      if (typeof tx.posActionApproval.updateMany === 'function') {
+        const claimed = await tx.posActionApproval.updateMany({
+          where: { id: existing.id, status: 'PENDING' },
+          data: {
+            status: validated.decision,
+            approverEmployeeId: approverId,
+            decisionNotes: validated.decisionNotes ?? null,
+            decidedAt: new Date(),
+          },
+        });
+        if (claimed.count === 0) {
+          throw new Error(
+            `POS Approval #${validated.approvalId} was already decided concurrently.`
+          );
+        }
+        row = await tx.posActionApproval.findUniqueOrThrow({
+          where: { id: existing.id },
+          include: {
+            requestedByEmployee: { select: { firstName: true, lastName: true } },
+            approverEmployee: { select: { firstName: true, lastName: true } },
+          },
+        });
+      } else {
+        row = await tx.posActionApproval.update({
+          where: { id: existing.id },
+          data: {
+            status: validated.decision,
+            approverEmployeeId: approverId,
+            decisionNotes: validated.decisionNotes ?? null,
+            decidedAt: new Date(),
+          },
+          include: {
+            requestedByEmployee: { select: { firstName: true, lastName: true } },
+            approverEmployee: { select: { firstName: true, lastName: true } },
+          },
+        });
+      }
 
       await tx.approvalAction.create({
         data: {
@@ -313,6 +370,29 @@ export class PosApprovalService {
           },
         },
       });
+
+      if (
+        ['PRICE_OVERRIDE', 'MANUAL_DISCOUNT', 'MINIMUM_PRICE_EXCEPTION'].includes(
+          row.operationType
+        )
+      ) {
+        await priceChangeAuditService.recordEventInTx(tx, {
+          companyId,
+          eventType:
+            validated.decision === 'APPROVED' ? 'APPROVAL_GRANTED' : 'APPROVAL_REJECTED',
+          actorEmployeeId: approverId,
+          approverEmployeeId: approverId,
+          approvedPrice:
+            validated.decision === 'APPROVED' && row.expectedUnitPrice != null
+              ? row.expectedUnitPrice.toString()
+              : null,
+          minimumSellingPrice:
+            row.minimumSellingPrice != null ? row.minimumSellingPrice.toString() : null,
+          overrideReason: validated.decisionNotes ?? existing.reason,
+          approvalRequestId: row.id,
+          approvalSource: 'POS_ACTION_APPROVAL',
+        });
+      }
 
       return row;
     });
@@ -414,6 +494,16 @@ export class PosApprovalService {
           requestedPercent: validated.requestedPercent
             ? new Prisma.Decimal(Number(validated.requestedPercent).toFixed(2))
             : null,
+          inventoryItemId: validated.inventoryItemId
+            ? BigInt(validated.inventoryItemId)
+            : null,
+          expectedUnitPrice: validated.expectedUnitPrice
+            ? new Prisma.Decimal(Number(validated.expectedUnitPrice).toFixed(4))
+            : null,
+          minimumSellingPrice: validated.minimumSellingPrice
+            ? new Prisma.Decimal(Number(validated.minimumSellingPrice).toFixed(4))
+            : null,
+          approvalContextHash: validated.approvalContextHash ?? null,
           reason: validated.reason,
           decisionNotes: 'Inline Supervisor PIN Override verified',
           decidedAt: now,
@@ -466,6 +556,24 @@ export class PosApprovalService {
           },
         },
       });
+
+      if (
+        ['PRICE_OVERRIDE', 'MANUAL_DISCOUNT', 'MINIMUM_PRICE_EXCEPTION'].includes(
+          approval.operationType
+        )
+      ) {
+        await priceChangeAuditService.recordEventInTx(tx, {
+          companyId,
+          eventType: 'APPROVAL_GRANTED',
+          actorEmployeeId: approverId,
+          approverEmployeeId: approverId,
+          approvedPrice: approval.expectedUnitPrice?.toString() ?? null,
+          minimumSellingPrice: approval.minimumSellingPrice?.toString() ?? null,
+          overrideReason: validated.reason,
+          approvalRequestId: approval.id,
+          approvalSource: 'POS_ACTION_APPROVAL',
+        });
+      }
 
       return approval;
     });

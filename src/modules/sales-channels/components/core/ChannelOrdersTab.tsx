@@ -1,6 +1,9 @@
 import React from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { formatLocaleCurrency, formatLocaleDate } from '@/lib/i18n/format'
 import { listChannelOrdersServerFn } from '../../api/sales-channels-orders.api'
+import { translateChannelEnum } from '../../utils/sales-channels-i18n'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ShoppingBag, Clock, PackageCheck, AlertCircle } from 'lucide-react'
@@ -10,20 +13,26 @@ interface ChannelOrdersTabProps {
 }
 
 export function ChannelOrdersTab({ channelId }: ChannelOrdersTabProps) {
+  const { t, i18n } = useTranslation('sales-channels')
+
   const { data, isLoading, error } = useQuery({
     queryKey: ['sales-channels', channelId, 'orders'],
     queryFn: () => listChannelOrdersServerFn({ data: { channelId, limit: 50 } }),
   })
 
   if (isLoading) {
-    return <div className="p-8 text-center text-muted-foreground">Loading channel orders...</div>
+    return (
+      <div className="p-8 text-center text-muted-foreground">
+        {t('core.orders.loading')}
+      </div>
+    )
   }
 
   if (error) {
     return (
       <div className="p-8 text-center text-destructive flex items-center justify-center gap-2">
         <AlertCircle className="w-5 h-5" />
-        Failed to load orders: {(error as Error).message}
+        {t('core.orders.loadError', { message: (error as Error).message })}
       </div>
     )
   }
@@ -37,10 +46,10 @@ export function ChannelOrdersTab({ channelId }: ChannelOrdersTabProps) {
           <div>
             <CardTitle className="text-xl flex items-center gap-2">
               <ShoppingBag className="w-5 h-5" />
-              Channel Orders ({data?.total ?? 0})
+              {t('core.orders.title', { count: data?.total ?? 0 })}
             </CardTitle>
             <CardDescription>
-              Orders routed and attributed to this sales channel
+              {t('core.orders.subtitle')}
             </CardDescription>
           </div>
         </div>
@@ -48,20 +57,20 @@ export function ChannelOrdersTab({ channelId }: ChannelOrdersTabProps) {
       <CardContent>
         {orders.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground">
-            No orders found for this channel yet.
+            {t('core.orders.empty')}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/40 text-muted-foreground">
                 <tr>
-                  <th className="py-3 px-4 text-left font-medium">Order Number</th>
-                  <th className="py-3 px-4 text-left font-medium">Customer</th>
-                  <th className="py-3 px-4 text-left font-medium">Date</th>
-                  <th className="py-3 px-4 text-left font-medium">Status</th>
-                  <th className="py-3 px-4 text-left font-medium">Shipment Trigger</th>
-                  <th className="py-3 px-4 text-left font-medium">Reservation Expiry</th>
-                  <th className="py-3 px-4 text-right font-medium">Total</th>
+                  <th className="py-3 px-4 text-start font-medium">{t('core.orders.columns.orderNumber')}</th>
+                  <th className="py-3 px-4 text-start font-medium">{t('core.orders.columns.customer')}</th>
+                  <th className="py-3 px-4 text-start font-medium">{t('core.orders.columns.date')}</th>
+                  <th className="py-3 px-4 text-start font-medium">{t('fields.status')}</th>
+                  <th className="py-3 px-4 text-start font-medium">{t('core.orders.columns.shipmentTrigger')}</th>
+                  <th className="py-3 px-4 text-start font-medium">{t('core.orders.columns.reservationExpiry')}</th>
+                  <th className="py-3 px-4 text-end font-medium">{t('core.orders.columns.total')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -77,7 +86,7 @@ export function ChannelOrdersTab({ channelId }: ChannelOrdersTabProps) {
                       )}
                     </td>
                     <td className="py-3 px-4 text-muted-foreground">
-                      {new Date(o.orderDate).toLocaleDateString()}
+                      {formatLocaleDate(o.orderDate, i18n.language)}
                     </td>
                     <td className="py-3 px-4">
                       <Badge
@@ -89,23 +98,25 @@ export function ChannelOrdersTab({ channelId }: ChannelOrdersTabProps) {
                             : 'outline'
                         }
                       >
-                        {o.status}
+                        {translateChannelEnum(t, 'orderStatuses', o.status)}
                       </Badge>
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-mono">
                         <PackageCheck className="w-3.5 h-3.5" />
-                        {o.shipmentTriggerStage}
+                        {t(`shipmentTriggerStages.${o.shipmentTriggerStage}`, {
+                          defaultValue: o.shipmentTriggerStage,
+                        })}
                       </div>
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <Clock className="w-3.5 h-3.5" />
-                        {o.reservationExpiryMinutes} mins
+                        {t('core.orders.minutes', { count: o.reservationExpiryMinutes })}
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono font-medium">
-                      {o.grandTotal}
+                    <td className="py-3 px-4 text-end font-mono font-medium">
+                      {formatLocaleCurrency(o.grandTotal, 'EGP', i18n.language)}
                     </td>
                   </tr>
                 ))}

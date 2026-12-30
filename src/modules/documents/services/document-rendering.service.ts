@@ -10,6 +10,7 @@ import {
 } from '../schemas/document.schema';
 import { documentPrintLogService } from './document-print-log.service';
 import { formatDecimal4 } from '@/modules/transactions/utils/currency-math';
+import { sanitizeString } from '@/lib/security/sanitize';
 
 export class DocumentRenderingService {
   /**
@@ -198,17 +199,24 @@ export class DocumentRenderingService {
       A4: '210mm',
       A5: '148mm',
     };
-    const pageWidth = cssWidthMap[layoutFormat] || '80mm';
+    const normalizedFormat = Object.prototype.hasOwnProperty.call(
+      cssWidthMap,
+      layoutFormat
+    )
+      ? layoutFormat
+      : 'THERMAL_80MM';
+    const pageWidth = cssWidthMap[normalizedFormat] || '80mm';
+    const copyCountNum = Number(printLog.copyCount) || 1;
     const watermarkBanner = printLog.isReprint
-      ? `<div class="watermark-banner" data-watermark="COPY / REPRINT">*** COPY / REPRINT (Copy #${printLog.copyCount}) ***</div>`
+      ? `<div class="watermark-banner" data-watermark="COPY / REPRINT">*** COPY / REPRINT (Copy #${copyCountNum}) ***</div>`
       : '';
 
     const html = `
-      <div class="print-document format-${layoutFormat.toLowerCase()}" style="width: ${pageWidth};">
+      <div class="print-document format-${normalizedFormat.toLowerCase()}" style="width: ${pageWidth};">
         ${watermarkBanner}
         <header>
-          <h2>${template?.headerText || 'ENTERPRISE COMMERCIAL DOCUMENT'}</h2>
-          <p>Document: <strong>${documentNumber}</strong></p>
+          <h2>${sanitizeString(template?.headerText || 'ENTERPRISE COMMERCIAL DOCUMENT')}</h2>
+          <p>Document: <strong>${sanitizeString(documentNumber)}</strong></p>
         </header>
         <table>
           <thead>
@@ -218,16 +226,16 @@ export class DocumentRenderingService {
             ${lineItems
               .map(
                 (i) =>
-                  `<tr><td>${i.description}</td><td>${i.qty}</td><td>${i.price}</td><td>${i.total}</td></tr>`
+                  `<tr><td>${sanitizeString(i.description)}</td><td>${sanitizeString(i.qty)}</td><td>${sanitizeString(i.price)}</td><td>${sanitizeString(i.total)}</td></tr>`
               )
               .join('')}
           </tbody>
         </table>
         <footer>
-          ${template?.showTaxBreakdown !== false ? `<p>Tax: ${taxAmount}</p>` : ''}
-          <p><strong>Grand Total: ${grandTotal}</strong></p>
-          ${template?.returnPolicyText ? `<p class="policy">${template.returnPolicyText}</p>` : ''}
-          ${template?.footerText ? `<p>${template.footerText}</p>` : ''}
+          ${template?.showTaxBreakdown !== false ? `<p>Tax: ${sanitizeString(taxAmount)}</p>` : ''}
+          <p><strong>Grand Total: ${sanitizeString(grandTotal)}</strong></p>
+          ${template?.returnPolicyText ? `<p class="policy">${sanitizeString(template.returnPolicyText)}</p>` : ''}
+          ${template?.footerText ? `<p>${sanitizeString(template.footerText)}</p>` : ''}
         </footer>
       </div>
     `.trim();

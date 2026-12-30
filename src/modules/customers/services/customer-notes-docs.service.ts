@@ -18,6 +18,41 @@ import { CustomerDomainError } from './customer.service';
 
 export const CUSTOMER_DOCUMENTS_BUCKET = 'customer-documents';
 
+export function verifyCustomerDocumentMagicBytes(buffer: Buffer, mimeType: string): boolean {
+  if (!buffer || buffer.byteLength === 0) return false;
+  switch (mimeType.trim().toLowerCase()) {
+    case 'application/pdf':
+      return buffer.byteLength >= 5 && buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+    case 'image/jpeg':
+      return (
+        buffer.byteLength >= 3 &&
+        buffer[0] === 0xff &&
+        buffer[1] === 0xd8 &&
+        buffer[2] === 0xff
+      );
+    case 'image/png':
+      return (
+        buffer.byteLength >= 8 &&
+        buffer[0] === 0x89 &&
+        buffer[1] === 0x50 &&
+        buffer[2] === 0x4e &&
+        buffer[3] === 0x47 &&
+        buffer[4] === 0x0d &&
+        buffer[5] === 0x0a &&
+        buffer[6] === 0x1a &&
+        buffer[7] === 0x0a
+      );
+    case 'image/webp':
+      return (
+        buffer.byteLength >= 12 &&
+        buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+      );
+    default:
+      return false;
+  }
+}
+
 export class CustomerNotesDocsService {
   private mapNoteDto(row: any): CustomerNoteDto {
     return {
@@ -190,16 +225,37 @@ export class CustomerNotesDocsService {
     rawInput: AttachCustomerDocumentInput & { base64Content?: string },
     actorEmployeeId: string | bigint
   ): Promise<CustomerDocumentDto> {
+    const ALLOWED_DOCUMENT_MIMES = new Set([
+      'application/pdf',
+      'image/png',
+      'image/jpeg',
+      'image/webp',
+    ]);
+    const MAX_DOCUMENT_BYTES = 15 * 1024 * 1024;
+
     const cid = BigInt(String(companyId));
     const custId = BigInt(String(customerId));
     const empId = BigInt(String(actorEmployeeId));
 
+    const expectedPrefix = `${cid.toString()}/${custId.toString()}/`;
     let fileKey = rawInput.fileKey?.trim();
-    if (!fileKey) {
+    if (fileKey) {
+      if (
+        fileKey.includes('..') ||
+        fileKey.includes('\\') ||
+        !fileKey.startsWith(expectedPrefix)
+      ) {
+        throw new CustomerDomainError(
+          'Invalid document storage key for customer scope.',
+          'VALIDATION_ERROR',
+          400
+        );
+      }
+    } else {
       const safeName = (rawInput.fileName || 'document')
         .replace(/[^a-zA-Z0-9._-]/g, '_')
         .slice(0, 100);
-      fileKey = `${cid.toString()}/${custId.toString()}/${randomUUID()}-${safeName}`;
+      fileKey = `${expectedPrefix}${randomUUID()}-${safeName}`;
     }
 
     const input = AttachCustomerDocumentInputSchema.parse({
@@ -207,13 +263,43 @@ export class CustomerNotesDocsService {
       fileKey,
     });
 
+    const normalizedMime = input.mimeType.trim().toLowerCase();
+    if (!ALLOWED_DOCUMENT_MIMES.has(normalizedMime)) {
+      throw new CustomerDomainError(
+        `Unsupported document MIME type '${input.mimeType}'. Allowed: PDF, PNG, JPEG, WEBP.`,
+        'VALIDATION_ERROR',
+        400
+      );
+    }
+    if (input.fileSizeBytes > MAX_DOCUMENT_BYTES) {
+      throw new CustomerDomainError(
+        'Document exceeds maximum allowed upload size of 15 MB.',
+        'VALIDATION_ERROR',
+        400
+      );
+    }
+
     if (rawInput.base64Content) {
       const admin = getSupabaseAdmin();
       const buffer = Buffer.from(rawInput.base64Content, 'base64');
+      if (buffer.byteLength > MAX_DOCUMENT_BYTES) {
+        throw new CustomerDomainError(
+          'Decoded document payload exceeds maximum allowed upload size of 15 MB.',
+          'VALIDATION_ERROR',
+          400
+        );
+      }
+      if (!verifyCustomerDocumentMagicBytes(buffer, normalizedMime)) {
+        throw new CustomerDomainError(
+          'Uploaded file content does not match declared MIME type.',
+          'VALIDATION_ERROR',
+          400
+        );
+      }
       const { error } = await admin.storage
         .from(CUSTOMER_DOCUMENTS_BUCKET)
         .upload(input.fileKey, buffer, {
-          contentType: input.mimeType,
+          contentType: normalizedMime,
           upsert: false,
         });
       if (error) {
@@ -290,10 +376,11 @@ export class CustomerNotesDocsService {
       throw new CustomerDomainError(`Document #${documentId} not found.`, 'NOT_FOUND', 404);
     }
 
+    const safeExpiresIn = Math.min(Math.max(Math.trunc(expiresInSeconds || 300), 10), 900);
     const admin = getSupabaseAdmin();
     const { data, error } = await admin.storage
       .from(doc.storageBucket || CUSTOMER_DOCUMENTS_BUCKET)
-      .createSignedUrl(doc.fileKey, expiresInSeconds, {
+      .createSignedUrl(doc.fileKey, safeExpiresIn, {
         download: doc.fileName,
       });
 
@@ -305,7 +392,7 @@ export class CustomerNotesDocsService {
 
     return {
       signedUrl: data.signedUrl,
-      expiresInSeconds,
+      expiresInSeconds: safeExpiresIn,
       fileName: doc.fileName,
     };
   }

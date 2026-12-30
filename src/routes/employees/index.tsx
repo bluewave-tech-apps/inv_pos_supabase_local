@@ -64,11 +64,11 @@ function EmployeesDirectoryPage() {
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
             <Users className="h-4 w-4" />
           </div>
-          <h1 className="text-xl font-bold text-white tracking-tight">
+          <h1 className="text-xl font-bold text-foreground tracking-tight">
             {t('employees.directoryTitle')}
           </h1>
         </div>
-        <p className="text-xs text-slate-400 mt-1">
+        <p className="text-xs text-muted-foreground mt-1">
           {t('employees.directorySubtitle')}
         </p>
       </div>
@@ -81,7 +81,7 @@ function EmployeesDirectoryPage() {
       />
 
       <Dialog open={isInviteOpen} onOpenChange={handleOpenChange}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto border-[#222d42] bg-[#111622] p-4 text-slate-100 sm:p-6">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto border-border bg-card p-4 text-foreground sm:p-6">
           <DialogTitle className="sr-only">
             {t('employees.wizard.title', 'Invite Employee')}
           </DialogTitle>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { CouponCampaignWizard } from '@/modules/promotions/components/CouponCampaignWizard'
@@ -9,8 +10,8 @@ import { listPromotionsServerFn } from '@/modules/promotions/api/promotions.api'
 export const Route = createFileRoute('/promotions/coupon-campaigns/create')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Create Coupon Campaign',
-      description: 'Configure bulk or customer-specific coupon batches.',
+      title: i18n.t('promotions:meta.campaignCreateTitle'),
+      description: i18n.t('promotions:meta.campaignCreateDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (

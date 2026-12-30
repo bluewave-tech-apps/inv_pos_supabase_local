@@ -6,16 +6,20 @@ export const Route = createFileRoute('/api/promotions/$promotionId/performance')
     handlers: {
       GET: async ({ params, request }) => {
         try {
-          const url = new URL(request.url)
-          const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
+          const { requireAuthorizedPromotionContext } = await import(
+            '@/modules/promotions/utils/promotion-request-guard.server'
+          )
           const { promotionReportsService } = await import(
             '@/modules/promotions/services/promotion-reports.service'
           )
-          const ctx = await getTenantContext()
+          const ctx = await requireAuthorizedPromotionContext(
+            ['promotions.promotion.view', 'promotions.reports.view'],
+            request
+          )
           const res = await promotionReportsService.getPromotionPerformance({
-            companyId: url.searchParams.get('companyId') ?? ctx.companyId.toString(),
+            companyId: ctx.companyId.toString(),
             promotionId: params.promotionId,
-            actorEmployeeId: ctx.employeeId?.toString() ?? null,
+            actorEmployeeId: ctx.employeeId > 0n ? ctx.employeeId.toString() : null,
           })
           return jsonOk(res)
         } catch (err) {

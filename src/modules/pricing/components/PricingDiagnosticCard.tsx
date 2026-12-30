@@ -7,6 +7,7 @@
  */
 
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -26,11 +27,13 @@ interface PricingDiagnosticCardProps {
 }
 
 export const PricingDiagnosticCard: React.FC<PricingDiagnosticCardProps> = ({ simulation }) => {
+  const { t } = useTranslation('pricing')
+
   if (!simulation) {
     return (
       <Card className="border-dashed">
         <CardContent className="py-12 text-center text-muted-foreground text-xs">
-          Run a simulation from the form above to inspect the step-by-step resolution trace.
+          {t('diagnostics.emptyInstruction')}
         </CardContent>
       </Card>
     )
@@ -45,7 +48,7 @@ export const PricingDiagnosticCard: React.FC<PricingDiagnosticCardProps> = ({ si
   return (
     <div className="space-y-4">
       {/* Top Result Banner */}
-      <Card className="border-l-4 border-l-primary shadow-sm">
+      <Card className="border-s-4 border-s-primary shadow-sm">
         <CardContent className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
@@ -56,7 +59,7 @@ export const PricingDiagnosticCard: React.FC<PricingDiagnosticCardProps> = ({ si
                 {resolutionResult.status}
               </Badge>
               <span className="text-xs text-muted-foreground flex items-center gap-1">
-                <Clock className="h-3 w-3" /> Resolved in {executionDurationMs}ms
+                <Clock className="h-3 w-3" /> {t('diagnostics.resolvedInMs', { ms: executionDurationMs })}
               </span>
             </div>
 
@@ -65,8 +68,14 @@ export const PricingDiagnosticCard: React.FC<PricingDiagnosticCardProps> = ({ si
                 ${Number(resolutionResult.finalUnitPrice).toFixed(4)}
               </div>
               <div className="text-xs text-muted-foreground mt-0.5">
-                Price List: <span className="font-semibold text-foreground">{resolutionResult.priceListCode || 'None'}</span>{' '}
-                • Source: <span className="font-semibold text-foreground">{resolutionResult.priceSource || 'N/A'}</span>
+                {t('diagnostics.priceListLabel')}{' '}
+                <span className="font-semibold text-foreground">
+                  {resolutionResult.priceListCode || t('common.none')}
+                </span>{' '}
+                • {t('diagnostics.sourceLabel')}{' '}
+                <span className="font-semibold text-foreground">
+                  {resolutionResult.priceSource || t('common.notAvailable')}
+                </span>
               </div>
             </div>
           </div>
@@ -74,15 +83,23 @@ export const PricingDiagnosticCard: React.FC<PricingDiagnosticCardProps> = ({ si
           {resolutionResult.snapshot && (
             <div className="p-2.5 bg-muted/40 rounded-lg border text-xs space-y-1">
               <div className="font-semibold flex items-center gap-1 text-foreground">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> Immutable Snapshot Ready
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> {t('diagnostics.snapshotReady')}
               </div>
               <div className="text-[11px] text-muted-foreground font-mono">
-                Base: ${resolutionResult.snapshot.baseUnitPrice} | Effective Qty:{' '}
-                {resolutionResult.snapshot.pricingQuantity}
+                {t('diagnostics.snapshotDetails', {
+                  base: resolutionResult.snapshot.baseUnitPrice,
+                  qty: resolutionResult.snapshot.pricingQuantity,
+                })}
               </div>
               <div className="text-[10px] text-muted-foreground">
-                Scope: {resolutionResult.snapshot.appliedScope?.scopeType} (Rank{' '}
-                {resolutionResult.snapshot.appliedScope?.specificityRank})
+                {t('diagnostics.snapshotScope', {
+                  scope: resolutionResult.snapshot.appliedScope?.scopeType
+                    ? t(`scopes.${resolutionResult.snapshot.appliedScope.scopeType}`, {
+                        defaultValue: resolutionResult.snapshot.appliedScope.scopeType,
+                      })
+                    : '',
+                  rank: resolutionResult.snapshot.appliedScope?.specificityRank,
+                })}
               </div>
             </div>
           )}
@@ -94,10 +111,10 @@ export const PricingDiagnosticCard: React.FC<PricingDiagnosticCardProps> = ({ si
         <CardHeader className="pb-3 border-b">
           <CardTitle className="text-sm flex items-center gap-2">
             <Layers className="h-4 w-4 text-primary" />
-            Decision Engine Step Trace
+            {t('diagnostics.traceTitle')}
           </CardTitle>
           <CardDescription className="text-xs">
-            Chronological audit of resolution checkpoints and decision gates.
+            {t('diagnostics.traceDesc')}
           </CardDescription>
         </CardHeader>
 
@@ -124,7 +141,7 @@ export const PricingDiagnosticCard: React.FC<PricingDiagnosticCardProps> = ({ si
                 <div className="flex-1">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-foreground">
-                      Step {step.stepNumber}: {step.stepName}
+                      {t('diagnostics.stepLabel', { number: step.stepNumber, name: step.stepName })}
                     </span>
                     <Badge variant="outline" className="text-[10px] px-1 py-0 h-4">
                       {step.status}
@@ -142,9 +159,9 @@ export const PricingDiagnosticCard: React.FC<PricingDiagnosticCardProps> = ({ si
       {evaluatedCandidateAssignments.length > 0 && (
         <Card className="shadow-sm">
           <CardHeader className="pb-3 border-b">
-            <CardTitle className="text-sm">Candidate Price List Scopes Evaluated</CardTitle>
+            <CardTitle className="text-sm">{t('diagnostics.candidatesTitle')}</CardTitle>
             <CardDescription className="text-xs">
-              Specificity ranking hierarchy (Customer 700 → Company 100) and tie-breaking.
+              {t('diagnostics.candidatesDesc')}
             </CardDescription>
           </CardHeader>
 
@@ -152,11 +169,11 @@ export const PricingDiagnosticCard: React.FC<PricingDiagnosticCardProps> = ({ si
             <table className="w-full text-xs">
               <thead className="bg-muted text-muted-foreground">
                 <tr>
-                  <th className="p-2.5 text-left">Scope Type</th>
-                  <th className="p-2.5 text-left">Price List</th>
-                  <th className="p-2.5 text-center">Rank</th>
-                  <th className="p-2.5 text-center">Priority</th>
-                  <th className="p-2.5 text-right">Outcome</th>
+                  <th className="p-2.5 text-start">{t('diagnostics.colScopeType')}</th>
+                  <th className="p-2.5 text-start">{t('diagnostics.colPriceList')}</th>
+                  <th className="p-2.5 text-center">{t('diagnostics.colRank')}</th>
+                  <th className="p-2.5 text-center">{t('diagnostics.colPriority')}</th>
+                  <th className="p-2.5 text-end">{t('diagnostics.colOutcome')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -167,7 +184,7 @@ export const PricingDiagnosticCard: React.FC<PricingDiagnosticCardProps> = ({ si
                   >
                     <td className="p-2.5">
                       <Badge variant="secondary" className="text-[10px]">
-                        {ca.scopeType}
+                        {t(`scopes.${ca.scopeType}`, { defaultValue: ca.scopeType })}
                       </Badge>
                     </td>
                     <td className="p-2.5">
@@ -176,12 +193,14 @@ export const PricingDiagnosticCard: React.FC<PricingDiagnosticCardProps> = ({ si
                     </td>
                     <td className="p-2.5 text-center font-mono">{ca.specificityRank}</td>
                     <td className="p-2.5 text-center font-mono">{ca.priority}</td>
-                    <td className="p-2.5 text-right">
+                    <td className="p-2.5 text-end">
                       {ca.selected ? (
-                        <Badge className="text-[10px] bg-emerald-600 text-white">Winner</Badge>
+                        <Badge className="text-[10px] bg-emerald-600 text-white">
+                          {t('diagnostics.winnerBadge')}
+                        </Badge>
                       ) : (
                         <span className="text-[11px] text-muted-foreground">
-                          {ca.rejectionReason || 'Excluded'}
+                          {ca.rejectionReason || t('diagnostics.excluded')}
                         </span>
                       )}
                     </td>

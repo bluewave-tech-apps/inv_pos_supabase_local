@@ -4,6 +4,7 @@
 
 import React from 'react';
 import Decimal from 'decimal.js';
+import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { translateSalesEnum } from '@/modules/sales/utils/sales-i18n';
 import type { StockAvailabilityStatus } from '../../services/sales-stock-availability.service';
 
 export interface SalesOrderLineStockBadgeProps {
@@ -58,10 +60,12 @@ export function SalesOrderLineStockBadge({
   maxSettableForThisLine,
   onSetMax,
 }: SalesOrderLineStockBadgeProps) {
+  const { t } = useTranslation('sales');
+
   if (!hasSelection) {
     return (
       <div className="text-[11px] text-muted-foreground">
-        Select a product and fulfillment warehouse to check live stock balance.
+        {t('orders.stockBadge.prompt')}
       </div>
     );
   }
@@ -69,8 +73,8 @@ export function SalesOrderLineStockBadge({
   if (isLoading) {
     return (
       <div className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-        <Loader2 className="h-3 w-3 animate-spin" />
-        Checking warehouse stock balance...
+        <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        {t('orders.stockBadge.checking')}
       </div>
     );
   }
@@ -80,13 +84,13 @@ export function SalesOrderLineStockBadge({
       <div className="flex flex-wrap items-center gap-2 text-[11px]">
         <Badge
           variant="secondary"
-          className="gap-1 bg-slate-500/15 text-slate-300 border-slate-500/30"
+          className="gap-1 bg-slate-500/15 text-foreground/85 border-slate-500/30"
         >
           <InfinityIcon className="h-3 w-3" />
-          Non-Stock Item
+          {translateSalesEnum(t, 'stockAvailability', 'NOT_TRACKED')}
         </Badge>
         <span className="text-muted-foreground">
-          Service / digital items do not require stock balance.
+          {t('orders.stockBadge.nonStockNote')}
         </span>
       </div>
     );
@@ -101,53 +105,63 @@ export function SalesOrderLineStockBadge({
       {status === 'AVAILABLE' && (
         <Badge
           variant="outline"
-          className="gap-1 border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+          className="gap-1 border-[var(--status-emerald-border)] bg-[var(--status-emerald-bg)] text-[var(--status-emerald-text)]"
         >
-          <CheckCircle2 className="h-3 w-3" />
-          In Stock
+          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+          {translateSalesEnum(t, 'stockAvailability', 'AVAILABLE')}
         </Badge>
       )}
 
       {isBackorderAllowed && (
         <Badge
           variant="outline"
-          className="gap-1 border-amber-500/40 bg-amber-500/10 text-amber-400"
+          className="gap-1 border-[var(--status-amber-border)] bg-[var(--status-amber-bg)] text-[var(--status-amber-text)]"
         >
-          <AlertTriangle className="h-3 w-3" />
-          {allowNegativeStock ? 'Negative Stock Allowed' : 'Backorder Allowed'}
+          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+          {allowNegativeStock
+            ? translateSalesEnum(t, 'stockAvailability', 'INSUFFICIENT_BACKORDER_ALLOWED')
+            : translateSalesEnum(t, 'stockAvailability', 'OUT_OF_STOCK_BACKORDER_ALLOWED')}
         </Badge>
       )}
 
       {status === 'INSUFFICIENT_BLOCKED' && (
         <Badge variant="destructive" className="gap-1">
           <AlertTriangle className="h-3 w-3" />
-          Insufficient Stock
+          {translateSalesEnum(t, 'stockAvailability', 'INSUFFICIENT_BLOCKED')}
         </Badge>
       )}
 
       {status === 'OUT_OF_STOCK_BLOCKED' && (
         <Badge variant="destructive" className="gap-1">
           <PackageX className="h-3 w-3" />
-          Out of Stock
+          {translateSalesEnum(t, 'stockAvailability', 'OUT_OF_STOCK_BLOCKED')}
         </Badge>
       )}
 
       <div className="flex flex-wrap items-center gap-2 text-muted-foreground font-mono">
         <span>
-          Avail:{' '}
+          {t('orders.stockBadge.avail')}{' '}
           <strong className={isBlocked ? 'text-destructive' : 'text-foreground'}>
             {formatQty(quantityAvailable)} {uomCode}
           </strong>
         </span>
         <span className="text-border">•</span>
-        <span>On Hand: {formatQty(quantityOnHand)}</span>
+        <span>
+          {t('orders.stockBadge.onHand')} {formatQty(quantityOnHand)}
+        </span>
         <span className="text-border">•</span>
-        <span>Reserved: {formatQty(quantityReserved)}</span>
+        <span>
+          {t('orders.stockBadge.reserved')} {formatQty(quantityReserved)}
+        </span>
       </div>
 
       {lineCountForPair > 1 && (
-        <span className="text-[11px] font-medium text-amber-400">
-          Combined across {lineCountForPair} lines: {formatQty(requestedTotalForPair)} {uomCode}
+        <span className="text-[11px] font-medium text-[var(--status-amber-text)]">
+          {t('orders.stockBadge.combinedLines', {
+            count: lineCountForPair,
+            qty: formatQty(requestedTotalForPair),
+            uom: uomCode,
+          })}
         </span>
       )}
 
@@ -159,13 +173,13 @@ export function SalesOrderLineStockBadge({
           onClick={onSetMax}
           className="h-5 px-2 text-[10px] border-destructive/40 text-destructive hover:bg-destructive/10"
         >
-          Set Max ({formatQty(String(maxSettableForThisLine))})
+          {t('orders.stockBadge.setMax', { qty: formatQty(String(maxSettableForThisLine)) })}
         </Button>
       )}
 
       {isBlocked && !allowBackorders && !allowNegativeStock && maxSettableForThisLine <= 0 && (
         <span className="text-destructive font-medium">
-          Choose another warehouse or reduce quantity.
+          {t('orders.stockBadge.guidance')}
         </span>
       )}
     </div>

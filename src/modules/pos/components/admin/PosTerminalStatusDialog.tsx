@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Dialog,
   DialogContent,
@@ -33,6 +34,7 @@ export function PosTerminalStatusDialog({
   isSubmitting?: boolean
   onConfirm: (terminalId: string, targetStatus: PosTerminalStatus, reason: string) => Promise<void>
 }) {
+  const { t } = useTranslation('pos')
   const options = terminal ? ALLOWED_TARGETS[terminal.status] : []
   const [targetStatus, setTargetStatus] = useState<PosTerminalStatus>(options[0] ?? 'ACTIVE')
   const [reason, setReason] = useState('')
@@ -51,15 +53,18 @@ export function PosTerminalStatusDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            Change Terminal Status &mdash; {terminal.terminalCode}
+            {t('adminExt.terminalStatusDialog.title', { code: terminal.terminalCode })}
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <p className="text-sm text-muted-foreground">
-            Current status: <span className="font-semibold text-foreground">{terminal.status}</span>
+            {t('adminExt.terminalStatusDialog.currentStatus')}:{' '}
+            <span className="font-semibold text-foreground">
+              {t(`adminExt.terminalStatuses.${terminal.status}`, { defaultValue: terminal.status })}
+            </span>
           </p>
           <div className="space-y-2">
-            <Label htmlFor="targetStatus">Target Lifecycle Status</Label>
+            <Label htmlFor="targetStatus">{t('adminExt.terminalStatusDialog.targetStatus')}</Label>
             <select
               id="targetStatus"
               value={targetStatus}
@@ -68,17 +73,17 @@ export function PosTerminalStatusDialog({
             >
               {options.map((st) => (
                 <option key={st} value={st}>
-                  {st}
+                  {t(`adminExt.terminalStatuses.${st}`, { defaultValue: st })}
                 </option>
               ))}
             </select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="statusReason">Audit Reason</Label>
+            <Label htmlFor="statusReason">{t('adminExt.terminalStatusDialog.auditReason')}</Label>
             <Textarea
               id="statusReason"
               rows={3}
-              placeholder="Reason for terminal lifecycle change..."
+              placeholder={t('adminExt.terminalStatusDialog.reasonPlaceholder')}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
@@ -86,13 +91,13 @@ export function PosTerminalStatusDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-            Cancel
+            {t('adminExt.terminalStatusDialog.cancel')}
           </Button>
           <Button
             disabled={isSubmitting || options.length === 0}
             onClick={() => void onConfirm(terminal.id, targetStatus, reason)}
           >
-            Confirm Transition
+            {t('adminExt.terminalStatusDialog.confirm')}
           </Button>
         </DialogFooter>
       </DialogContent>

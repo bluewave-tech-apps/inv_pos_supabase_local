@@ -7,38 +7,39 @@
 import { createServerFn } from '@tanstack/react-start';
 import Decimal from 'decimal.js';
 import { prisma } from '@/lib/db/prisma';
-import { getTenantContext } from '@/modules/products/api/tenant-context.server';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import {
   UpdatePurchasingSettingsSchema,
   type PurchasingSettingsInput,
 } from '../schemas/purchasing-settings.schema';
 
 /**
- * Get or initialize purchasing settings for tenant company
+ * Get purchasing settings for tenant company (read-only; returns defaults if not yet initialized)
  */
 export const getPurchasingSettingsServerFn = createServerFn({ method: 'GET' }).handler(
   async () => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['purchasing.settings', 'purchasing.dashboard.view', 'purchasing.orders.view'],
+    });
     const companyId = ctx.companyId;
 
-    let settings = await prisma.purchasingSettings.findUnique({
+    const settings = await prisma.purchasingSettings.findUnique({
       where: { companyId },
     });
 
     if (!settings) {
-      settings = await prisma.purchasingSettings.create({
-        data: {
-          companyId,
-          poNumberPrefix: 'PO',
-          receiptNumberPrefix: 'GRN',
-          reversalNumberPrefix: 'REV',
-          allowPartialReceiving: true,
-          overReceivingPolicy: 'STRICT_PROHIBIT',
-          overReceivingTolerancePercent: new Decimal('0.0000'),
-          requireReceiptApproval: false,
-          defaultPaymentTerms: 'Net 30 Days',
-        },
-      });
+      return {
+        id: '0',
+        companyId: companyId.toString(),
+        poNumberPrefix: 'PO',
+        receiptNumberPrefix: 'GRN',
+        reversalNumberPrefix: 'REV',
+        allowPartialReceiving: true,
+        overReceivingPolicy: 'STRICT_PROHIBIT',
+        overReceivingTolerancePercent: '0.0000',
+        requireReceiptApproval: false,
+        defaultPaymentTerms: 'Net 30 Days',
+      };
     }
 
     return {
@@ -64,7 +65,9 @@ export const getPurchasingSettingsServerFn = createServerFn({ method: 'GET' }).h
 export const updatePurchasingSettingsServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => UpdatePurchasingSettingsSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['purchasing.settings.manage', 'purchasing.settings'],
+    });
     const companyId = ctx.companyId;
 
     const updated = await prisma.purchasingSettings.upsert({

@@ -6,7 +6,8 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { getTenantContext } from '@/modules/products/api/tenant-context.server';
+import { prisma } from '@/lib/db/prisma';
+import { AuthGuardError, requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import { PurchaseReceiveService } from '../services/purchase-receive.service';
 import {
   CreatePurchaseReceiptServerInputSchema,
@@ -26,6 +27,16 @@ const getReceiveService = () => new PurchaseReceiveService();
 export const getPOLineBalancesServerFn = createServerFn({ method: 'GET' })
   .validator((poId: unknown) => z.string().min(1).parse(poId))
   .handler(async ({ data: poId }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['purchasing.receipt.view', 'purchasing.receipt.create', 'purchasing.orders.view'],
+    });
+    const po = await prisma.purchaseOrder.findFirst({
+      where: { id: BigInt(poId), companyId: ctx.companyId },
+      select: { id: true },
+    });
+    if (!po) {
+      throw new AuthGuardError('FORBIDDEN: Purchase order not found in your company.', 403, 'FORBIDDEN');
+    }
     return await getReceiveService().getPOLineBalances(poId);
   });
 
@@ -35,13 +46,16 @@ export const getPOLineBalancesServerFn = createServerFn({ method: 'GET' })
 export const createPurchaseReceiptServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreatePurchaseReceiptServerInputSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'purchasing.receipt.create',
+      isMutation: true,
+    });
     return await getReceiveService().createPurchaseReceipt(
       {
         ...data,
         companyId: ctx.companyId.toString(),
       },
-      ctx.employeeId ? ctx.employeeId.toString() : undefined
+      ctx.employeeId.toString()
     );
   });
 
@@ -51,6 +65,16 @@ export const createPurchaseReceiptServerFn = createServerFn({ method: 'POST' })
 export const getPurchaseReceiptServerFn = createServerFn({ method: 'GET' })
   .validator((id: unknown) => z.string().min(1).parse(id))
   .handler(async ({ data: id }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'purchasing.receipt.view',
+    });
+    const receipt = await prisma.purchaseReceipt.findFirst({
+      where: { id: BigInt(id), companyId: ctx.companyId },
+      select: { id: true },
+    });
+    if (!receipt) {
+      throw new AuthGuardError('FORBIDDEN: Purchase receipt not found in your company.', 403, 'FORBIDDEN');
+    }
     return await getReceiveService().getPurchaseReceiptById(id);
   });
 
@@ -60,7 +84,9 @@ export const getPurchaseReceiptServerFn = createServerFn({ method: 'GET' })
 export const listPurchaseReceiptsServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => PurchaseReceiptFilterSchema.parse(data || {}))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'purchasing.receipt.view',
+    });
     return await getReceiveService().listPurchaseReceipts({
       ...data,
       companyId: ctx.companyId.toString(),
@@ -73,10 +99,13 @@ export const listPurchaseReceiptsServerFn = createServerFn({ method: 'GET' })
 export const postPurchaseReceiptServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => PostPurchaseReceiptRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'purchasing.receipt.post',
+      isMutation: true,
+    });
     return await getReceiveService().postPurchaseReceipt(
       data,
-      ctx.employeeId ? ctx.employeeId.toString() : undefined
+      ctx.employeeId.toString()
     );
   });
 
@@ -86,7 +115,10 @@ export const postPurchaseReceiptServerFn = createServerFn({ method: 'POST' })
 export const associateReceiptLineInventoryItemServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => AssociateReceiptLineInventoryItemSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'purchasing.receipt.create',
+      isMutation: true,
+    });
     return await getReceiveService().associateInventoryItemToReceiptLine(ctx.companyId, data);
   });
 
@@ -97,11 +129,14 @@ export const associateReceiptLineInventoryItemServerFn = createServerFn({ method
 export const quickOnboardAndAssociateLineServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => QuickOnboardAndAssociateLineSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'purchasing.receipt.create',
+      isMutation: true,
+    });
     return await getReceiveService().quickOnboardAndAssociateLine(
       ctx.companyId,
       data,
-      ctx.employeeId ? ctx.employeeId.toString() : undefined
+      ctx.employeeId.toString()
     );
   });
 
@@ -111,7 +146,10 @@ export const quickOnboardAndAssociateLineServerFn = createServerFn({ method: 'PO
 export const reassignReceiptWarehouseServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ReassignReceiptWarehouseSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'purchasing.receipt.create',
+      isMutation: true,
+    });
     return await getReceiveService().reassignReceiptWarehouse(ctx.companyId, data);
   });
 
@@ -121,7 +159,10 @@ export const reassignReceiptWarehouseServerFn = createServerFn({ method: 'POST' 
 export const checkSerialConflictsServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CheckSerialConflictsInputSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['purchasing.receipt.create', 'purchasing.receipt.view'],
+      isMutation: true,
+    });
     return await getReceiveService().checkSerialNumberConflicts(ctx.companyId, data.serialNumbers);
   });
 

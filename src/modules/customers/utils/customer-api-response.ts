@@ -2,6 +2,9 @@
  * BigInt & Decimal safe API response helpers for Customer Management routes.
  */
 
+import { sanitizeClientErrorMessage } from '@/lib/security/error-sanitizer';
+import { AuthGuardError } from '@/modules/auth/services/request-guard.server';
+
 export function serializeJsonSafe<T>(value: T): T {
   return JSON.parse(
     JSON.stringify(value, (_key, v) => {
@@ -14,22 +17,34 @@ export function serializeJsonSafe<T>(value: T): T {
   ) as T;
 }
 
+const NO_STORE_HEADERS = {
+  'Content-Type': 'application/json',
+  'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+};
+
 export function jsonOk(data: unknown, init?: ResponseInit): Response {
   return new Response(JSON.stringify(serializeJsonSafe(data)), {
     status: 200,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
     ...init,
+    headers: { ...NO_STORE_HEADERS, ...(init?.headers ?? {}) },
   });
 }
 
 export function jsonCreated(data: unknown): Response {
   return new Response(JSON.stringify(serializeJsonSafe(data)), {
     status: 201,
-    headers: { 'Content-Type': 'application/json' },
+    headers: NO_STORE_HEADERS,
   });
 }
 
 export function jsonError(err: unknown): Response {
+  if (err instanceof AuthGuardError) {
+    return new Response(
+      JSON.stringify({ error: err.message, code: err.code }),
+      { status: err.status, headers: NO_STORE_HEADERS }
+    );
+  }
+
   const errorObj = err as {
     status?: number;
     code?: string;
@@ -45,21 +60,21 @@ export function jsonError(err: unknown): Response {
   if (errorObj?.code === 'P2025' || errorObj?.code === 'NOT_FOUND') status = 404;
   if (errorObj?.code === 'WALKIN_PROTECTED' || errorObj?.code === 'INVALID_STATE') status = 400;
 
-  const message =
-    errorObj?.message || (err instanceof Error ? err.message : 'Internal server error');
+  const sanitized = sanitizeClientErrorMessage(err, 'Internal server error');
+  const message = sanitized.message;
 
   return new Response(
     JSON.stringify(
       serializeJsonSafe({
         error: message,
-        code: errorObj?.code ?? 'CUSTOMER_ERROR',
-        ...(errorObj?.issues ? { issues: errorObj.issues } : {}),
-        ...(errorObj?.details ? { details: errorObj.details } : {}),
+        code: sanitized.isInternalError ? 'INTERNAL_ERROR' : (errorObj?.code ?? 'CUSTOMER_ERROR'),
+        ...(errorObj?.issues && !sanitized.isInternalError ? { issues: errorObj.issues } : {}),
+        ...(errorObj?.details && !sanitized.isInternalError ? { details: errorObj.details } : {}),
       })
     ),
     {
       status,
-      headers: { 'Content-Type': 'application/json' },
+      headers: NO_STORE_HEADERS,
     }
   );
 }

@@ -7,6 +7,7 @@
 import { useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   ChevronLeft,
   Sliders,
@@ -37,6 +38,7 @@ function PricingPreviewPage() {
 }
 
 function PricingPreviewContent() {
+  const { t } = useTranslation('pricing')
   const [companyId] = useState('1')
   const [simulation, setSimulation] = useState<PricingSimulationResult | null>(null)
   const [isSimulating, setIsSimulating] = useState(false)
@@ -71,7 +73,7 @@ function PricingPreviewContent() {
       setSimulation(res)
     } catch (err: unknown) {
       setSimulationError(
-        err instanceof Error ? err.message : 'Pricing simulation failed.'
+        err instanceof Error ? err.message : t('routes.preview.errFailed')
       )
     } finally {
       setIsSimulating(false)
@@ -87,14 +89,14 @@ function PricingPreviewContent() {
             to="/products/price-lists"
             className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-1"
           >
-            <ChevronLeft className="h-3.5 w-3.5" /> Back to Price Lists
+            <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" /> {t('routes.preview.backToLists')}
           </Link>
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-primary" />
-            <h1 className="text-xl font-bold tracking-tight">Pricing Engine Simulator & Diagnostics</h1>
+            <h1 className="text-xl font-bold tracking-tight">{t('routes.preview.title')}</h1>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Test resolution behavior across multi-tier scopes and inspect version pricing diffs.
+            {t('routes.preview.subtitle')}
           </p>
         </div>
       </div>
@@ -102,10 +104,10 @@ function PricingPreviewContent() {
       <Tabs defaultValue="simulator" className="space-y-4">
         <TabsList className="grid w-full sm:w-[400px] grid-cols-2">
           <TabsTrigger value="simulator" className="text-xs gap-1.5">
-            <Sliders className="h-3.5 w-3.5" /> What-If Simulator
+            <Sliders className="h-3.5 w-3.5" /> {t('routes.preview.tabSimulator')}
           </TabsTrigger>
           <TabsTrigger value="diff" className="text-xs gap-1.5">
-            <GitCompare className="h-3.5 w-3.5" /> Version Comparison
+            <GitCompare className="h-3.5 w-3.5" /> {t('routes.preview.tabDiff')}
           </TabsTrigger>
         </TabsList>
 

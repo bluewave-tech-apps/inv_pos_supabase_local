@@ -8,6 +8,8 @@ import { prisma } from '@/lib/db/prisma';
 import { posCheckoutService } from '@/modules/pos/services/pos-checkout.service';
 import { posTerminalService } from '@/modules/pos/services/pos-terminal.service';
 import { StockPostingEngine } from '@/modules/stock-balance/services/stock-posting-engine.service';
+import { TaxManagementService } from '@/modules/taxes/services/tax-management.service';
+import { TaxResolutionService } from '@/modules/taxes/services/tax-resolution.service';
 
 describe('US2: POS Seamless Checkout & Unified SalesOrder Integration', () => {
   const stockEngine = new StockPostingEngine();
@@ -28,7 +30,9 @@ describe('US2: POS Seamless Checkout & Unified SalesOrder Integration', () => {
 
     const branchType = await prisma.branchType.findFirstOrThrow();
     const warehouseType = await prisma.warehouseType.findFirstOrThrow();
-    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow();
+    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow({
+      where: { code: 'ACTIVE' },
+    });
 
     const branch = await prisma.branch.create({
       data: {
@@ -107,6 +111,28 @@ describe('US2: POS Seamless Checkout & Unified SalesOrder Integration', () => {
         primarySku: `SKU-POS16-${suffix}`,
       },
     });
+    const tt = await prisma.taxType.findFirstOrThrow();
+    const tc = await prisma.taxCategory.findFirstOrThrow();
+    const vat10 = await TaxManagementService.createTax(
+      companyId,
+      {
+        code: `VAT10_P16_${suffix}`.slice(0, 40),
+        name: 'POS 10% Tax',
+        taxTypeId: tt.id,
+        taxCategoryId: tc.id,
+        calculationMethod: 'PERCENTAGE',
+        isCompound: false,
+        calculationSequence: 100,
+        initialRate: { rate: '10', effectiveFrom: '2026-01-01' },
+      },
+      cashierEmployeeId
+    );
+    await TaxResolutionService.saveProductTaxAssignments(
+      companyId,
+      prod.id.toString(),
+      { assignments: [{ taxId: vat10.id, priority: 10, isActive: true }] },
+      cashierEmployeeId
+    );
     const variant = await prisma.productVariant.create({
       data: {
         productId: prod.id,
@@ -161,6 +187,18 @@ describe('US2: POS Seamless Checkout & Unified SalesOrder Integration', () => {
       isActive: true,
     });
     terminalId = terminal.id;
+
+    await prisma.posSetting.create({
+      data: {
+        companyId,
+        scopeType: 'POS_TERMINAL',
+        posTerminalId: terminalId,
+        settingGroup: 'CHECKOUT',
+        settingKey: 'require_price_list',
+        settingValue: false,
+        updatedByEmployeeId: cashierEmployeeId,
+      },
+    });
 
     const session = await prisma.posSession.create({
       data: {

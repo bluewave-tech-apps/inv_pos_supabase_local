@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -30,6 +31,7 @@ export const OrderCancelModal: React.FC<OrderCancelModalProps> = ({
   orderNumber,
   onCancelled,
 }) => {
+  const { t } = useTranslation('sales');
   const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
 
@@ -39,7 +41,7 @@ export const OrderCancelModal: React.FC<OrderCancelModalProps> = ({
         data: { salesOrderId, reason },
       }),
     onSuccess: () => {
-      toast.success(`Sales Order ${orderNumber} cancelled and reservations released.`);
+      toast.success(t('orders.cancelModal.toastSuccess', { orderNumber }));
       setReason('');
       queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
       queryClient.invalidateQueries({ queryKey: ['sales-order', salesOrderId] });
@@ -47,7 +49,7 @@ export const OrderCancelModal: React.FC<OrderCancelModalProps> = ({
       onCancelled?.();
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to cancel sales order');
+      toast.error(err instanceof Error ? err.message : t('orders.cancelModal.toastError'));
     },
   });
 
@@ -57,32 +59,32 @@ export const OrderCancelModal: React.FC<OrderCancelModalProps> = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-rose-700">
             <Ban className="w-5 h-5" />
-            Cancel Sales Order ({orderNumber})
+            {t('orders.cancelModal.title', { orderNumber })}
           </DialogTitle>
           <DialogDescription>
-            Unfulfilled inventory reservations and pending fulfillment tasks will be released back to available stock. Dispatched shipments and posted invoices remain preserved.
+            {t('orders.cancelModal.description')}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2 py-2">
-          <Label htmlFor="order-cancel-reason">Mandatory Cancellation Reason</Label>
+          <Label htmlFor="order-cancel-reason">{t('orders.cancelModal.reasonLabel')}</Label>
           <Input
             id="order-cancel-reason"
-            placeholder="Minimum 5 characters explaining why this order is being cancelled..."
+            placeholder={t('orders.cancelModal.reasonPlaceholder')}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Keep Order
+            {t('orders.cancelModal.keepOrder')}
           </Button>
           <Button
             variant="destructive"
             onClick={() => mutation.mutate()}
             disabled={reason.trim().length < 5 || mutation.isPending}
           >
-            {mutation.isPending && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
-            Confirm Cancellation
+            {mutation.isPending && <Loader2 className="w-4 h-4 me-1.5 animate-spin" />}
+            {t('orders.cancelModal.confirmCancellation')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -12,7 +12,7 @@ import {
   createBusinessActivityServerFn,
   listCompanyActivitiesServerFn,
   assignCompanyActivityServerFn,
-  getCompanyProfileServerFn,
+  getActiveCompanyServerFn,
 } from '@/modules/organization/api/organization.server'
 
 export const Route = createFileRoute('/lookups/organization/business-activities')({
@@ -31,7 +31,7 @@ function BusinessActivitiesPage() {
   const { t } = useTranslation()
   const [data, setData] = useState<BusinessActivityRecord[]>([])
   const [companyActivities, setCompanyActivities] = useState<any[]>([])
-  const [companyId, setCompanyId] = useState<string>('1')
+  const [companyId, setCompanyId] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -47,13 +47,13 @@ function BusinessActivitiesPage() {
   const loadData = async () => {
     setIsLoading(true)
     try {
-      const company = await getCompanyProfileServerFn({ data: 'CORP-HQ-01' }).catch(() => null)
-      const cId = company?.id ? String(company.id) : '1'
+      const company = await getActiveCompanyServerFn().catch(() => null)
+      const cId = company?.id ? String(company.id) : null
       setCompanyId(cId)
 
       const [activities, compActs] = await Promise.all([
         listBusinessActivitiesServerFn({}),
-        listCompanyActivitiesServerFn({ data: cId }).catch(() => []),
+        cId ? listCompanyActivitiesServerFn({ data: cId }).catch(() => []) : Promise.resolve([]),
       ])
 
       setData(activities)
@@ -90,13 +90,14 @@ function BusinessActivitiesPage() {
       setIsDialogOpen(false)
       loadData()
     } catch (err: any) {
-      setFormError(err?.message || 'Failed to create business activity')
+      setFormError(err?.message || t('lookups.pages.businessActivities.errCreate'))
     } finally {
       setIsSubmitting(false)
     }
   }
 
   const handleMakePrimary = async (activityId: number) => {
+    if (!companyId) return
     try {
       await assignCompanyActivityServerFn({
         data: {
@@ -107,7 +108,7 @@ function BusinessActivitiesPage() {
       })
       loadData()
     } catch (err: any) {
-      alert(err?.message || 'Failed to set primary activity')
+      alert(err?.message || t('lookups.pages.businessActivities.errSetPrimary'))
     }
   }
 
@@ -130,7 +131,7 @@ function BusinessActivitiesPage() {
     {
       header: t('lookups.pages.businessActivities.descLabel'),
       accessorKey: 'description',
-      cell: (item) => item.description || <span className="text-slate-400">—</span>,
+      cell: (item) => item.description || <span className="text-muted-foreground">—</span>,
     },
     {
       header: t('lookups.pages.businessActivities.colEnterprise'),
@@ -146,7 +147,7 @@ function BusinessActivitiesPage() {
             size="sm"
             variant="ghost"
             onClick={() => handleMakePrimary(item.id)}
-            className="h-6 text-[10px] text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/20"
+            className="h-6 text-[10px] text-muted-foreground hover:text-primary-text hover:bg-amber-50 dark:hover:bg-amber-950/20"
           >
             {t('lookups.pages.businessActivities.setAsPrimary')}
           </Button>
@@ -201,12 +202,12 @@ function BusinessActivitiesPage() {
 
         <div className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.businessActivities.codeLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
-              placeholder="e.g. WHOLESALE_FOOD"
+              placeholder={t('lookups.pages.businessActivities.placeholderCode')}
               value={formData.code}
               onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
               required
@@ -215,12 +216,12 @@ function BusinessActivitiesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.businessActivities.nameLabel')} <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
-              placeholder="e.g. Wholesale of Food, Beverages and Tobacco"
+              placeholder={t('lookups.pages.businessActivities.placeholderName')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
@@ -229,12 +230,12 @@ function BusinessActivitiesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t('lookups.pages.businessActivities.descLabel')}
             </label>
             <Input
               type="text"
-              placeholder="Operational description or license terms..."
+              placeholder={t('lookups.pages.businessActivities.placeholderDesc')}
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               className="text-xs"
@@ -247,9 +248,9 @@ function BusinessActivitiesPage() {
               id="act-active"
               checked={formData.isActive}
               onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              className="rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
-            <label htmlFor="act-active" className="text-xs text-slate-700 dark:text-slate-300">
+            <label htmlFor="act-active" className="text-xs text-muted-foreground">
               {t('lookups.pages.businessActivities.activeLabel')}
             </label>
           </div>

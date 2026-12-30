@@ -10,6 +10,8 @@ import { posTerminalService } from '@/modules/pos/services/pos-terminal.service'
 import { posSalesService } from '@/modules/pos/services/pos-sales.service';
 import { customerService } from '@/modules/sales/services/customer.service';
 import { StockPostingEngine } from '@/modules/stock-balance/services/stock-posting-engine.service';
+import { TaxManagementService } from '@/modules/taxes/services/tax-management.service';
+import { TaxResolutionService } from '@/modules/taxes/services/tax-resolution.service';
 
 describe('US1: POS Checkout, Multi-Tender Settlement & Atomic Stock Deduction', () => {
   const stockEngine = new StockPostingEngine();
@@ -37,7 +39,9 @@ describe('US1: POS Checkout, Multi-Tender Settlement & Atomic Stock Deduction', 
 
     const branchType = await prisma.branchType.findFirstOrThrow();
     const warehouseType = await prisma.warehouseType.findFirstOrThrow();
-    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow();
+    const warehouseStatus = await prisma.warehouseStatus.findFirstOrThrow({
+      where: { code: 'ACTIVE' },
+    });
 
     const branch = await prisma.branch.create({
       data: {
@@ -108,6 +112,22 @@ describe('US1: POS Checkout, Multi-Tender Settlement & Atomic Stock Deduction', 
     pieceUomId = uom.id;
 
     const cat = await prisma.productCategory.findFirstOrThrow({ where: { companyId } });
+    const tt = await prisma.taxType.findFirstOrThrow();
+    const tc = await prisma.taxCategory.findFirstOrThrow();
+    const vat10 = await TaxManagementService.createTax(
+      companyId,
+      {
+        code: `VAT10_CHK_${suffix}`.slice(0, 40),
+        name: 'POS 10% Tax',
+        taxTypeId: tt.id,
+        taxCategoryId: tc.id,
+        calculationMethod: 'PERCENTAGE',
+        isCompound: false,
+        calculationSequence: 100,
+        initialRate: { rate: '10', effectiveFrom: '2026-01-01' },
+      },
+      cashierEmployeeId
+    );
 
     // Create 2 stockable items and seed 20 units each in warehouse
     const createTestItem = async (idx: number) => {
@@ -123,6 +143,14 @@ describe('US1: POS Checkout, Multi-Tender Settlement & Atomic Stock Deduction', 
           primarySku: `SKU-POS-${idx}-${suffix}`,
         },
       });
+      if (idx === 1) {
+        await TaxResolutionService.saveProductTaxAssignments(
+          companyId,
+          prod.id.toString(),
+          { assignments: [{ taxId: vat10.id, priority: 10, isActive: true }] },
+          cashierEmployeeId
+        );
+      }
       const variant = await prisma.productVariant.create({
         data: {
           productId: prod.id,
@@ -183,6 +211,18 @@ describe('US1: POS Checkout, Multi-Tender Settlement & Atomic Stock Deduction', 
       isActive: true,
     });
     terminalId = terminal.id;
+
+    await prisma.posSetting.create({
+      data: {
+        companyId,
+        scopeType: 'POS_TERMINAL',
+        posTerminalId: terminalId,
+        settingGroup: 'CHECKOUT',
+        settingKey: 'require_price_list',
+        settingValue: false,
+        updatedByEmployeeId: cashierEmployeeId,
+      },
+    });
 
     // Create an OPEN POS Session
     const session = await prisma.posSession.create({
@@ -407,7 +447,7 @@ describe('US1: POS Checkout, Multi-Tender Settlement & Atomic Stock Deduction', 
         idempotencyKey: `POS-CRD-CHK-${suffix}`,
         items: [
           {
-            inventoryItemId: item1Id.toString(),
+            inventoryItemId: item2Id.toString(),
             quantity: '2.0000',
             unitOfMeasureId: pieceUomId.toString(),
             unitPrice: '50.0000',

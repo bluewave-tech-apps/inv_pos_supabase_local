@@ -7,6 +7,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import { getSecurityAuditLogs } from '../services/audit.server'
 import type { SecurityAuditLogEntity } from '../types/rbac.types'
 
@@ -36,6 +37,9 @@ export interface SecurityDashboardMetrics {
  */
 export const getSecurityDashboardMetricsServerFn = createServerFn({ method: 'GET' })
   .handler(async (): Promise<SecurityDashboardMetrics> => {
+    await requireAuthenticatedContext({
+      requiredPermission: ['security.dashboard', 'security.overview.view'],
+    })
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
 
     const [
@@ -119,6 +123,9 @@ export const getSecurityAuditLogsServerFn = createServerFn({ method: 'GET' })
       .parse(data || {})
   )
   .handler(async ({ data }): Promise<{ logs: SecurityAuditLogEntity[]; total: number }> => {
+    await requireAuthenticatedContext({
+      requiredPermission: ['security.audit_logs.view', 'security.audit_logs'],
+    })
     return getSecurityAuditLogs({
       actorEmployeeId: data.actorEmployeeId,
       targetEmployeeId: data.targetEmployeeId,

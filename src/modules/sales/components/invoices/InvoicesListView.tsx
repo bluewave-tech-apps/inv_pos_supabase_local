@@ -22,8 +22,11 @@ import {
   Plus,
   CheckCircle2,
   FilePlus2,
+  AlertCircle,
 } from 'lucide-react';
 import { PermissionGate } from '@/modules/rbac/components/PermissionGate';
+import { formatLocaleCurrency } from '@/lib/i18n/format';
+import { translateSalesEnum } from '@/modules/sales/utils/sales-i18n';
 import {
   listSalesInvoicesGovServerFn,
   issueInvoiceServerFn,
@@ -31,7 +34,7 @@ import {
 import { InvoiceCreateModal } from './InvoiceCreateModal';
 
 export const InvoicesListView: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -39,7 +42,7 @@ export const InvoicesListView: React.FC = () => {
   const [paymentStatus, setPaymentStatus] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['sales-invoices', search, status, paymentStatus],
     queryFn: () =>
       listSalesInvoicesGovServerFn({
@@ -56,11 +59,13 @@ export const InvoicesListView: React.FC = () => {
   const issueMutation = useMutation({
     mutationFn: (invoiceId: string) => issueInvoiceServerFn({ data: { invoiceId } }),
     onSuccess: (res) => {
-      toast.success(`Invoice ${res.invoiceNumber} issued.`);
+      toast.success(
+        t('sales:invoices.list.toastIssued', { invoiceNumber: res.invoiceNumber })
+      );
       queryClient.invalidateQueries({ queryKey: ['sales-invoices'] });
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to issue invoice');
+      toast.error(err instanceof Error ? err.message : t('sales:invoices.list.toastIssueError'));
     },
   });
 
@@ -82,17 +87,17 @@ export const InvoicesListView: React.FC = () => {
         <div className="flex items-center gap-2">
           <PermissionGate permission="sales.invoices.create">
             <Button variant="outline" onClick={() => setCreateOpen(true)}>
-              <FilePlus2 className="w-4 h-4 mr-1.5" />
+              <FilePlus2 className="w-4 h-4 me-1.5" />
               {t('salesInvoices.allocateFromOrder')}
             </Button>
           </PermissionGate>
           <PermissionGate anyOf={['sales.orders.create', 'sales.order.create']}>
-            <Link to="/sales/orders/create">
-              <Button>
-                <Plus className="w-4 h-4 mr-1.5" />
+            <Button asChild>
+              <Link to="/sales/orders/create">
+                <Plus className="w-4 h-4 me-1.5" aria-hidden="true" />
                 {t('salesInvoices.newSalesOrder')}
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </PermissionGate>
         </div>
       </div>
@@ -100,35 +105,44 @@ export const InvoicesListView: React.FC = () => {
       <Card>
         <CardContent className="p-4 flex flex-col md:flex-row gap-3">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Search
+              className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
             <Input
+              type="search"
+              aria-label={t('salesInvoices.searchPlaceholder')}
               placeholder={t('salesInvoices.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
+              className="ps-9"
             />
           </div>
           <select
+            aria-label={t('salesInvoices.allLifecycleStatuses')}
             value={status}
             onChange={(e) => setStatus(e.target.value)}
-            className="h-9 rounded-md border bg-background px-3 text-xs"
+            className="h-9 rounded-md border border-input bg-background px-3 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="">{t('salesInvoices.allLifecycleStatuses')}</option>
-            <option value="DRAFT">Draft</option>
-            <option value="POSTED">Posted</option>
-            <option value="REVERSED">Reversed</option>
-            <option value="CANCELLED">Cancelled</option>
+            <option value="DRAFT">{translateSalesEnum(t, 'invoiceStatus', 'DRAFT')}</option>
+            <option value="POSTED">{translateSalesEnum(t, 'invoiceStatus', 'POSTED')}</option>
+            <option value="REVERSED">{translateSalesEnum(t, 'invoiceStatus', 'REVERSED')}</option>
+            <option value="CANCELLED">{translateSalesEnum(t, 'invoiceStatus', 'CANCELLED')}</option>
           </select>
           <select
+            aria-label={t('salesInvoices.allPaymentStatuses')}
             value={paymentStatus}
             onChange={(e) => setPaymentStatus(e.target.value)}
-            className="h-9 rounded-md border bg-background px-3 text-xs"
+            className="h-9 rounded-md border border-input bg-background px-3 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="">{t('salesInvoices.allPaymentStatuses')}</option>
-            <option value="PAID">Paid</option>
-            <option value="PARTIALLY_PAID">Partially Paid</option>
-            <option value="UNPAID">Unpaid</option>
-            <option value="REFUNDED">Refunded</option>
+            <option value="PAID">{translateSalesEnum(t, 'paymentStatus', 'PAID')}</option>
+            <option value="PARTIALLY_PAID">
+              {translateSalesEnum(t, 'paymentStatus', 'PARTIALLY_PAID')}
+            </option>
+            <option value="UNPAID">{translateSalesEnum(t, 'paymentStatus', 'UNPAID')}</option>
+            <option value="REFUNDED">{translateSalesEnum(t, 'paymentStatus', 'REFUNDED')}</option>
           </select>
         </CardContent>
       </Card>
@@ -143,13 +157,25 @@ export const InvoicesListView: React.FC = () => {
                 <TableHead>{t('salesInvoices.colCustomer')}</TableHead>
                 <TableHead>{t('salesInvoices.colStatus')}</TableHead>
                 <TableHead>{t('salesInvoices.colPayment')}</TableHead>
-                <TableHead className="text-right">{t('salesInvoices.colTotal')}</TableHead>
-                <TableHead className="text-right">{t('salesInvoices.colOutstanding')}</TableHead>
-                <TableHead className="text-right">{t('salesInvoices.colActions')}</TableHead>
+                <TableHead className="text-end">{t('salesInvoices.colTotal')}</TableHead>
+                <TableHead className="text-end">{t('salesInvoices.colOutstanding')}</TableHead>
+                <TableHead className="text-end">{t('salesInvoices.colActions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading ? (
+              {isError ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center py-8 text-destructive">
+                    <div className="inline-flex items-center gap-2" role="alert">
+                      <AlertCircle className="w-4 h-4" aria-hidden="true" />
+                      <span>{error instanceof Error ? error.message : t('common.loadFailed', 'Failed to load invoices')}</span>
+                      <Button type="button" variant="outline" size="sm" onClick={() => refetch()}>
+                        {t('common.refresh', 'Retry')}
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : isLoading ? (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                     {t('salesInvoices.loading')}
@@ -166,7 +192,10 @@ export const InvoicesListView: React.FC = () => {
                   <TableRow key={inv.id}>
                     <TableCell className="font-mono font-medium">{inv.invoiceNumber}</TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">
-                      {inv.salesOrderNumber || (inv.salesOrderId ? `SO #${inv.salesOrderId}` : '—')}
+                      {inv.salesOrderNumber ||
+                        (inv.salesOrderId
+                          ? t('sales:common.orderNumberPrefix', { id: inv.salesOrderId })
+                          : '—')}
                     </TableCell>
                     <TableCell>{inv.customerName}</TableCell>
                     <TableCell>
@@ -179,40 +208,42 @@ export const InvoicesListView: React.FC = () => {
                               : 'outline'
                         }
                       >
-                        {inv.status}
+                        {translateSalesEnum(t, 'invoiceStatus', inv.status)}
                       </Badge>
                     </TableCell>
                     <TableCell>
                       <Badge variant={inv.paymentStatus === 'PAID' ? 'default' : 'outline'}>
-                        {inv.paymentStatus}
+                        {translateSalesEnum(t, 'paymentStatus', inv.paymentStatus)}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right font-mono font-semibold">
-                      ${Number(inv.grandTotal).toFixed(2)}
+                    <TableCell className="text-end font-mono font-semibold">
+                      {formatLocaleCurrency(inv.grandTotal, 'EGP', i18n.language)}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-amber-600 font-medium">
-                      ${Number(inv.outstandingAmount).toFixed(2)}
+                    <TableCell className="text-end font-mono text-amber-600 font-medium">
+                      {formatLocaleCurrency(inv.outstandingAmount, 'EGP', i18n.language)}
                     </TableCell>
-                    <TableCell className="text-right space-x-1">
-                      {inv.status === 'DRAFT' && (
-                        <PermissionGate permission="sales.invoices.issue">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={issueMutation.isPending}
-                            onClick={() => issueMutation.mutate(inv.id)}
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-                            {t('salesInvoices.issueAction')}
-                          </Button>
-                        </PermissionGate>
-                      )}
-                      <Link to="/sales/invoices/$invoiceId" params={{ invoiceId: inv.id }}>
-                        <Button variant="ghost" size="sm">
-                          <Eye className="w-4 h-4 mr-1" />
-                          {t('salesInvoices.viewAction')}
+                    <TableCell className="text-end">
+                      <div className="inline-flex items-center gap-1">
+                        {inv.status === 'DRAFT' && (
+                          <PermissionGate permission="sales.invoices.issue">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={issueMutation.isPending}
+                              onClick={() => issueMutation.mutate(inv.id)}
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 me-1" />
+                              {t('salesInvoices.issueAction')}
+                            </Button>
+                          </PermissionGate>
+                        )}
+                        <Button asChild variant="ghost" size="sm">
+                          <Link to="/sales/invoices/$invoiceId" params={{ invoiceId: inv.id }}>
+                            <Eye className="w-4 h-4 me-1" aria-hidden="true" />
+                            {t('salesInvoices.viewAction')}
+                          </Link>
                         </Button>
-                      </Link>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))

@@ -11,6 +11,7 @@ import { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/db/prisma'
 import { PricingResolutionService } from '@/modules/pricing/services/pricing-resolution.service'
 import { PricingAuditService } from '@/modules/pricing/services/pricing-audit.service'
+import { priceChangeAuditService } from '@/modules/pricing/services/price-change-audit.service'
 import {
   calculateTransactionLine,
   calculateDocumentTotals,
@@ -22,6 +23,7 @@ export interface RepriceSalesOrderInput {
   salesOrderId: string
   reason: string
   authorizedByEmployeeId: string
+  preserveManualOverrides?: boolean
 }
 
 export interface RepriceSalesOrderResult {
@@ -77,18 +79,22 @@ export class SalesRepricingService {
 
     const oldGrandTotal = order.grandTotal.toString()
 
-    // Build bulk pricing resolution request
+    // Build bulk pricing resolution request with real channel & UOM
     const bulkReq: BulkPricingResolutionRequest = {
       companyId: order.companyId.toString(),
       customerId: order.customerId ? order.customerId.toString() : undefined,
       branchId: order.branchId.toString(),
+      salesChannelId: order.salesChannelId ?? undefined,
       lines: order.lines.map((l) => ({
         lineId: l.id.toString(),
         productId:
           l.inventoryItem?.productVariant?.productId?.toString() ||
           l.inventoryItemId.toString(),
-        productVariantId: l.inventoryItem?.productVariantId?.toString() ?? undefined,
-        unitOfMeasureId: '1',
+        variantId: l.inventoryItem?.productVariantId?.toString() ?? undefined,
+        unitOfMeasureId:
+          l.unitOfMeasureId?.toString() ??
+          l.inventoryItem?.stockUomId?.toString() ??
+          '1',
         quantity: l.orderedQuantity.toString(),
       })),
     }
@@ -113,9 +119,21 @@ export class SalesRepricingService {
 
       for (const line of order.lines) {
         const res = resMap.get(line.id.toString())
-        const newUnitPrice = res && res.status === 'RESOLVED'
-          ? new Decimal(res.finalUnitPrice)
-          : new Decimal(line.unitPrice.toString())
+        const isManualOverrideLine =
+          Boolean((line as any).priceOverrideStatus && (line as any).priceOverrideStatus !== 'NONE') ||
+          Boolean(
+            line.originalUnitPrice != null &&
+              new Decimal(line.originalUnitPrice.toString()).comparedTo(
+                new Decimal(line.unitPrice.toString())
+              ) !== 0
+          )
+        const shouldPreserveManual =
+          input.preserveManualOverrides === true && isManualOverrideLine
+
+        const newUnitPrice =
+          !shouldPreserveManual && res && res.status === 'RESOLVED'
+            ? new Decimal(res.finalUnitPrice)
+            : new Decimal(line.unitPrice.toString())
 
         const calc = calculateTransactionLine({
           quantity: line.orderedQuantity.toString(),
@@ -163,6 +181,7 @@ export class SalesRepricingService {
 
       // Update lines
       for (const nl of newLineCalcs) {
+        const origLine = order.lines.find((l) => l.id === nl.lineId)
         await tx.salesOrderLine.update({
           where: { id: nl.lineId },
           data: {
@@ -173,6 +192,21 @@ export class SalesRepricingService {
             originalUnitPrice: nl.basePrice ? new Prisma.Decimal(nl.basePrice.toFixed(4)) : null,
             pricingSnapshot: nl.pricingSnapshot,
           },
+        })
+        await priceChangeAuditService.recordEventInTx(tx, {
+          companyId: order.companyId,
+          eventType: 'PRICE_RECALCULATION',
+          actorEmployeeId: input.authorizedByEmployeeId,
+          salesChannelId: order.salesChannelId ?? null,
+          customerId: order.customerId,
+          productId: origLine?.inventoryItem?.productVariant?.productId ?? null,
+          productVariantId: origLine?.inventoryItem?.productVariantId ?? null,
+          salesOrderId: order.id,
+          salesOrderLineId: nl.lineId,
+          previousPrice: origLine?.unitPrice.toString() ?? null,
+          finalPrice: nl.unitPrice.toFixed(4),
+          priceListId: nl.priceListId,
+          overrideReason: input.reason,
         })
       }
 

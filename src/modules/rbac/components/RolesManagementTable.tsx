@@ -54,23 +54,23 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3 flex-1 flex-wrap">
           <div className="relative flex-1 min-w-[240px] max-w-md">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
               placeholder={t('security.matrix.searchPermissions')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
+              className="pl-9 border-border bg-card text-foreground placeholder:text-slate-500 focus:border-primary"
             />
           </div>
 
-          <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 p-0.5 rounded-lg text-xs">
+          <div className="flex items-center gap-1 bg-card border border-border p-0.5 rounded-lg text-xs">
             <button
               onClick={() => setTypeFilter('all')}
               className={`px-3 py-1 rounded font-medium transition-colors ${
                 typeFilter === 'all'
-                  ? 'bg-amber-500 text-slate-950 font-bold'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-primary text-primary-foreground font-bold'
+                  : 'text-muted-foreground hover:text-white'
               }`}
             >
               {t('common.table.all')} ({roles.length})
@@ -79,8 +79,8 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
               onClick={() => setTypeFilter('SYSTEM')}
               className={`px-3 py-1 rounded font-medium transition-colors ${
                 typeFilter === 'SYSTEM'
-                  ? 'bg-amber-500 text-slate-950 font-bold'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-primary text-primary-foreground font-bold'
+                  : 'text-muted-foreground hover:text-white'
               }`}
             >
               {t('security.roles.systemRole')} ({roles.filter((r) => r.roleType === 'SYSTEM').length})
@@ -89,8 +89,8 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
               onClick={() => setTypeFilter('BUSINESS')}
               className={`px-3 py-1 rounded font-medium transition-colors ${
                 typeFilter === 'BUSINESS'
-                  ? 'bg-amber-500 text-slate-950 font-bold'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-primary text-primary-foreground font-bold'
+                  : 'text-muted-foreground hover:text-white'
               }`}
             >
               {t('security.roles.customRole')} ({roles.filter((r) => r.roleType === 'BUSINESS').length})
@@ -99,7 +99,7 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
         </div>
 
         <Link to={'/settings/security/role-matrix' as any}>
-          <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5">
+          <Button className="bg-primary hover:bg-primary-hover text-primary-foreground font-semibold gap-1.5">
             <Shield className="h-4 w-4" />
             {t('security.permissionMatrixBtn')}
           </Button>
@@ -107,26 +107,26 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
       </div>
 
       {/* Table */}
-      <div className="rounded-lg border border-slate-800 bg-[#0f1420] overflow-hidden shadow-xl">
+      <div className="rounded-lg border border-border bg-card overflow-hidden shadow-xl">
         <Table>
-          <TableHeader className="bg-slate-900/80 border-b border-slate-800">
-            <TableRow className="border-slate-800 hover:bg-transparent">
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+          <TableHeader className="bg-card/80 border-b border-border">
+            <TableRow className="border-border hover:bg-transparent">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('security.roles.colRole')}
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('security.roles.colType')}
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('security.permissions.colDescription')}
               </TableHead>
-              <TableHead className="text-center text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('security.roles.colPermissions')}
               </TableHead>
-              <TableHead className="text-center text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('security.roles.colUsers')}
               </TableHead>
-              <TableHead className="text-right text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('common.actions.actions')}
               </TableHead>
             </TableRow>
@@ -134,7 +134,7 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
           <TableBody>
             {filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="h-28 text-center text-slate-500 text-xs">
+                <TableCell colSpan={6} className="h-28 text-center text-muted-foreground text-xs">
                   {t('security.roles.noRoles')}
                 </TableCell>
               </TableRow>
@@ -142,7 +142,7 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
               filtered.map((r) => (
                 <TableRow
                   key={r.id}
-                  className="border-slate-800/60 hover:bg-slate-900/50 transition-colors"
+                  className="border-border/60 hover:bg-secondary/80 transition-colors"
                 >
                   <TableCell className="py-3">
                     <div className="flex items-center gap-2.5">
@@ -151,7 +151,7 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-white text-sm">{r.name}</span>
+                          <span className="font-bold text-foreground text-sm">{r.name}</span>
                           {r.isSystemProtected && (
                             <span className="flex items-center gap-0.5 rounded bg-red-500/10 border border-red-500/20 px-1 py-0.2 text-[9px] text-red-400 font-bold">
                               <Lock className="h-2.5 w-2.5" />
@@ -176,19 +176,19 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
                     </span>
                   </TableCell>
 
-                  <TableCell className="text-xs text-slate-400 max-w-sm truncate">
+                  <TableCell className="text-xs text-muted-foreground max-w-sm truncate">
                     {r.description || '—'}
                   </TableCell>
 
-                  <TableCell className="text-center font-mono text-xs text-white">
-                    <span className="rounded bg-slate-800 px-2 py-0.5 border border-slate-700">
+                  <TableCell className="text-center font-mono text-xs text-foreground">
+                    <span className="rounded bg-secondary px-2 py-0.5 border border-border">
                       {r.permissions?.length || 0}
                     </span>
                   </TableCell>
 
-                  <TableCell className="text-center font-mono text-xs text-white">
-                    <span className="flex items-center justify-center gap-1 text-slate-300">
-                      <Users className="h-3 w-3 text-slate-500" />
+                  <TableCell className="text-center font-mono text-xs text-foreground">
+                    <span className="flex items-center justify-center gap-1 text-foreground/85">
+                      <Users className="h-3 w-3 text-muted-foreground" />
                       {r.userCount || 0}
                     </span>
                   </TableCell>
@@ -200,7 +200,7 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
                           variant="ghost"
                           size="sm"
                           onClick={() => onDuplicate(r)}
-                          className="h-8 text-xs text-slate-400 hover:text-white"
+                          className="h-8 text-xs text-muted-foreground hover:text-white"
                           title="Clone Role"
                         >
                           <Copy className="h-3.5 w-3.5" />
@@ -211,7 +211,7 @@ export function RolesManagementTable({ roles, onDuplicate }: RolesManagementTabl
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-8 text-xs text-slate-300 hover:text-white hover:bg-slate-800"
+                          className="h-8 text-xs text-foreground/85 hover:text-white hover:bg-secondary/80"
                         >
                           Details
                           <ChevronRight className="ml-1 h-3.5 w-3.5" />

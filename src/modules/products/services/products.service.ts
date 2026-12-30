@@ -1,6 +1,9 @@
 import { prisma } from '@/lib/db/prisma'
 import type { CreateProductInput, UpdateProductInput, ProductFilter } from '../schemas/product.schema'
 import type { ProductDetailDto, ProductSummaryDto } from '../types/products.types'
+import { mapProductImageDto } from './product-images.service'
+import { TaxValidationService } from '@/modules/taxes/services/tax-validation.service'
+import { TaxAuditService } from '@/modules/taxes/services/tax-audit.service'
 
 export class SkuCollisionError extends Error {
   constructor(sku: string, reason = 'already in use or previously retired') {
@@ -118,6 +121,14 @@ export class ProductsService {
       throw new Error(`Base Unit of Measure ID ${input.baseUomId} not found or inactive`)
     }
 
+    if (input.defaultTaxId) {
+      await TaxValidationService.assertTaxBelongsToCompany(
+        prisma,
+        companyId,
+        BigInt(input.defaultTaxId),
+      )
+    }
+
     // 4. Verify SKU uniqueness
     await this.assertSkuAvailable(companyId, input.primarySku)
 
@@ -185,6 +196,27 @@ export class ProductsService {
         },
       })
 
+      if (product.defaultTaxId) {
+        await tx.productTax.create({
+          data: {
+            companyId,
+            productId: product.id,
+            taxId: product.defaultTaxId,
+            priority: 1,
+            isActive: true,
+            createdByEmployeeId: employeeId,
+          },
+        })
+        await TaxAuditService.record(tx, {
+          companyId,
+          actorEmployeeId: employeeId,
+          action: 'ASSIGNMENT_UPDATE',
+          entityType: 'PRODUCT_TAX',
+          entityId: product.id.toString(),
+          afterState: [{ taxId: product.defaultTaxId.toString(), priority: 1, isActive: true }],
+        })
+      }
+
       // Insert configured attributes if provided
       if (input.configuredAttributes && input.configuredAttributes.length > 0) {
         for (const [idx, ca] of input.configuredAttributes.entries()) {
@@ -222,6 +254,9 @@ export class ProductsService {
             },
             storageCondition: { select: { name: true } },
             createdByEmployee: { select: { firstName: true, lastName: true } },
+            images: {
+              orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+            },
             configuredAttributes: {
               orderBy: { sortOrder: 'asc' },
               include: {
@@ -324,6 +359,42 @@ export class ProductsService {
         }
       }
 
+      if (input.defaultTaxId !== undefined) {
+        if (input.defaultTaxId) {
+          await TaxValidationService.assertTaxBelongsToCompany(
+            tx,
+            companyId,
+            BigInt(input.defaultTaxId),
+          )
+        }
+        const existingCount = await tx.productTax.count({ where: { productId } })
+        if (existingCount <= 1) {
+          await tx.productTax.deleteMany({ where: { productId } })
+          if (input.defaultTaxId) {
+            await tx.productTax.create({
+              data: {
+                companyId,
+                productId,
+                taxId: BigInt(input.defaultTaxId),
+                priority: 1,
+                isActive: true,
+                createdByEmployeeId: employeeId,
+              },
+            })
+          }
+          await TaxAuditService.record(tx, {
+            companyId,
+            actorEmployeeId: employeeId,
+            action: 'ASSIGNMENT_UPDATE',
+            entityType: 'PRODUCT_TAX',
+            entityId: productId.toString(),
+            afterState: input.defaultTaxId
+              ? [{ taxId: input.defaultTaxId, priority: 1, isActive: true }]
+              : [],
+          })
+        }
+      }
+
       return tx.product.update({
         where: { id: productId },
         data: {
@@ -365,6 +436,9 @@ export class ProductsService {
           },
           storageCondition: { select: { name: true } },
           createdByEmployee: { select: { firstName: true, lastName: true } },
+          images: {
+            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+          },
           configuredAttributes: {
             orderBy: { sortOrder: 'asc' },
             include: {
@@ -411,6 +485,9 @@ export class ProductsService {
         },
         storageCondition: { select: { name: true } },
         createdByEmployee: { select: { firstName: true, lastName: true } },
+        images: {
+          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        },
         configuredAttributes: {
           orderBy: { sortOrder: 'asc' },
           include: {
@@ -497,34 +574,51 @@ export class ProductsService {
           brand: { select: { name: true } },
           baseUom: { select: { name: true, code: true } },
           _count: {
-            select: { variants: { where: { deletedAt: null } } },
+            select: {
+              variants: { where: { deletedAt: null } },
+              images: true,
+            },
           },
         },
       }),
     ])
 
-    const data: ProductSummaryDto[] = items.map((p) => ({
-      id: p.id.toString(),
-      companyId: p.companyId.toString(),
-      productCode: p.productCode,
-      name: p.name,
-      nameAr: p.nameAr,
-      categoryId: p.categoryId.toString(),
-      categoryName: p.category.name,
-      brandId: p.brandId?.toString() || null,
-      brandName: p.brand?.name || null,
-      productType: p.productType,
-      status: p.status,
-      hasVariants: p.hasVariants,
-      baseUomId: p.baseUomId.toString(),
-      baseUomCode: p.baseUom.code,
-      baseUomName: p.baseUom.name,
-      primarySku: p.primarySku,
-      imageUrl: p.imageUrl,
-      variantCount: p._count.variants,
-      createdAt: p.createdAt.toISOString(),
-      updatedAt: p.updatedAt.toISOString(),
-    }))
+    const data: ProductSummaryDto[] = items.map((p) => {
+      const galleryUrls = p.galleryUrls || []
+      const imageCount =
+        p._count.images > 0
+          ? p._count.images
+          : galleryUrls.length > 0
+            ? galleryUrls.length
+            : p.imageUrl
+              ? 1
+              : 0
+
+      return {
+        id: p.id.toString(),
+        companyId: p.companyId.toString(),
+        productCode: p.productCode,
+        name: p.name,
+        nameAr: p.nameAr,
+        categoryId: p.categoryId.toString(),
+        categoryName: p.category.name,
+        brandId: p.brandId?.toString() || null,
+        brandName: p.brand?.name || null,
+        productType: p.productType,
+        status: p.status,
+        hasVariants: p.hasVariants,
+        baseUomId: p.baseUomId.toString(),
+        baseUomCode: p.baseUom.code,
+        baseUomName: p.baseUom.name,
+        primarySku: p.primarySku,
+        imageUrl: p.imageUrl,
+        galleryUrls,
+        imageCount,
+        variantCount: p._count.variants,
+        createdAt: p.createdAt.toISOString(),
+        updatedAt: p.updatedAt.toISOString(),
+      }
+    })
 
     return {
       data,
@@ -571,6 +665,12 @@ export class ProductsService {
       primarySku: product.primarySku,
       imageUrl: product.imageUrl,
       galleryUrls: product.galleryUrls || [],
+      imageCount: Array.isArray(product.images)
+        ? product.images.length
+        : product.galleryUrls?.length || (product.imageUrl ? 1 : 0),
+      images: Array.isArray(product.images)
+        ? product.images.map(mapProductImageDto)
+        : [],
       createdByEmployeeId: product.createdByEmployeeId?.toString() || null,
       createdByName: product.createdByEmployee
         ? `${product.createdByEmployee.firstName} ${product.createdByEmployee.lastName}`

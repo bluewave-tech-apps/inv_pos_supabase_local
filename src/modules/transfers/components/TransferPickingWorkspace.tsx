@@ -113,7 +113,7 @@ export const TransferPickingWorkspace: React.FC<TransferPickingWorkspaceProps> =
             <h2 className="text-lg font-semibold text-slate-900">
               Warehouse Picking Workspace • {transferNumber}
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               Picking Slip: {pickingNumber || 'Unassigned'} • Progress: {getCompletionPercentage()}%
             </p>
           </div>
@@ -159,7 +159,7 @@ export const TransferPickingWorkspace: React.FC<TransferPickingWorkspaceProps> =
       {/* Picking Lines */}
       <div className="space-y-4">
         {items.length === 0 ? (
-          <div className="rounded-lg border border-slate-200 p-8 text-center text-xs text-slate-400">
+          <div className="rounded-lg border border-slate-200 p-8 text-center text-xs text-muted-foreground">
             No active picking items loaded for this transfer.
           </div>
         ) : (
@@ -173,11 +173,11 @@ export const TransferPickingWorkspace: React.FC<TransferPickingWorkspaceProps> =
                   <span className="font-mono text-sm font-bold text-slate-900">
                     {line.inventoryCode}
                   </span>
-                  <span className="ml-2 text-xs text-slate-500">({line.sku})</span>
+                  <span className="ml-2 text-xs text-muted-foreground">({line.sku})</span>
                 </div>
                 <div className="flex items-center gap-4 text-xs text-slate-600">
                   <span className="inline-flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                    <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
                     Bin: {line.locationCode || 'Default Storage'}
                   </span>
                   {line.batchNumber && (
@@ -223,7 +223,7 @@ export const TransferPickingWorkspace: React.FC<TransferPickingWorkspaceProps> =
               {line.isSerialTracked && (
                 <div className="border-t border-slate-100 pt-3">
                   <div className="flex items-center gap-2">
-                    <Hash className="h-3.5 w-3.5 text-slate-400" />
+                    <Hash className="h-3.5 w-3.5 text-muted-foreground" />
                     <input
                       type="text"
                       placeholder="Scan serial number..."
@@ -248,7 +248,7 @@ export const TransferPickingWorkspace: React.FC<TransferPickingWorkspaceProps> =
                           }));
                         }
                       }}
-                      className="rounded bg-slate-800 px-2.5 py-1 text-xs font-medium text-white"
+                      className="rounded bg-secondary px-2.5 py-1 text-xs font-medium text-foreground"
                     >
                       Add Serial
                     </button>

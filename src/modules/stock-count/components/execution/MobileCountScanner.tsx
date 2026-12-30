@@ -90,6 +90,8 @@ export const MobileCountScanner: React.FC<MobileCountScannerProps> = ({
     }
   };
 
+  const lastCameraScanRef = useRef<{ code: string; ts: number }>({ code: '', ts: 0 });
+
   // Start camera video stream
   useEffect(() => {
     if (cameraActive && videoRef.current) {
@@ -97,23 +99,47 @@ export const MobileCountScanner: React.FC<MobileCountScannerProps> = ({
       codeReaderRef.current = codeReader;
 
       let controls: any = null;
+      let cancelled = false;
       codeReader
-        .decodeFromVideoDevice(undefined, videoRef.current, (result, err) => {
+        .decodeFromVideoDevice(undefined, videoRef.current, (result) => {
           if (result) {
-            const scannedText = result.getText();
-            handleBarcodeSubmit(scannedText);
+            const scannedText = result.getText()?.trim();
+            const now = Date.now();
+            if (
+              scannedText &&
+              (scannedText !== lastCameraScanRef.current.code ||
+                now - lastCameraScanRef.current.ts > 1500)
+            ) {
+              lastCameraScanRef.current = { code: scannedText, ts: now };
+              handleBarcodeSubmit(scannedText);
+            }
           }
         })
         .then((c) => {
+          if (cancelled) {
+            c?.stop?.();
+            return;
+          }
           controls = c;
         })
-        .catch((err) => {
-          setErrorMsg('Camera access denied or camera not found.');
-          setCameraActive(false);
+        .catch(() => {
+          if (!cancelled) {
+            setErrorMsg('Camera access denied or camera not found.');
+            setCameraActive(false);
+          }
         });
 
       return () => {
+        cancelled = true;
         if (controls) controls.stop();
+        const videoEl = videoRef.current;
+        const stream = videoEl?.srcObject as MediaStream | null | undefined;
+        if (stream && typeof stream.getTracks === 'function') {
+          stream.getTracks().forEach((track) => track.stop());
+        }
+        if (videoEl) {
+          videoEl.srcObject = null;
+        }
         (codeReader as any)?.reset?.();
       };
     } else if (codeReaderRef.current) {

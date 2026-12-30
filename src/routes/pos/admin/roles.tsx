@@ -2,7 +2,9 @@ import React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Shield } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { getPosRolesMatrixServerFn } from '@/modules/pos/api/pos-employees.api'
@@ -12,8 +14,8 @@ import { PosRoleMatrixView } from '@/modules/pos/components/admin/PosRoleMatrixV
 export const Route = createFileRoute('/pos/admin/roles')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'POS Roles & Permission Matrix',
-      description: 'Inspect the 7 POS role templates and their granular permission mappings.',
+      title: i18n.t('pos:adminSeo.rolesTitle'),
+      description: i18n.t('pos:adminSeo.rolesDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -23,6 +25,7 @@ export const Route = createFileRoute('/pos/admin/roles')({
 })
 
 function PosRolesAdminPage() {
+  const { t } = useTranslation('pos')
   const { data, isLoading } = useQuery({
     queryKey: ['pos-roles-matrix'],
     queryFn: () => getPosRolesMatrixServerFn(),
@@ -35,17 +38,17 @@ function PosRolesAdminPage() {
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos/admin/terminals">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                POS Terminals
+                <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+                {t('adminRoutes.common.posTerminals')}
               </Link>
             </Button>
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold">
                 <Shield className="h-5 w-5 text-amber-400" />
-                POS Roles &amp; Permissions Matrix
+                {t('adminRoutes.roles.title')}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Role-based permissions paired with branch, store, terminal, and warehouse ABAC rules.
+                {t('adminRoutes.roles.subtitle')}
               </p>
             </div>
           </div>
@@ -53,7 +56,7 @@ function PosRolesAdminPage() {
 
         {isLoading || !data ? (
           <div className="rounded-lg border border-border p-10 text-center text-sm text-muted-foreground">
-            Loading POS roles and permission catalog...
+            {t('adminRoutes.roles.loading')}
           </div>
         ) : (
           <PosRoleMatrixView roles={data.roles} permissions={data.permissions} />

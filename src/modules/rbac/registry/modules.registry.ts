@@ -180,12 +180,12 @@ export const STANDARD_MODULES: RegisteredModule[] = [
   {
     id: 17,
     key: 'taxes',
-    name: 'Taxes & Jurisdictions',
-    description: 'Tax jurisdictions, categories, VAT/sales tax rates, and tax exemptions',
+    name: 'Tax Management',
+    description: 'Centralized tax definitions, effective rates, groups, rules, exemptions, and tax reports',
     icon: 'Percent',
-    routePrefix: '/lookups',
+    routePrefix: '/taxes',
     displayOrder: 170,
-    isNavVisible: false,
+    isNavVisible: true,
   },
   {
     id: 18,

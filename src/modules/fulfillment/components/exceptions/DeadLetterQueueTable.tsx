@@ -6,6 +6,8 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { formatLocaleDateTime } from '@/lib/i18n/format';
 import {
   Table,
   TableBody,
@@ -33,6 +35,8 @@ export const DeadLetterQueueTable: React.FC<DeadLetterQueueTableProps> = ({
   onRetryEvent,
   onRefresh,
 }) => {
+  const { t, i18n } = useTranslation('fulfillment');
+
   return (
     <Card className="shadow-sm border-destructive/20">
       <CardHeader>
@@ -40,48 +44,54 @@ export const DeadLetterQueueTable: React.FC<DeadLetterQueueTableProps> = ({
           <div>
             <CardTitle className="text-base flex items-center gap-2 text-destructive">
               <ShieldAlert className="w-5 h-5" />
-              Dead-Letter Event Monitoring Queue
+              {t('components.dlqTable.title')}
             </CardTitle>
             <CardDescription className="text-xs">
-              Asynchronous integration webhooks and background events requiring manual investigation or re-queuing
+              {t('components.dlqTable.description')}
             </CardDescription>
           </div>
           {onRefresh && (
             <Button variant="outline" size="sm" onClick={onRefresh} className="h-8 text-xs">
-              Refresh Queue
+              {t('components.dlqTable.refreshBtn')}
             </Button>
           )}
         </div>
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <div className="p-8 text-center text-xs text-muted-foreground">Loading queue...</div>
+          <div className="p-8 text-center text-xs text-muted-foreground">
+            {t('components.dlqTable.loading')}
+          </div>
         ) : events.length === 0 ? (
           <div className="p-6 text-center text-xs text-muted-foreground border rounded-lg border-dashed">
             <CheckCircle2 className="w-6 h-6 text-emerald-500 mx-auto mb-1.5" />
-            No poisoned or dead-letter events. All asynchronous deliveries processed cleanly!
+            {t('components.dlqTable.empty')}
           </div>
         ) : (
           <div className="rounded-md border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Event ID</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="w-1/2">Failure Reason</TableHead>
-                  <TableHead>Received At</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead>{t('components.dlqTable.columns.eventId')}</TableHead>
+                  <TableHead>{t('components.dlqTable.columns.type')}</TableHead>
+                  <TableHead>{t('components.dlqTable.columns.status')}</TableHead>
+                  <TableHead className="w-1/2">
+                    {t('components.dlqTable.columns.failureReason')}
+                  </TableHead>
+                  <TableHead>{t('components.dlqTable.columns.receivedAt')}</TableHead>
+                  <TableHead className="text-end">
+                    {t('components.dlqTable.columns.action')}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {events.map((event) => (
                   <TableRow key={event.id} className="hover:bg-muted/50">
-                    <TableCell className="font-mono text-xs font-semibold">
+                    <TableCell className="font-mono text-xs font-semibold" dir="ltr">
                       {event.externalEventId}
                     </TableCell>
                     <TableCell className="text-xs">
-                      <Badge variant="outline" className="text-[10px]">
+                      <Badge variant="outline" className="text-[10px]" dir="ltr">
                         {event.eventType}
                       </Badge>
                     </TableCell>
@@ -90,13 +100,13 @@ export const DeadLetterQueueTable: React.FC<DeadLetterQueueTableProps> = ({
                         {event.status}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-xs text-destructive font-mono text-[11px]">
-                      {event.processingError || 'Unknown processing failure'}
+                    <TableCell className="text-xs text-destructive font-mono text-[11px]" dir="ltr">
+                      {event.processingError || t('components.dlqTable.unknownFailure')}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
-                      {new Date(event.receivedAt).toLocaleString()}
+                      {formatLocaleDateTime(event.receivedAt, i18n.language)}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       {onRetryEvent && (
                         <Button
                           size="sm"
@@ -104,7 +114,8 @@ export const DeadLetterQueueTable: React.FC<DeadLetterQueueTableProps> = ({
                           onClick={() => onRetryEvent(event.id)}
                           className="h-7 text-xs"
                         >
-                          <RotateCcw className="w-3 h-3 mr-1" /> Retry
+                          <RotateCcw className="w-3 h-3 me-1" />{' '}
+                          {t('components.dlqTable.retryBtn')}
                         </Button>
                       )}
                     </TableCell>

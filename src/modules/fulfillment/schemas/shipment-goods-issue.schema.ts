@@ -53,6 +53,7 @@ export const CreateShipmentSchema = z.object({
   assignedDriverEmployeeId: z.string().optional(),
   deliveryFee: z.number().min(0).default(0),
   addressSnapshot: AddressSnapshotSchema,
+  fleetbaseDropoffPlaceId: z.string().optional().nullable(),
   packageIds: z.array(z.string()).optional(),
   notes: z.string().optional(),
 });

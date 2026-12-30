@@ -4,8 +4,9 @@
  * @module modules/purchasing/components/orders/PurchaseOrderLineItemsTable
  */
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   Table,
   TableBody,
@@ -19,7 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { VirtualCombobox, type VirtualComboboxOption } from '@/components/ui/virtual-combobox';
-import { Trash2, Plus, ShieldCheck, Tag, Sparkles, Scale, Layers } from 'lucide-react';
+import { Trash2, Plus, Pencil, ShieldCheck, Tag, Sparkles, Scale, Layers } from 'lucide-react';
 import type { DraftPOLine } from '../../stores/purchase-order.store';
 import {
   listPurchasingProductsServerFn,
@@ -33,6 +34,7 @@ interface PurchaseOrderLineItemsTableProps {
   supplierId?: string;
   orderDate?: string;
   onAddLine?: (line: Omit<DraftPOLine, 'lineNumber'>) => void;
+  onUpdateLine?: (index: number, line: Partial<DraftPOLine>) => void;
   onRemoveLine?: (index: number) => void;
   isReadOnly?: boolean;
   currencyCode?: string;
@@ -43,12 +45,16 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
   supplierId,
   orderDate,
   onAddLine,
+  onUpdateLine,
   onRemoveLine,
   isReadOnly = false,
   currencyCode = 'EGP',
 }) => {
-  // Modal / form state for adding a line
+  const { t } = useTranslation('purchasing');
+  // Modal / form state for adding or editing a line
   const [showAddForm, setShowAddForm] = useState(false);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const skipContractPriceRef = useRef(false);
   const [productId, setProductId] = useState('');
   const [productName, setProductName] = useState('');
   const [variantId, setVariantId] = useState('');
@@ -112,8 +118,11 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
     enabled: !!supplierId && !!productId && !!purchaseUomId,
   });
 
-  // Automatically apply contracted supplier price when available
+  // Automatically apply contracted supplier price when available (unless hydrating an existing edited line)
   useEffect(() => {
+    if (skipContractPriceRef.current) {
+      return;
+    }
     if (contractPrice?.unitPrice) {
       setUnitPrice(contractPrice.unitPrice);
       setHasContractPrice(true);
@@ -122,17 +131,27 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
     }
   }, [contractPrice]);
 
+  // Sync custom conversion flag once UOM data finishes loading for an edited line
+  useEffect(() => {
+    if (editingIndex === null || !uomData || !purchaseUomId) return;
+    const isBase = uomData.baseUom?.id === purchaseUomId;
+    const isConfigured = uomData.conversions?.some((c) => c.toUomId === purchaseUomId);
+    setIsConversionCustom(!isBase && !isConfigured);
+  }, [editingIndex, uomData, purchaseUomId]);
+
   // Format Products for VirtualCombobox
   const productOptions: VirtualComboboxOption[] = useMemo(() => {
     return products.map((p) => ({
       value: p.id,
       label: `[${p.productCode}] ${p.name}`,
       code: p.productCode,
-      subLabel: `SKU: ${p.primarySku} • Cat: ${p.categoryName}`,
-      badge: p.hasVariants ? `${p.variantCount} Variants` : 'Single Item',
+      subLabel: t('orders.skuCatSub', { sku: p.primarySku, category: p.categoryName }),
+      badge: p.hasVariants
+        ? t('orders.variantsCount', { count: p.variantCount })
+        : t('orders.singleItem'),
       keywords: [p.productCode, p.name, p.primarySku, p.categoryName],
     }));
-  }, [products]);
+  }, [products, t]);
 
   // Format Variants for VirtualCombobox
   const variantOptions: VirtualComboboxOption[] = useMemo(() => {
@@ -158,8 +177,8 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
         value: uomData.baseUom.id,
         label: `${uomData.baseUom.name} (${uomData.baseUom.code})`,
         code: uomData.baseUom.code,
-        subLabel: 'Product Base Inventory Unit (1:1 Ratio)',
-        badge: 'Base Unit',
+        subLabel: t('orders.baseInventoryUnitRatio'),
+        badge: t('orders.baseUnitBadge'),
         keywords: [uomData.baseUom.name, uomData.baseUom.code, 'base'],
       });
     }
@@ -173,8 +192,11 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
           value: conv.toUomId,
           label: `${conv.toUomName} (${conv.toUomCode})`,
           code: conv.toUomCode,
-          subLabel: `Configured Conversion: 1 ${conv.toUomName} = ${conv.conversionFactor} Base Units`,
-          badge: `Factor: x${Number(conv.conversionFactor)}`,
+          subLabel: t('orders.configuredConversionSub', {
+            uom: conv.toUomName,
+            factor: conv.conversionFactor,
+          }),
+          badge: t('orders.factorBadge', { factor: Number(conv.conversionFactor) }),
           keywords: [conv.toUomName, conv.toUomCode, 'conversion'],
         });
       });
@@ -190,18 +212,19 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
           value: u.id,
           label: `${u.name} (${u.code})`,
           code: u.code,
-          subLabel: `Category: ${u.categoryName} • Custom Conversion`,
-          badge: 'Standard UOM',
+          subLabel: t('orders.customConversionSub', { category: u.categoryName }),
+          badge: t('orders.standardUomBadge'),
           keywords: [u.name, u.code, u.categoryName],
         });
       });
     }
 
     return options;
-  }, [uomData]);
+  }, [uomData, t]);
 
   // Handle Product Selection
   const handleProductChange = (newProductId: string) => {
+    skipContractPriceRef.current = false;
     setProductId(newProductId);
     setVariantId('');
     setVariantName('');
@@ -233,6 +256,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
 
   // Handle Variant Selection
   const handleVariantChange = (newVariantId: string) => {
+    skipContractPriceRef.current = false;
     setVariantId(newVariantId);
     const variant = variants.find((v) => v.id === newVariantId);
     if (variant) {
@@ -242,7 +266,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
       setInventoryCode(variant.inventoryCode ?? null);
       if (variant.baseUomId) {
         setPurchaseUomId(variant.baseUomId);
-        setUomName(variant.baseUomName || 'Base');
+        setUomName(variant.baseUomName || t('common.base'));
         setConversionFactor('1.000000');
       }
     } else {
@@ -255,6 +279,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
 
   // Handle UOM Selection & Conversion Factor Calculation
   const handleUomChange = (newUomId: string) => {
+    skipContractPriceRef.current = false;
     setPurchaseUomId(newUomId);
     if (!uomData || !newUomId) return;
 
@@ -291,37 +316,9 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
     return (qty * factor).toFixed(2);
   }, [orderedQuantity, conversionFactor]);
 
-  // Form Submit
-  const handleAddLineSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!productId || !purchaseUomId || Number(orderedQuantity) <= 0) return;
-
-    const fullDescription = variantName
-      ? `${productName} (${variantName})`
-      : productName;
-
-    if (onAddLine) {
-      onAddLine({
-        productId,
-        productName: fullDescription,
-        variantId: variantId || null,
-        inventoryItemId: inventoryItemId || null,
-        inventoryCode: inventoryCode || null,
-        sku,
-        purchaseUomId,
-        uomName: uomName || 'Unit',
-        conversionFactor,
-        orderedQuantity,
-        unitPrice,
-        discountType,
-        discountValue,
-        taxRatePercent,
-        isInspectionRequired,
-        notes,
-      });
-    }
-
-    // Reset Form
+  const resetLineForm = () => {
+    skipContractPriceRef.current = false;
+    setEditingIndex(null);
     setProductId('');
     setProductName('');
     setVariantId('');
@@ -338,18 +335,86 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
     setHasContractPrice(false);
     setDiscountType(null);
     setDiscountValue('0.0000');
+    setTaxRatePercent('14.0000');
     setIsInspectionRequired(false);
     setNotes('');
     setShowAddForm(false);
+  };
+
+  const handleStartEditLine = (index: number) => {
+    const target = lines[index];
+    if (!target) return;
+    skipContractPriceRef.current = true;
+    setEditingIndex(index);
+    setProductId(target.productId);
+    setProductName(target.productName || '');
+    setVariantId(target.variantId || '');
+    setVariantName(target.variantName || '');
+    setInventoryItemId(target.inventoryItemId ?? null);
+    setInventoryCode(target.inventoryCode ?? null);
+    setSku(target.sku || '');
+    setPurchaseUomId(target.purchaseUomId);
+    setUomName(target.uomName || '');
+    setConversionFactor(target.conversionFactor || '1.000000');
+    setIsConversionCustom(false);
+    setOrderedQuantity(target.orderedQuantity || '1.0000');
+    setUnitPrice(target.unitPrice || '0.0000');
+    setHasContractPrice(false);
+    setDiscountType((target.discountType as 'PERCENTAGE' | 'FIXED_AMOUNT' | null) ?? null);
+    setDiscountValue(target.discountValue || '0.0000');
+    setTaxRatePercent(target.taxRatePercent || '0.0000');
+    setIsInspectionRequired(Boolean(target.isInspectionRequired));
+    setNotes(target.notes || '');
+    setShowAddForm(true);
+  };
+
+  // Form Submit
+  const handleAddLineSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!productId || !purchaseUomId || Number(orderedQuantity) <= 0) return;
+
+    const selectedProd = products.find((p) => p.id === productId);
+    const resolvedVariantName =
+      variantName ||
+      (variantId ? variants.find((v) => v.id === variantId)?.variantName || '' : '');
+    const cleanProductName = selectedProd ? selectedProd.name : productName;
+
+    const linePayload: Omit<DraftPOLine, 'lineNumber'> = {
+      productId,
+      productName: cleanProductName,
+      variantId: variantId || null,
+      variantName: resolvedVariantName || null,
+      inventoryItemId: inventoryItemId || null,
+      inventoryCode: inventoryCode || null,
+      sku,
+      purchaseUomId,
+      uomName: uomName || t('common.unit'),
+      conversionFactor,
+      orderedQuantity,
+      unitPrice,
+      discountType,
+      discountValue,
+      taxRatePercent,
+      isInspectionRequired,
+      notes: notes || null,
+    };
+
+    if (editingIndex !== null && onUpdateLine) {
+      onUpdateLine(editingIndex, linePayload);
+    } else if (onAddLine) {
+      onAddLine(linePayload);
+    }
+
+    resetLineForm();
   };
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-base font-semibold text-foreground">Order Line Items</h3>
+          <h3 className="text-base font-semibold text-foreground">{t('orders.lineItemsTitle')}</h3>
           <p className="text-xs text-muted-foreground">
-            Multi-line commercial commitments with dual-UOM conversion and Egyptian VAT calculation.
+            {t('orders.lineItemsSubtitle')}
           </p>
         </div>
         {!isReadOnly && onAddLine && (
@@ -357,11 +422,18 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setShowAddForm(!showAddForm)}
+            onClick={() => {
+              if (showAddForm) {
+                resetLineForm();
+              } else {
+                setEditingIndex(null);
+                setShowAddForm(true);
+              }
+            }}
             className="flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
-            Add Line Item
+            {t('orders.addLineItem')}
           </Button>
         )}
       </div>
@@ -373,13 +445,22 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
         >
           <div className="flex items-center justify-between pb-2 border-b border-border/50">
             <span className="font-semibold text-sm text-foreground flex items-center gap-2">
-              <Plus className="w-4 h-4 text-primary" />
-              New Order Line Item
+              {editingIndex !== null ? (
+                <>
+                  <Pencil className="w-4 h-4 text-primary" />
+                  {t('orders.editLineItemHeader', { num: editingIndex + 1 })}
+                </>
+              ) : (
+                <>
+                  <Plus className="w-4 h-4 text-primary" />
+                  {t('orders.newLineItemHeader')}
+                </>
+              )}
             </span>
             {hasContractPrice && (
               <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/30 text-[11px] gap-1">
                 <Sparkles className="w-3 h-3" />
-                Pre-negotiated Supplier Contract Rate
+                {t('orders.contractRateBadge')}
               </Badge>
             )}
           </div>
@@ -388,22 +469,22 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                Product *
+                {t('orders.productRequired')}
               </label>
               <VirtualCombobox
                 options={productOptions}
                 value={productId}
                 onChange={handleProductChange}
                 isLoading={isLoadingProducts}
-                placeholder="Search Product..."
-                searchPlaceholder="Search product by code, name, or primary SKU..."
-                emptyText="No active products found."
+                placeholder={t('orders.searchProductPlaceholder')}
+                searchPlaceholder={t('orders.searchProductHint')}
+                emptyText={t('orders.emptyProducts')}
               />
             </div>
 
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                Variant {selectedProduct?.hasVariants && '*'}
+                {t('orders.variantLabel')} {selectedProduct?.hasVariants && '*'}
               </label>
               {selectedProduct?.hasVariants ? (
                 <VirtualCombobox
@@ -411,14 +492,14 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
                   value={variantId}
                   onChange={handleVariantChange}
                   isLoading={isLoadingVariants}
-                  placeholder="Select Variant..."
-                  searchPlaceholder="Search variant by SKU or attribute..."
-                  emptyText="No active variants found for this product."
+                  placeholder={t('orders.selectVariantPlaceholder')}
+                  searchPlaceholder={t('orders.searchVariantHint')}
+                  emptyText={t('orders.emptyVariants')}
                 />
               ) : (
                 <Input
                   disabled
-                  value={productId ? 'Single Item (No variants)' : 'Select product first'}
+                  value={productId ? t('orders.singleItemNoVariants') : t('orders.selectProductFirst')}
                   className="bg-muted/30 text-muted-foreground text-xs"
                 />
               )}
@@ -426,11 +507,11 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
 
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                SKU / Code
+                {t('orders.skuCodeLabel')}
               </label>
               <Input
                 readOnly
-                placeholder="Auto-filled from selection"
+                placeholder={t('orders.autoFilledPlaceholder')}
                 value={sku}
                 className="font-mono bg-muted/40 font-medium text-xs text-foreground"
               />
@@ -442,7 +523,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1.5">
                 <Scale className="w-3.5 h-3.5" />
-                Purchase UOM *
+                {t('orders.purchaseUomRequired')}
               </label>
               <VirtualCombobox
                 options={uomOptions}
@@ -450,17 +531,17 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
                 onChange={handleUomChange}
                 isLoading={isLoadingUoms}
                 disabled={!productId}
-                placeholder={productId ? 'Select Purchase UOM...' : 'Select product first'}
-                searchPlaceholder="Search UOMs & conversions..."
-                emptyText="No UOMs available."
+                placeholder={productId ? t('orders.selectUomPlaceholder') : t('orders.selectProductFirst')}
+                searchPlaceholder={t('orders.searchUomHint')}
+                emptyText={t('orders.emptyUoms')}
               />
             </div>
 
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center justify-between">
-                <span>Conversion Factor</span>
+                <span>{t('orders.conversionFactorLabel')}</span>
                 {!isConversionCustom && purchaseUomId && (
-                  <span className="text-[10px] text-muted-foreground">Locked</span>
+                  <span className="text-[10px] text-muted-foreground">{t('orders.lockedBadge')}</span>
                 )}
               </label>
               <Input
@@ -479,7 +560,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
 
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                Ordered Qty
+                {t('orders.orderedQtyLabel')}
               </label>
               <Input
                 type="number"
@@ -494,8 +575,8 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
 
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center justify-between">
-                <span>Calculated Base Qty</span>
-                <span className="text-[10px] text-muted-foreground">{uomData?.baseUom?.code || 'Base'}</span>
+                <span>{t('orders.calculatedBaseQtyLabel')}</span>
+                <span className="text-[10px] text-muted-foreground">{uomData?.baseUom?.code || t('common.base')}</span>
               </label>
               <Input
                 readOnly
@@ -510,7 +591,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
                 <Tag className="w-3 h-3" />
-                Unit Price ({currencyCode}) *
+                {t('orders.unitPriceCurrency', { currency: currencyCode })}
               </label>
               <Input
                 type="number"
@@ -528,7 +609,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
 
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                Discount
+                {t('orders.discountLabel')}
               </label>
               <div className="flex gap-1.5">
                 <Input
@@ -544,7 +625,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
                   value={discountType || ''}
                   onChange={(e) => setDiscountType((e.target.value as any) || null)}
                 >
-                  <option value="">None</option>
+                  <option value="">{t('common.none')}</option>
                   <option value="PERCENTAGE">%</option>
                   <option value="FIXED_AMOUNT">{currencyCode}</option>
                 </select>
@@ -553,7 +634,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
 
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                Tax Rate (%)
+                {t('orders.taxRateLabel')}
               </label>
               <Input
                 type="number"
@@ -573,7 +654,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
                 className="rounded border-border text-primary focus:ring-primary w-4 h-4"
               />
               <label htmlFor="insp-req" className="text-xs font-medium cursor-pointer">
-                Mandatory Inspection
+                {t('orders.mandatoryInspection')}
               </label>
             </div>
           </div>
@@ -583,16 +664,16 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setShowAddForm(false)}
+              onClick={resetLineForm}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               size="sm"
               disabled={!productId || !purchaseUomId || (selectedProduct?.hasVariants ? !variantId : false)}
             >
-              Add Item
+              {editingIndex !== null ? t('orders.updateItem') : t('orders.addItem')}
             </Button>
           </div>
         </form>
@@ -603,16 +684,16 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
           <TableHeader>
             <TableRow className="bg-muted/50">
               <TableHead className="w-12 text-center">#</TableHead>
-              <TableHead>Product / Description</TableHead>
-              <TableHead>Purchase UOM</TableHead>
-              <TableHead className="text-right">Ordered Qty</TableHead>
-              <TableHead className="text-right">Base Qty</TableHead>
-              <TableHead className="text-right">Unit Price</TableHead>
-              <TableHead className="text-right">Discounts</TableHead>
-              <TableHead className="text-right">Tax</TableHead>
-              <TableHead className="text-right">Line Total</TableHead>
-              <TableHead className="w-24 text-center">Inspection</TableHead>
-              {!isReadOnly && <TableHead className="w-12 text-center">Action</TableHead>}
+              <TableHead>{t('orders.colProductDesc')}</TableHead>
+              <TableHead>{t('orders.colPurchaseUom')}</TableHead>
+              <TableHead className="text-end">{t('orders.colOrderedQty')}</TableHead>
+              <TableHead className="text-end">{t('orders.colBaseQty')}</TableHead>
+              <TableHead className="text-end">{t('orders.colUnitPrice')}</TableHead>
+              <TableHead className="text-end">{t('orders.colDiscounts')}</TableHead>
+              <TableHead className="text-end">{t('orders.colTax')}</TableHead>
+              <TableHead className="text-end">{t('orders.colLineTotal')}</TableHead>
+              <TableHead className="w-24 text-center">{t('orders.colInspection')}</TableHead>
+              {!isReadOnly && <TableHead className="w-20 text-center">{t('orders.colAction')}</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -622,7 +703,7 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
                   colSpan={isReadOnly ? 10 : 11}
                   className="h-24 text-center text-muted-foreground"
                 >
-                  No line items added yet. Click &quot;Add Line Item&quot; to begin.
+                  {t('orders.emptyLineItems')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -632,7 +713,12 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
                     {line.lineNumber || idx + 1}
                   </TableCell>
                   <TableCell>
-                    <div className="font-medium text-foreground">{line.productName || `Product #${line.productId}`}</div>
+                    <div className="font-medium text-foreground">
+                      {line.productName || t('orders.productFallback', { id: line.productId })}
+                      {line.variantName && !line.productName?.includes(`(${line.variantName})`)
+                        ? ` (${line.variantName})`
+                        : ''}
+                    </div>
                     <div className="flex items-center gap-2 mt-0.5">
                       {line.sku && <span className="text-xs font-mono text-muted-foreground">{line.sku}</span>}
                       {line.inventoryCode ? (
@@ -641,44 +727,44 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
                         </Badge>
                       ) : !line.inventoryItemId ? (
                         <Badge variant="outline" className="text-[10px] py-0 px-1.5 bg-amber-500/10 text-amber-600 border-amber-500/30">
-                          Link Inventory at Receiving
+                          {t('orders.linkAtReceiving')}
                         </Badge>
                       ) : null}
                     </div>
                   </TableCell>
                   <TableCell>
-                    <div className="text-sm">{line.uomName || `UOM #${line.purchaseUomId}`}</div>
+                    <div className="text-sm">{line.uomName || t('orders.uomFallback', { id: line.purchaseUomId })}</div>
                     {Number(line.conversionFactor) !== 1 && (
                       <div className="text-xs text-muted-foreground font-mono">
-                        (x{line.conversionFactor} Base)
+                        {t('orders.factorBaseTag', { factor: line.conversionFactor })}
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="text-right font-mono font-medium">
+                  <TableCell className="text-end font-mono font-medium">
                     {Number(line.orderedQuantity).toFixed(2)}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-muted-foreground text-xs">
+                  <TableCell className="text-end font-mono text-muted-foreground text-xs">
                     {Number(line.orderedBaseQuantity || line.orderedQuantity).toFixed(2)}
                   </TableCell>
-                  <TableCell className="text-right font-mono">
+                  <TableCell className="text-end font-mono">
                     {Number(line.unitPrice).toFixed(2)}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-xs text-emerald-600 dark:text-emerald-400">
+                  <TableCell className="text-end font-mono text-xs text-emerald-600 dark:text-emerald-400">
                     {Number(line.discountAmount || 0) > 0
                       ? `-${Number(line.discountAmount).toFixed(2)}`
                       : '-'}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-xs text-muted-foreground">
+                  <TableCell className="text-end font-mono text-xs text-muted-foreground">
                     {Number(line.taxAmount || 0) > 0 ? `+${Number(line.taxAmount).toFixed(2)}` : '-'}
                   </TableCell>
-                  <TableCell className="text-right font-mono font-semibold text-foreground">
+                  <TableCell className="text-end font-mono font-semibold text-foreground">
                     {Number(line.lineTotal || 0).toFixed(2)}
                   </TableCell>
                   <TableCell className="text-center">
                     {line.isInspectionRequired ? (
                       <Badge variant="outline" className="text-xs bg-amber-500/10 text-amber-600 border-amber-200">
-                        <ShieldCheck className="w-3 h-3 mr-1" />
-                        Required
+                        <ShieldCheck className="w-3 h-3 me-1" />
+                        {t('orders.requiredBadge')}
                       </Badge>
                     ) : (
                       <span className="text-xs text-muted-foreground">-</span>
@@ -686,15 +772,35 @@ export const PurchaseOrderLineItemsTable: React.FC<PurchaseOrderLineItemsTablePr
                   </TableCell>
                   {!isReadOnly && (
                     <TableCell className="text-center">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="text-muted-foreground hover:text-destructive h-8 w-8"
-                        onClick={() => onRemoveLine && onRemoveLine(idx)}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
+                      <div className="flex items-center justify-center gap-1">
+                        {onUpdateLine && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            title={t('orders.editLineTooltip')}
+                            className="text-muted-foreground hover:text-primary h-8 w-8"
+                            onClick={() => handleStartEditLine(idx)}
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          title={t('orders.removeLineTooltip')}
+                          className="text-muted-foreground hover:text-destructive h-8 w-8"
+                          onClick={() => {
+                            if (editingIndex === idx) {
+                              resetLineForm();
+                            }
+                            onRemoveLine && onRemoveLine(idx);
+                          }}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
                     </TableCell>
                   )}
                 </TableRow>

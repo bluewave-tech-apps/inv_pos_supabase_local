@@ -87,11 +87,11 @@ export function StockBalanceTable({
           <Button
             variant="ghost"
             size="sm"
-            className="-ml-3 h-8 text-xs font-semibold"
+            className="-ms-3 h-8 text-xs font-semibold"
             onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
           >
             Item & Code
-            <ArrowUpDown className="ml-1 h-3 w-3" />
+            <ArrowUpDown className="ms-1 h-3 w-3" aria-hidden="true" />
           </Button>
         ),
         cell: ({ row }) => (
@@ -143,31 +143,31 @@ export function StockBalanceTable({
       },
       {
         accessorKey: 'quantityOnHand',
-        header: () => <div className="text-right">On Hand</div>,
+        header: () => <div className="text-end">On Hand</div>,
         cell: ({ row }) => (
-          <div className="text-right font-mono font-medium text-sm">
+          <div className="text-end font-mono font-medium text-sm">
             {parseFloat(row.original.quantityOnHand).toFixed(4)}
           </div>
         ),
       },
       {
         accessorKey: 'quantityReserved',
-        header: () => <div className="text-right">Reserved</div>,
+        header: () => <div className="text-end">Reserved</div>,
         cell: ({ row }) => (
-          <div className="text-right font-mono text-xs text-amber-600 dark:text-amber-400">
+          <div className="text-end font-mono text-xs text-[var(--status-amber-text)]">
             {parseFloat(row.original.quantityReserved).toFixed(4)}
           </div>
         ),
       },
       {
         accessorKey: 'quantityAvailable',
-        header: () => <div className="text-right font-bold">Sellable Available</div>,
+        header: () => <div className="text-end font-bold">Sellable Available</div>,
         cell: ({ row }) => {
           const avail = parseFloat(row.original.quantityAvailable);
           return (
             <div
-              className={`text-right font-mono font-bold text-sm ${
-                avail > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'
+              className={`text-end font-mono font-bold text-sm ${
+                avail > 0 ? 'text-[var(--status-emerald-text)]' : 'text-muted-foreground'
               }`}
             >
               {avail.toFixed(4)}
@@ -183,11 +183,15 @@ export function StockBalanceTable({
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-primary hover:bg-primary/10"
+              className="h-8 w-8 text-primary-text hover:bg-accent"
+              aria-label={`Inspect ${row.original.itemName}`}
               title="Inspect Location & Batch Dimensions"
-              onClick={() => onInspectDetail?.(row.original)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onInspectDetail?.(row.original);
+              }}
             >
-              <Eye className="h-3.5 w-3.5" />
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </div>
         ),
@@ -211,13 +215,23 @@ export function StockBalanceTable({
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <TableHead key={header.id}>
-                  {header.isPlaceholder
-                    ? null
-                    : flexRender(header.column.columnDef.header, header.getContext())}
-                </TableHead>
-              ))}
+              {headerGroup.headers.map((header) => {
+                const sorted = header.column.getIsSorted();
+                const ariaSort = header.column.getCanSort()
+                  ? sorted === 'asc'
+                    ? 'ascending'
+                    : sorted === 'desc'
+                      ? 'descending'
+                      : 'none'
+                  : undefined;
+                return (
+                  <TableHead key={header.id} aria-sort={ariaSort}>
+                    {header.isPlaceholder
+                      ? null
+                      : flexRender(header.column.columnDef.header, header.getContext())}
+                  </TableHead>
+                );
+              })}
             </TableRow>
           ))}
         </TableHeader>
@@ -241,8 +255,19 @@ export function StockBalanceTable({
             table.getRowModel().rows.map((row) => (
               <TableRow
                 key={row.id}
-                className="hover:bg-muted/30 cursor-pointer"
+                tabIndex={onInspectDetail ? 0 : undefined}
+                className="hover:bg-muted/30 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 onClick={() => onInspectDetail?.(row.original)}
+                onKeyDown={
+                  onInspectDetail
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onInspectDetail(row.original);
+                        }
+                      }
+                    : undefined
+                }
               >
                 {row.getVisibleCells().map((cell) => (
                   <TableCell key={cell.id}>

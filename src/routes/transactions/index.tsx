@@ -61,12 +61,12 @@ function UnifiedTransactionsDashboardPage() {
     <div className="space-y-6 p-6 max-w-7xl mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
-          <Activity className="h-6 w-6 text-indigo-600 dark:text-amber-400" />
+          <Activity className="h-6 w-6 text-primary-text" />
           <div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+            <h1 className="text-2xl font-bold text-foreground">
               {t('transactions.hubTitle')}
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-sm text-muted-foreground">
               {t('transactions.hubSubtitle')}
             </p>
           </div>
@@ -74,7 +74,7 @@ function UnifiedTransactionsDashboardPage() {
         <PermissionGate permission="transactions.reconciliation.view">
           <Link
             to="/transactions/reconciliation"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 dark:bg-amber-500 px-4 py-2 text-sm font-semibold text-white dark:text-slate-950 hover:bg-indigo-700 dark:hover:bg-amber-400 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover active:scale-[0.96] transition-all"
           >
             <ShieldCheck className="h-4 w-4" /> {t('transactions.reconciliationAction')}
           </Link>

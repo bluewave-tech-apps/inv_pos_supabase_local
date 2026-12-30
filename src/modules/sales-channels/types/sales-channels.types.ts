@@ -216,6 +216,18 @@ export interface BulkListingResultDto {
   results: BulkListingResultItemDto[]
 }
 
+export interface CompanyActivePriceListDto {
+  id: string
+  code: string
+  name: string
+  type: string
+  status: string
+  currencyId: number | null
+  currencyCode: string | null
+  hasPublishedVersion: boolean
+  publishedVersionNumber: number | null
+}
+
 export interface SalesChannelPriceListAssignmentDto {
   id: string
   companyId: string
@@ -223,6 +235,9 @@ export interface SalesChannelPriceListAssignmentDto {
   priceListId: string
   priceListCode: string
   priceListName: string
+  priceListStatus: string
+  hasPublishedVersion: boolean
+  publishedVersionNumber: number | null
   currencyId: number | null
   currencyCode: string | null
   priority: number
@@ -298,6 +313,8 @@ export interface PaymentMethodCatalogDto {
   legacyEnumValue: string
   isSystem: boolean
   isActive: boolean
+  requiresReference: boolean
+  supportsRefund: boolean
   createdAt: string
   updatedAt: string
 }
@@ -311,6 +328,8 @@ export interface SalesChannelPaymentMethodDto {
   paymentMethodName: string
   paymentMethodNameAr: string | null
   legacyEnumValue: string
+  requiresReference: boolean
+  supportsRefund: boolean
   isActive: boolean
   priority: number
   createdAt: string
@@ -318,7 +337,7 @@ export interface SalesChannelPaymentMethodDto {
 }
 
 // Plain JSON object alias compatible with TanStack Start RPC Serializer
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: Plain JSON object alias required by TanStack Start RPC serializer
 export type SalesChannelJsonObject = Record<string, any>
 
 export interface MaskedIntegrationDto {

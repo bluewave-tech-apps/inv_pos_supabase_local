@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { prisma } from '@/lib/db/prisma'
 import { stageEventInOutbox } from '@/lib/events/outbox'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import {
   createOrderSchema,
   updateOrderStatusSchema,
@@ -13,6 +14,9 @@ import { RestaurantTableEntity, POSOrderEntity } from '../types/restaurant.types
  */
 export const getTablesServerFn = createServerFn({ method: 'GET' })
   .handler(async (): Promise<RestaurantTableEntity[]> => {
+    await requireAuthenticatedContext({
+      requiredPermission: ['restaurant.table.view', 'restaurant.tables', 'restaurant.pos'],
+    })
     const tables = await prisma.restaurantTable.findMany({
       orderBy: { tableNumber: 'asc' },
     })
@@ -31,9 +35,13 @@ export const getTablesServerFn = createServerFn({ method: 'GET' })
  */
 export const getActiveOrdersServerFn = createServerFn({ method: 'GET' })
   .handler(async (): Promise<POSOrderEntity[]> => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['restaurant.order.view', 'restaurant.pos'],
+    })
     const orders = await prisma.order.findMany({
       where: {
         status: { in: ['PENDING', 'PREPARING', 'READY', 'SERVED'] },
+        store: { branch: { companyId: ctx.companyId } },
       },
       include: {
         items: {
@@ -68,15 +76,22 @@ export const getActiveOrdersServerFn = createServerFn({ method: 'GET' })
 export const placeOrderServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createOrderSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['restaurant.order.create', 'restaurant.pos'],
+    })
     return prisma.$transaction(async (tx) => {
-      let store = await tx.store.findFirst()
+      let store = await tx.store.findFirst({
+        where: { branch: { companyId: ctx.companyId } },
+      })
       if (!store) {
-        const branch = await tx.branch.findFirstOrThrow()
+        const branch = await tx.branch.findFirstOrThrow({
+          where: { companyId: ctx.companyId },
+        })
         const currency = await tx.currency.findFirstOrThrow()
         store = await tx.store.create({
           data: {
             name: 'Main Diner',
-            storeCode: 'STORE-01',
+            storeCode: `STORE-${ctx.companyId.toString()}`,
             branchId: branch.id,
             currencyId: currency.id,
           },
@@ -143,6 +158,9 @@ export const placeOrderServerFn = createServerFn({ method: 'POST' })
 export const updateTableStatusServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => updateTableStatusSchema.parse(data))
   .handler(async ({ data }) => {
+    await requireAuthenticatedContext({
+      requiredPermission: ['restaurant.table.manage', 'restaurant.tables', 'restaurant.pos'],
+    })
     const updated = await prisma.restaurantTable.update({
       where: { id: data.tableId },
       data: { status: data.status },

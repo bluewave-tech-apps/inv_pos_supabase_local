@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db/prisma'
 import { stageEventInOutbox } from '@/lib/events/outbox'
 import { promotionAuditService } from './promotion-audit.service'
 import { authorizePromotionOperation } from './promotion-auth.service'
+import { promotionCacheService } from './promotion-cache.service'
 import {
   ClonePromotionInputSchema,
   CreatePromotionInputSchema,
@@ -314,6 +315,9 @@ export class PromotionManagementService {
       )
 
       return serializePromotion(updated)
+    }).then((res) => {
+      promotionCacheService.invalidateCompany(input.companyId)
+      return res
     })
   }
 
@@ -369,6 +373,9 @@ export class PromotionManagementService {
       )
 
       return serializePromotion(updated)
+    }).then((res) => {
+      promotionCacheService.invalidateCompany(companyId)
+      return res
     })
   }
 
@@ -414,6 +421,9 @@ export class PromotionManagementService {
       )
 
       return serializePromotion(updated)
+    }).then((res) => {
+      promotionCacheService.invalidateCompany(companyId)
+      return res
     })
   }
 
@@ -466,6 +476,9 @@ export class PromotionManagementService {
       )
 
       return serializePromotion(updated)
+    }).then((res) => {
+      promotionCacheService.invalidateCompany(companyId)
+      return res
     })
   }
 
@@ -509,6 +522,9 @@ export class PromotionManagementService {
       )
 
       return serializePromotion(updated)
+    }).then((res) => {
+      promotionCacheService.invalidateCompany(companyId)
+      return res
     })
   }
 

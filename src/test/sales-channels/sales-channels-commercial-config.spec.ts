@@ -839,4 +839,110 @@ describe.sequential('US3: Channel Commercial Configuration (Pricing, Fulfillment
       })
     ).rejects.toMatchObject({ code: 'PAYMENT_METHOD_NOT_ALLOWED_FOR_CHANNEL' })
   })
+
+  it('filters Sales Channel available price lists to ACTIVE only and supports defaultPriceListId during channel creation', async () => {
+    // 1. Create an INACTIVE price list and verify it is excluded from available lists & rejected on assign
+    const inactivePl = await prisma.priceList.create({
+      data: {
+        companyId,
+        code: `PL_INACT_${suffix}`,
+        name: `Inactive PL ${suffix}`,
+        type: 'CHANNEL',
+        status: 'INACTIVE',
+        isDefault: false,
+        versions: {
+          create: {
+            versionNumber: 1,
+            currencyId: matchingCurrencyId,
+            effectiveFrom: new Date('2026-01-01T00:00:00Z'),
+          },
+        },
+      },
+    })
+
+    const createdChannelIds: string[] = []
+    try {
+      const available = await salesChannelPricingService.listAvailablePriceLists(
+        companyId,
+        channelId
+      )
+      expect(available.some((pl) => pl.id === matchingPl1Id.toString())).toBe(true)
+      expect(available.some((pl) => pl.id === inactivePl.id.toString())).toBe(false)
+
+      const companyActive = await salesChannelPricingService.listCompanyActivePriceLists(companyId)
+      expect(companyActive.every((pl) => pl.status === 'ACTIVE')).toBe(true)
+      expect(companyActive.some((pl) => pl.id === inactivePl.id.toString())).toBe(false)
+
+      await expect(
+        salesChannelPricingService.assignPriceList({
+          companyId,
+          actorEmployeeId: managerEmpId,
+          data: {
+            channelId,
+            priceListId: inactivePl.id.toString(),
+            priority: 100,
+            isDefault: false,
+            isActive: true,
+          },
+        })
+      ).rejects.toMatchObject({ code: 'PRICE_LIST_NOT_ACTIVE' })
+
+      // 2. Reject creating a channel with an INACTIVE defaultPriceListId
+      const chType = await prisma.salesChannelType.findFirstOrThrow({
+        where: { companyId, isActive: true },
+      })
+
+      await expect(
+        salesChannelService.createChannel({
+          companyId,
+          actorEmployeeId: managerEmpId,
+          enforceRbac: false,
+          data: {
+            code: `CH_BAD_PL_${suffix}`,
+            name: 'Channel Bad PL',
+            channelTypeCode: chType.code,
+            status: 'DRAFT',
+            defaultCurrencyId: matchingCurrencyId,
+            defaultPriceListId: inactivePl.id.toString(),
+          },
+        })
+      ).rejects.toMatchObject({ code: 'PRICE_LIST_NOT_ACTIVE' })
+
+      // 3. Create a channel with an ACTIVE matching defaultPriceListId -> atomically assigns default price list
+      const createdWithPl = await salesChannelService.createChannel({
+        companyId,
+        actorEmployeeId: managerEmpId,
+        enforceRbac: false,
+        data: {
+          code: `CH_WITH_PL_${suffix}`,
+          name: 'Channel With Default PL',
+          channelTypeCode: chType.code,
+          status: 'DRAFT',
+          defaultCurrencyId: matchingCurrencyId,
+          defaultPriceListId: matchingPl1Id.toString(),
+        },
+      })
+      createdChannelIds.push(createdWithPl.id)
+      expect(createdWithPl.counts?.priceLists).toBe(1)
+
+      const channelAssignments = await salesChannelPricingService.listChannelPriceLists(
+        companyId,
+        createdWithPl.id
+      )
+      expect(channelAssignments).toHaveLength(1)
+      expect(channelAssignments[0].priceListId).toBe(matchingPl1Id.toString())
+      expect(channelAssignments[0].isDefault).toBe(true)
+      expect(channelAssignments[0].priceListStatus).toBe('ACTIVE')
+    } finally {
+      for (const cid of createdChannelIds) {
+        await prisma.priceListAssignment.deleteMany({ where: { salesChannelId: cid } })
+        await prisma.salesChannelInventoryPolicy.deleteMany({ where: { salesChannelId: cid } })
+        await prisma.salesChannelOrderSettings.deleteMany({ where: { salesChannelId: cid } })
+        await prisma.salesChannelSettings.deleteMany({ where: { salesChannelId: cid } })
+        await prisma.salesChannel.deleteMany({ where: { id: cid } })
+      }
+      await prisma.priceListVersion.deleteMany({ where: { priceListId: inactivePl.id } })
+      await prisma.priceList.deleteMany({ where: { id: inactivePl.id } })
+    }
+  })
 })

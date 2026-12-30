@@ -182,6 +182,21 @@ export const listTerminalPaymentMethodsServerFn = createServerFn({ method: 'GET'
     })
   })
 
+export const getPosEffectivePaymentMethodsServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) => z.object({ terminalId: z.string().min(1) }).parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.payment_method.view',
+      legacyAliasPermission: 'pos.sale.create',
+      terminalId: data.terminalId,
+      requireAssignedToTerminal: false,
+    })
+    return await posSettingsService.resolveEffectiveTerminalPaymentMethods({
+      companyId: ctx.companyId,
+      terminalId: data.terminalId,
+    })
+  })
+
 export const configureTerminalPaymentMethodServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ConfigureTerminalPaymentMethodSchema.parse(data))
   .handler(async ({ data }) => {

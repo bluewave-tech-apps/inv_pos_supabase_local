@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Percent, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -35,6 +36,7 @@ export function PosManualDiscountDialog({
   currencySymbol = '$',
   onAuthorizeSuccess,
 }: PosManualDiscountDialogProps) {
+  const { t } = useTranslation('pos')
   const [discountAmount, setDiscountAmount] = useState('0.00')
   const [reason, setReason] = useState('')
   const [supervisorId, setSupervisorId] = useState('')
@@ -56,7 +58,7 @@ export function PosManualDiscountDialog({
       })
 
       if (!auth.allowed) {
-        setError(auth.reason || 'Supervisor approval required')
+        setError(auth.reason || t('cartOps.manualDiscount.supervisorRequired'))
         return
       }
 
@@ -67,7 +69,7 @@ export function PosManualDiscountDialog({
       })
       onClose()
     } catch (err: any) {
-      setError(err?.message || 'Manual discount authorization failed')
+      setError(err?.message || t('cartOps.manualDiscount.authFailed'))
     } finally {
       setIsChecking(false)
     }
@@ -79,17 +81,17 @@ export function PosManualDiscountDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Percent className="w-4 h-4 text-primary" />
-            Manual Discount Authorization
+            {t('cartOps.manualDiscount.title')}
           </DialogTitle>
           <DialogDescription>
-            Apply an order-level manual discount subject to POS policy thresholds.
+            {t('cartOps.manualDiscount.description')}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-3.5 text-sm">
           <div className="space-y-1.5">
             <Label htmlFor="manual-disc-amount" className="text-xs font-medium text-foreground">
-              Discount Amount ({currencySymbol.trim()})
+              {t('cartOps.manualDiscount.amountLabel', { currency: currencySymbol.trim() })}
             </Label>
             <NumberStepperInput
               id="manual-disc-amount"
@@ -99,19 +101,19 @@ export function PosManualDiscountDialog({
               precision={2}
               value={discountAmount}
               onChange={setDiscountAmount}
-              ariaLabel="Manual discount amount"
+              ariaLabel={t('cartOps.manualDiscount.amountAria')}
             />
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="manual-disc-reason" className="text-xs font-medium text-foreground">
-              Reason / Note
+              {t('cartOps.manualDiscount.reasonLabel')}
             </Label>
             <Input
               id="manual-disc-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Price match or customer goodwill"
+              placeholder={t('cartOps.manualDiscount.reasonPlaceholder')}
               required
             />
           </div>
@@ -122,13 +124,13 @@ export function PosManualDiscountDialog({
               className="text-xs font-medium text-foreground flex items-center gap-1"
             >
               <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              Supervisor Employee ID (required above policy threshold)
+              {t('cartOps.manualDiscount.supervisorLabel')}
             </Label>
             <Input
               id="manual-disc-supervisor"
               value={supervisorId}
               onChange={(e) => setSupervisorId(e.target.value)}
-              placeholder="e.g. 2"
+              placeholder={t('cartOps.manualDiscount.supervisorPlaceholder')}
             />
           </div>
 
@@ -136,10 +138,10 @@ export function PosManualDiscountDialog({
 
           <DialogFooter className="gap-2 sm:gap-0 pt-2">
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              {t('cartOps.manualDiscount.cancel')}
             </Button>
             <Button type="submit" disabled={isChecking}>
-              {isChecking ? 'Checking...' : 'Apply Manual Discount'}
+              {isChecking ? t('cartOps.manualDiscount.checking') : t('cartOps.manualDiscount.apply')}
             </Button>
           </DialogFooter>
         </form>

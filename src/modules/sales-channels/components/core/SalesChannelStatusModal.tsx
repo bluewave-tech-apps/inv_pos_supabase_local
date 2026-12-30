@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AlertCircle, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -32,15 +33,16 @@ export function SalesChannelStatusModal({
   onClose,
   onConfirm,
 }: SalesChannelStatusModalProps) {
+  const { t } = useTranslation('sales-channels')
   const [reason, setReason] = useState('')
 
   if (!channel || !action) return null
 
   const titleMap = {
-    activate: `Activate Channel ${channel.code}`,
-    deactivate: `Deactivate Channel ${channel.code}`,
-    suspend: `Suspend Channel ${channel.code}`,
-    delete: `Delete Unused Channel ${channel.code}`,
+    activate: t('core.statusModal.titles.activate', { code: channel.code }),
+    deactivate: t('core.statusModal.titles.deactivate', { code: channel.code }),
+    suspend: t('core.statusModal.titles.suspend', { code: channel.code }),
+    delete: t('core.statusModal.titles.delete', { code: channel.code }),
   }
 
   return (
@@ -53,10 +55,10 @@ export function SalesChannelStatusModal({
           </DialogTitle>
           <DialogDescription>
             {action === 'delete'
-              ? 'Only unused DRAFT/INACTIVE channels with zero orders, invoices, payments, POS terminals, or mappings can be deleted.'
+              ? t('core.statusModal.descriptions.delete')
               : action === 'activate'
-                ? 'Activating makes this channel eligible for live catalog publishing and checkouts. If an ApprovalPolicy is configured, a pending approval hold will be created.'
-                : 'Historical orders, invoices, returns, and audit records remain intact, while new transactions on this channel are blocked.'}
+                ? t('core.statusModal.descriptions.activate')
+                : t('core.statusModal.descriptions.deactivate')}
           </DialogDescription>
         </DialogHeader>
 
@@ -69,20 +71,20 @@ export function SalesChannelStatusModal({
           )}
 
           <div className="space-y-1.5">
-            <Label htmlFor="lifecycle-reason">Operational Reason</Label>
+            <Label htmlFor="lifecycle-reason">{t('core.statusModal.reasonLabel')}</Label>
             <Textarea
               id="lifecycle-reason"
               rows={3}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Enter documented justification (min 3 chars)..."
+              placeholder={t('core.statusModal.reasonPlaceholder')}
             />
           </div>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={isPending}>
-            Cancel
+            {t('core.actions.cancel')}
           </Button>
           <Button
             variant={action === 'delete' || action === 'suspend' ? 'destructive' : 'default'}
@@ -92,7 +94,7 @@ export function SalesChannelStatusModal({
               setReason('')
             }}
           >
-            {isPending ? 'Processing...' : 'Confirm'}
+            {isPending ? t('core.statusModal.processing') : t('core.statusModal.confirm')}
           </Button>
         </DialogFooter>
       </DialogContent>

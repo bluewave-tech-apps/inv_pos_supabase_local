@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import {
@@ -15,8 +17,8 @@ import { useSalesChannelsStore } from '@/modules/sales-channels/stores/sales-cha
 export const Route = createFileRoute('/sales-channels/$channelId/edit')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Edit Sales Channel',
-      description: 'Update sales channel identity, localization labels, and default currency.',
+      title: i18n.t('sales-channels:seo.editTitle'),
+      description: i18n.t('sales-channels:seo.editDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -26,6 +28,7 @@ export const Route = createFileRoute('/sales-channels/$channelId/edit')({
 })
 
 function EditSalesChannelRoute() {
+  const { t } = useTranslation('sales-channels')
   const { channelId } = Route.useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -52,7 +55,7 @@ function EditSalesChannelRoute() {
     },
     onError: (err) => {
       setErrorMessage(
-        err instanceof Error ? err.message : 'Failed to update sales channel'
+        err instanceof Error ? err.message : t('routes.edit.errorFallback')
       )
     },
   })
@@ -62,7 +65,7 @@ function EditSalesChannelRoute() {
       <div className="p-6 max-w-5xl mx-auto">
         {detailQuery.isLoading ? (
           <div className="text-sm text-muted-foreground">
-            Loading channel configuration...
+            {t('routes.edit.loading')}
           </div>
         ) : detailQuery.data ? (
           <SalesChannelFormWizard

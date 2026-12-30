@@ -70,7 +70,7 @@ export class StockReconciliationsService {
         batch_id,
         stock_status,
         COALESCE(SUM(quantity_in), 0.0000) - COALESCE(SUM(quantity_out), 0.0000) as net_ledger_on_hand
-      FROM public.inventory_ledger_entries
+      FROM inventory_ledger_entries
       WHERE company_id = ${companyIdBigInt}
         AND warehouse_id = ${warehouseIdBigInt}
       GROUP BY inventory_item_id, location_id, batch_id, stock_status

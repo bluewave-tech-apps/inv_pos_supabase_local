@@ -172,14 +172,17 @@ const XZReportSlip: React.FC<{
           {isAr ? 'تحصيل طرق الدفع' : 'Payment Tender Breakdown'}
         </div>
         {data.tenders.length === 0 ? (
-          <div className="text-slate-500 text-[11px]">
+          <div className="text-muted-foreground text-[11px]">
             {isAr ? 'لا توجد مدفوعات مسجلة' : 'No tender transactions recorded.'}
           </div>
         ) : (
           data.tenders.map((t) => (
             <div key={t.paymentMethod} className="flex justify-between">
               <span>
-                {t.paymentMethod} ({t.count})
+                {(isAr
+                  ? t.paymentMethodNameAr || t.paymentMethodName || t.paymentMethod
+                  : t.paymentMethodName || t.paymentMethodNameAr || t.paymentMethod)}{' '}
+                ({t.count})
               </span>
               <span className="font-mono-numbers font-semibold">{money(t.amount)}</span>
             </div>
@@ -259,7 +262,7 @@ const XZReportSlip: React.FC<{
           </div>
           {data.cashMovements.map((m) => (
             <div key={m.id} className="flex justify-between text-[10.5px]">
-              <span className="truncate pr-2">
+              <span className="truncate pe-2">
                 {m.movementType}
                 {m.reason ? ` · ${m.reason}` : ''}
               </span>
@@ -281,7 +284,7 @@ const XZReportSlip: React.FC<{
             <div className="border-b border-slate-400" />
           </div>
         </div>
-        <div className="text-center font-mono-numbers text-[9.5px] text-slate-500 pt-1">
+        <div className="text-center font-mono-numbers text-[9.5px] text-muted-foreground pt-1">
           {isAr ? 'طُبع في' : 'Generated'}: {formatPosDateTime(data.generatedAt, locale)}
         </div>
       </footer>
@@ -322,9 +325,9 @@ export const RegisterXZReportDialog: React.FC<RegisterXZReportDialogProps> = ({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto print:hidden">
+        <DialogContent className="max-w-4xl max-h-[92dvh] overflow-y-auto print:hidden">
           <DialogHeader>
-            <div className="flex flex-wrap items-center justify-between gap-3 pr-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 pe-6">
               <div>
                 <DialogTitle className="flex items-center gap-2">
                   {data?.reportKind === 'X_REPORT' ? (
@@ -359,7 +362,7 @@ export const RegisterXZReportDialog: React.FC<RegisterXZReportDialogProps> = ({
                 variant={format === 'THERMAL_80MM' ? 'default' : 'outline'}
                 onClick={() => setFormat('THERMAL_80MM')}
               >
-                <ReceiptText className="h-3.5 w-3.5 mr-1.5" />
+                <ReceiptText className="h-3.5 w-3.5 me-1.5" />
                 {t('xzReport.thermal80mm', '80mm Thermal Slip')}
               </Button>
               <Button
@@ -372,20 +375,20 @@ export const RegisterXZReportDialog: React.FC<RegisterXZReportDialogProps> = ({
               </Button>
             </div>
             <Button type="button" size="sm" disabled={!data} onClick={handlePrint}>
-              <Printer className="h-4 w-4 mr-1.5" />
+              <Printer className="h-4 w-4 me-1.5" />
               {t('xzReport.printSlip', 'Print / Save PDF')}
             </Button>
           </div>
 
-          <div className="rounded-lg bg-slate-100 dark:bg-slate-900/50 p-4 overflow-x-auto">
+          <div className="rounded-lg bg-muted p-4 overflow-x-auto">
             {isLoading && (
               <div className="py-10 text-center text-sm text-muted-foreground">
-                Loading register report...
+                {t('existingAudit.xzReport.loading')}
               </div>
             )}
             {error && (
               <div className="py-8 text-center text-sm text-destructive">
-                {error instanceof Error ? error.message : 'Unable to load X/Z report.'}
+                {error instanceof Error ? error.message : t('existingAudit.xzReport.loadFailed')}
               </div>
             )}
             {data && <XZReportSlip data={data} format={format} />}

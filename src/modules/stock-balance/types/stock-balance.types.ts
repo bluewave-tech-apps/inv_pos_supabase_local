@@ -325,10 +325,13 @@ export interface TransferReceiptLineInput {
   inventoryItemId: string;
   quantityReceivedIntact: string;
   quantityDamaged?: string;
+  quantityShortage?: string;
   destinationLocationId?: string | null;
+  damagedLocationId?: string | null;
   batchId?: string | null;
   serialNumbers?: string[];
   damageNotes?: string | null;
+  shortageNotes?: string | null;
 }
 
 export interface TransferReceiptRequest {
@@ -338,6 +341,92 @@ export interface TransferReceiptRequest {
   idempotencyKey: string;
   notes?: string | null;
   lines: TransferReceiptLineInput[];
+}
+
+export interface TransferReturnToSourceRequest {
+  companyId: string;
+  dispatchTransactionId: string;
+  recallReason: string;
+  idempotencyKey: string;
+}
+
+export type TransferDispatchReceiptStatus =
+  | 'PENDING'
+  | 'PARTIALLY_RECEIVED'
+  | 'FULLY_RECEIVED'
+  | 'RETURNED_TO_SOURCE';
+
+export interface TransferDispatchReceiptLineSummaryDTO {
+  inventoryItemId: string;
+  inventoryCode: string;
+  itemName: string;
+  sku: string | null;
+  uomCode: string | null;
+  batchId: string | null;
+  batchNumber: string | null;
+  originLocationCode: string | null;
+  quantityDispatched: string;
+  quantityReceivedIntact: string;
+  quantityReceivedDamaged: string;
+  quantityShortage: string;
+  quantityReturnedToSource: string;
+  quantityRemainingInTransit: string;
+}
+
+export interface TransferReceiptHistoryLineDTO {
+  inventoryItemId: string;
+  inventoryCode: string;
+  itemName: string;
+  batchNumber: string | null;
+  locationCode: string | null;
+  quantityIntact: string;
+  quantityDamaged: string;
+  quantityShortage: string;
+  quantityReturned?: string;
+  notes: string | null;
+}
+
+export interface TransferReceiptHistoryEntryDTO {
+  id: string;
+  transactionNumber: string;
+  status: InventoryTransactionStatus;
+  transactionDate: string;
+  postedAt: string | null;
+  postedByEmployeeName: string | null;
+  notes: string | null;
+  isRecall?: boolean;
+  totalIntact: string;
+  totalDamaged: string;
+  totalShortage: string;
+  totalReturned?: string;
+  lines: TransferReceiptHistoryLineDTO[];
+}
+
+export interface TransferDispatchOrderDetailDTO {
+  id: string;
+  transactionNumber: string;
+  status: InventoryTransactionStatus;
+  transactionDate: string;
+  postedAt: string | null;
+  referenceId: string | null;
+  notes: string | null;
+  originWarehouse: {
+    id: string;
+    name: string;
+    warehouseCode: string;
+  };
+  destinationWarehouse: {
+    id: string;
+    name: string;
+    warehouseCode: string;
+  };
+  receiptStatus: TransferDispatchReceiptStatus;
+  totalDispatchedQty: string;
+  totalClearedQty: string;
+  totalRemainingInTransitQty: string;
+  receiptsCount: number;
+  lines: TransferDispatchReceiptLineSummaryDTO[];
+  receipts: TransferReceiptHistoryEntryDTO[];
 }
 
 export interface RelocateStockRequest {
@@ -369,6 +458,10 @@ export interface IStockPostingEngine {
   ): Promise<PostInventoryTransactionResult>;
   postTransferReceipt(
     request: TransferReceiptRequest,
+    actorEmployeeId?: string
+  ): Promise<PostInventoryTransactionResult>;
+  postTransferReturnToSource(
+    request: TransferReturnToSourceRequest,
     actorEmployeeId?: string
   ): Promise<PostInventoryTransactionResult>;
   postRelocation(
@@ -731,3 +824,98 @@ export interface ReconciliationDTO {
   createdAt: string;
   lines: ReconciliationLineDTO[];
 }
+
+// --- Unified In-Transit Shipments Workbench DTOs ---
+
+export type InTransitSourceType = 'STANDALONE_DISPATCH' | 'FORMAL_TRANSFER';
+
+export type InTransitStatusView =
+  | 'ACTIVE'
+  | 'PENDING'
+  | 'PARTIAL'
+  | 'OVERDUE'
+  | 'SETTLED'
+  | 'ALL';
+
+export type InTransitShipmentStatus =
+  | 'PENDING'
+  | 'PARTIALLY_RECEIVED'
+  | 'FULLY_RECEIVED'
+  | 'RETURNED_TO_SOURCE'
+  | 'UNDER_INVESTIGATION';
+
+export interface InTransitShipmentLineDTO {
+  inventoryItemId: string;
+  inventoryCode: string;
+  itemName: string;
+  sku: string | null;
+  uomCode: string | null;
+  batchId: string | null;
+  batchNumber: string | null;
+  originLocationCode: string | null;
+  quantityDispatched: string;
+  quantityReceivedIntact: string;
+  quantityReceivedDamaged: string;
+  quantityShortage: string;
+  quantityReturnedToSource: string;
+  quantityRemainingInTransit: string;
+}
+
+export interface InTransitWarehouseRefDTO {
+  id: string;
+  name: string;
+  warehouseCode: string;
+  branchId: string | null;
+  branchName: string | null;
+}
+
+export interface InTransitShipmentDTO {
+  id: string;
+  sourceType: InTransitSourceType;
+  documentNumber: string;
+  formalTransferId: string | null;
+  formalTransferStatus: string | null;
+  referenceId: string | null;
+  dispatchedAt: string;
+  ageHours: number;
+  isOverdue: boolean;
+  slaHours: number;
+  originWarehouse: InTransitWarehouseRefDTO;
+  destinationWarehouse: InTransitWarehouseRefDTO;
+  status: InTransitShipmentStatus;
+  totalDispatchedQty: string;
+  totalClearedQty: string;
+  totalRemainingInTransitQty: string;
+  progressPercent: number;
+  receiptsCount: number;
+  canReceive: boolean;
+  canRecallToSource: boolean;
+  notes: string | null;
+  lines: InTransitShipmentLineDTO[];
+}
+
+export interface InTransitKPISummary {
+  activeShipmentsCount: number;
+  totalUnitsInTransit: string;
+  overdueShipmentsCount: number;
+  partialReceiptsCount: number;
+  settledLast30DaysCount: number;
+  slaHours: number;
+}
+
+export interface InTransitShipmentsFilter {
+  companyId?: string;
+  statusView?: InTransitStatusView;
+  sourceType?: InTransitSourceType;
+  branchId?: string;
+  originWarehouseId?: string;
+  destinationWarehouseId?: string;
+  search?: string;
+  limit?: number;
+}
+
+export interface InTransitShipmentsResponse {
+  data: InTransitShipmentDTO[];
+  kpi: InTransitKPISummary;
+}
+

@@ -3,28 +3,51 @@
  * Feature: 010-transactions-management (US4: T039)
  */
 
-import React, { useState } from 'react';
-import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
-import { useQuery, useMutation } from '@tanstack/react-query';
-import { RotateCcw, ArrowLeft, Search } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Card, CardContent } from '@/components/ui/card';
-import { listSalesInvoicesServerFn } from '@/modules/sales/api/sales-orders.api';
-import { createSalesReturnServerFn } from '@/modules/returns/api/sales-returns.api';
-import { ReturnItemWizard } from '@/modules/returns/components/ReturnItemWizard';
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router'
+import { ArrowLeft, RotateCcw, Search } from 'lucide-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import i18n from '@/lib/i18n'
+import { formatLocaleCurrency } from '@/lib/i18n/format'
+import { generateSeoMeta } from '@/lib/seo/meta'
+import { createSalesReturnServerFn } from '@/modules/returns/api/sales-returns.api'
+import {
+  ReturnItemWizard,
+  type ReturnWizardInvoice,
+  type ReturnWizardSubmitPayload,
+} from '@/modules/returns/components/ReturnItemWizard'
+import { listSalesInvoicesServerFn } from '@/modules/sales/api/sales-orders.api'
+
+type EligibleInvoice = ReturnWizardInvoice & {
+  grandTotal: string | number
+}
 
 export const Route = createFileRoute('/returns/new')({
   beforeLoad: () => {
-    throw redirect({ to: '/refunds/new' });
+    throw redirect({ to: '/refunds/new' })
   },
+  head: () => ({
+    meta: generateSeoMeta({
+      title: i18n.t('returns:seo.newTitle', 'Create Sales Return | Enterprise POS & Inventory'),
+      description: i18n.t(
+        'returns:seo.newDesc',
+        'Select a posted invoice, inspect returned items, and route stock dispositions.',
+      ),
+    }),
+  }),
   component: NewSalesReturnPage,
-});
+})
 
 function NewSalesReturnPage() {
-  const navigate = useNavigate();
-  const [invoiceSearch, setInvoiceSearch] = useState('');
-  const [selectedInvoiceId, setSelectedInvoiceId] = useState<string>('');
+  const { t, i18n: i18nHook } = useTranslation('returns')
+  const navigate = useNavigate()
+  const [invoiceSearch, setInvoiceSearch] = useState('')
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState<string>('')
 
   const { data: invoicesData } = useQuery({
     queryKey: ['return-eligible-invoices', invoiceSearch],
@@ -36,14 +59,14 @@ function NewSalesReturnPage() {
           pageSize: 25,
         },
       }),
-  });
+  })
 
-  const invoices = invoicesData?.items || [];
+  const invoices = (invoicesData?.items || []) as EligibleInvoice[]
   const selectedInvoice =
-    invoices.find((inv: any) => inv.id === selectedInvoiceId) || invoices[0] || null;
+    invoices.find((inv) => inv.id === selectedInvoiceId) || invoices[0] || null
 
   const createReturnMutation = useMutation({
-    mutationFn: (payload: any) =>
+    mutationFn: (payload: ReturnWizardSubmitPayload) =>
       createSalesReturnServerFn({
         data: {
           ...payload,
@@ -52,9 +75,13 @@ function NewSalesReturnPage() {
         },
       }),
     onSuccess: () => {
-      navigate({ to: '/returns' });
+      toast.success(t('pages.new.submitSuccess'))
+      void navigate({ to: '/returns' })
     },
-  });
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : t('pages.new.submitError'))
+    },
+  })
 
   return (
     <div className="p-6 space-y-6 max-w-6xl mx-auto">
@@ -62,18 +89,16 @@ function NewSalesReturnPage() {
         <div className="flex items-center gap-3">
           <Link to="/returns">
             <Button variant="ghost" size="sm">
-              <ArrowLeft className="w-4 h-4 mr-1" />
-              Back
+              <ArrowLeft className="w-4 h-4 me-1 rtl:rotate-180" />
+              {t('pages.new.backBtn')}
             </Button>
           </Link>
           <div>
             <h1 className="text-2xl font-bold flex items-center gap-2">
               <RotateCcw className="w-6 h-6 text-primary" />
-              Create Sales Return & Inspection
+              {t('pages.new.heading')}
             </h1>
-            <p className="text-xs text-muted-foreground">
-              Select a posted invoice, inspect returned items, and route to sellable or damaged/quarantine stock.
-            </p>
+            <p className="text-xs text-muted-foreground">{t('pages.new.subheading')}</p>
           </div>
         </div>
       </div>
@@ -81,24 +106,25 @@ function NewSalesReturnPage() {
       <Card>
         <CardContent className="p-4 flex flex-col md:flex-row gap-3 items-center">
           <div className="relative flex-1 w-full">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Search className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Search original invoice number..."
+              placeholder={t('pages.new.searchPlaceholder')}
               value={invoiceSearch}
               onChange={(e) => setInvoiceSearch(e.target.value)}
-              className="pl-9"
+              className="ps-9"
             />
           </div>
 
           <select
             value={selectedInvoice?.id || ''}
             onChange={(e) => setSelectedInvoiceId(e.target.value)}
-            className="h-9 rounded-md border bg-background px-3 text-xs min-w-[260px]"
+            className="h-9 rounded-md border border-border bg-background px-3 text-xs min-w-[260px]"
           >
-            {invoices.length === 0 && <option value="">No Posted Invoices Found</option>}
-            {invoices.map((inv: any) => (
+            {invoices.length === 0 && <option value="">{t('pages.new.noInvoices')}</option>}
+            {invoices.map((inv) => (
               <option key={inv.id} value={inv.id}>
-                {inv.invoiceNumber} — {inv.customerName} (${Number(inv.grandTotal).toFixed(2)})
+                {inv.invoiceNumber} — {inv.customerName} (
+                {formatLocaleCurrency(inv.grandTotal, 'EGP', i18nHook.language)})
               </option>
             ))}
           </select>
@@ -110,11 +136,10 @@ function NewSalesReturnPage() {
           invoice={selectedInvoice}
           isSubmitting={createReturnMutation.isPending}
           onSubmitReturn={async (payload) => {
-            await createReturnMutation.mutateAsync(payload);
+            await createReturnMutation.mutateAsync(payload)
           }}
         />
       )}
     </div>
-  );
+  )
 }
-

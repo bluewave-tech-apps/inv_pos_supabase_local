@@ -3,35 +3,35 @@
  * Feature: 009-supplier-management (US8: T069)
  */
 
-import { describe, it, expect, beforeAll } from 'vitest';
-import { prisma } from '@/lib/db/prisma';
-import { Decimal } from 'decimal.js';
-import { SupplierService } from '@/modules/suppliers/services/supplier.service';
-import { SupplierEvaluationService } from '@/modules/suppliers/services/supplier-evaluation.service';
+import { Decimal } from 'decimal.js'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { prisma } from '@/lib/db/prisma'
+import { SupplierService } from '@/modules/suppliers/services/supplier.service'
+import { SupplierEvaluationService } from '@/modules/suppliers/services/supplier-evaluation.service'
 import {
   calculateCompositeScore,
   mapScoreToGrade,
-} from '@/modules/suppliers/utils/scorecard-calculator';
+} from '@/modules/suppliers/utils/scorecard-calculator'
 
 describe('US8: Automated & Manual Supplier Performance Evaluation', () => {
-  const supplierService = new SupplierService();
-  const evaluationService = new SupplierEvaluationService();
+  const supplierService = new SupplierService()
+  const evaluationService = new SupplierEvaluationService()
 
-  let companyId: bigint;
-  let employeeId: bigint;
-  let supplierId: bigint;
-  const suffix = Date.now().toString().slice(-6);
+  let companyId: bigint
+  let employeeId: bigint
+  let supplierId: bigint
+  const suffix = Date.now().toString().slice(-6)
 
   beforeAll(async () => {
     // 1. Locate company
-    const company = await prisma.company.findFirstOrThrow({ where: { isActive: true } });
-    companyId = company.id;
+    const company = await prisma.company.findFirstOrThrow({ where: { isActive: true } })
+    companyId = company.id
 
     // 2. Locate employee
     const employee = await prisma.employee.findFirstOrThrow({
       where: { primaryBranch: { companyId } },
-    });
-    employeeId = employee.id;
+    })
+    employeeId = employee.id
 
     // 3. Create test supplier
     const supplier = await supplierService.createSupplier(
@@ -40,10 +40,10 @@ describe('US8: Automated & Manual Supplier Performance Evaluation', () => {
         code: `SUP-EVL-${suffix}`,
         name: `Evaluation Vendor ${suffix}`,
       },
-      employeeId.toString()
-    );
-    supplierId = BigInt(supplier.id);
-  });
+      employeeId.toString(),
+    )
+    supplierId = BigInt(supplier.id)
+  })
 
   describe('Scorecard Mathematical Engine & Grade Mapping', () => {
     it('calculates weighted composite score with exact weights (30/30/20/10/10)', () => {
@@ -54,37 +54,33 @@ describe('US8: Automated & Manual Supplier Performance Evaluation', () => {
         orderFulfillmentRate: 80,
         priceCompetitivenessRate: 90,
         leadTimePerformanceRate: 100,
-      });
+      })
 
-      expect(result).toBe(92);
-      expect(mapScoreToGrade(result)).toBe('A');
-    });
+      expect(result).toBe(92)
+      expect(mapScoreToGrade(result)).toBe('A')
+    })
 
     it('correctly maps scores to letter grades across all boundary intervals', () => {
-      expect(mapScoreToGrade(96)).toBe('A');
-      expect(mapScoreToGrade(91)).toBe('A');
-      expect(mapScoreToGrade(85)).toBe('B');
-      expect(mapScoreToGrade(75)).toBe('C');
-      expect(mapScoreToGrade(65)).toBe('D');
-      expect(mapScoreToGrade(55)).toBe('F');
-    });
-  });
+      expect(mapScoreToGrade(96)).toBe('A')
+      expect(mapScoreToGrade(91)).toBe('A')
+      expect(mapScoreToGrade(85)).toBe('B')
+      expect(mapScoreToGrade(75)).toBe('C')
+      expect(mapScoreToGrade(65)).toBe('D')
+      expect(mapScoreToGrade(55)).toBe('F')
+    })
+  })
 
   describe('Automated Evaluation & Minimum Transaction Threshold', () => {
     it('returns isInsufficientHistory=true for vendors with fewer than minimum orders', async () => {
-      const scorecard = await evaluationService.calculateAutomatedScorecard(
-        supplierId,
-        companyId,
-        {
-          periodStart: new Date('2026-01-01'),
-          periodEnd: new Date('2026-12-31'),
-        }
-      );
+      const scorecard = await evaluationService.calculateAutomatedScorecard(supplierId, companyId, {
+        periodStart: new Date('2026-01-01'),
+        periodEnd: new Date('2026-12-31'),
+      })
 
-      expect(scorecard.isInsufficientHistory).toBe(true);
-      expect(scorecard.minOrdersThreshold).toBe(3);
-    });
-  });
+      expect(scorecard.isInsufficientHistory).toBe(true)
+      expect(scorecard.minOrdersThreshold).toBe(3)
+    })
+  })
 
   describe('Manual Structured Evaluation & Master Profile Synchronization', () => {
     it('submits a structured manual evaluation and updates master score upon approval', async () => {
@@ -133,14 +129,14 @@ describe('US8: Automated & Manual Supplier Performance Evaluation', () => {
             },
           ],
         },
-        { companyId, employeeId }
-      );
+        { companyId, employeeId },
+      )
 
-      expect(evalRecord.id).toBeDefined();
-      expect(evalRecord.status).toBe('DRAFT');
+      expect(evalRecord.id).toBeDefined()
+      expect(evalRecord.status).toBe('DRAFT')
       // 90*0.3 + 95*0.3 + 85*0.2 + 90*0.1 + 100*0.1 = 27 + 28.5 + 17 + 9 + 10 = 91.5
-      expect(evalRecord.overallScore).toBe(91.5);
-      expect(evalRecord.grade).toBe('A');
+      expect(evalRecord.overallScore).toBe(91.5)
+      expect(evalRecord.grade).toBe('A')
 
       // Approve evaluation
       const approved = await evaluationService.approveEvaluation(
@@ -149,19 +145,18 @@ describe('US8: Automated & Manual Supplier Performance Evaluation', () => {
           decision: 'APPROVED',
           comments: 'Approved by Procurement Committee',
         },
-        { companyId, employeeId }
-      );
+        { companyId, employeeId },
+      )
 
-      expect(approved.status).toBe('APPROVED');
+      expect(approved.status).toBe('APPROVED')
 
       // Verify Supplier Master record updated with latest score and grade
       const masterSupplier = await prisma.supplier.findUniqueOrThrow({
         where: { id: supplierId },
-      });
+      })
 
-      expect(Number(masterSupplier.evaluationScore)).toBe(91.5);
-      expect(masterSupplier.evaluationGrade).toBe('A');
-    });
-  });
-});
-
+      expect(Number(masterSupplier.evaluationScore)).toBe(91.5)
+      expect(masterSupplier.evaluationGrade).toBe('A')
+    })
+  })
+})

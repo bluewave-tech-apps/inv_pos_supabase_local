@@ -93,6 +93,7 @@ export const getPosDashboardKpisServerFn = createServerFn({ method: 'GET' })
       fromDate: data?.fromDate,
       toDate: data?.toDate,
       enforceRbac: true,
+      skipPermissionAssert: true,
     })
   })
 
@@ -115,6 +116,7 @@ export const getPosTerminalSalesReportServerFn = createServerFn({ method: 'GET' 
       fromDate: data?.fromDate,
       toDate: data?.toDate,
       enforceRbac: true,
+      skipPermissionAssert: true,
     })
   })
 
@@ -139,6 +141,7 @@ export const getPosCashVarianceReportServerFn = createServerFn({ method: 'GET' }
       toDate: data?.toDate,
       onlyWithVariance: data?.onlyWithVariance,
       enforceRbac: true,
+      skipPermissionAssert: true,
     })
   })
 
@@ -162,6 +165,7 @@ export const getPosEmployeePerformanceReportServerFn = createServerFn({ method: 
       fromDate: data?.fromDate,
       toDate: data?.toDate,
       enforceRbac: true,
+      skipPermissionAssert: true,
     })
   })
 
@@ -204,6 +208,7 @@ export const queryPosAuditLogsServerFn = createServerFn({ method: 'GET' })
         offset: data?.offset,
       },
       enforceRbac: true,
+      skipPermissionAssert: true,
     })
   })
 
@@ -226,6 +231,7 @@ export const getPosProductSalesReportServerFn = createServerFn({ method: 'GET' }
       fromDate: data?.fromDate,
       toDate: data?.toDate,
       enforceRbac: true,
+      skipPermissionAssert: true,
     })
   })
 
@@ -248,6 +254,7 @@ export const getPosPaymentMixReportServerFn = createServerFn({ method: 'GET' })
       fromDate: data?.fromDate,
       toDate: data?.toDate,
       enforceRbac: true,
+      skipPermissionAssert: true,
     })
   })
 
@@ -282,6 +289,7 @@ export const getPosRegisterXZReportServerFn = createServerFn({ method: 'GET' })
       registerSessionId: data.registerSessionId,
       canViewBlindCount,
       enforceRbac: true,
+      skipPermissionAssert: true,
     })
   })
 
@@ -319,6 +327,7 @@ export const exportPosReportCsvServerFn = createServerFn({ method: 'GET' })
       authUserId: ctx.userId ?? undefined,
       ...data,
       enforceRbac: true,
+      skipPermissionAssert: true,
     })
   })
 

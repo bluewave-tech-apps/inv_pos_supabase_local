@@ -92,19 +92,19 @@ export function RefundDashboardPage() {
       <Card>
         <CardContent className="pt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <Label className="text-xs">{isAr ? 'معرف الفرع' : 'Branch ID'}</Label>
+            <Label className="text-xs">{t('dashboard.branchId', 'Branch ID')}</Label>
             <Input
               value={branchId}
               onChange={(e) => setBranchId(e.target.value)}
-              placeholder={isAr ? 'كل الفروع المصرح بها' : 'All authorized branches'}
+              placeholder={t('dashboard.allAuthorizedBranches', 'All authorized branches')}
             />
           </div>
           <div>
-            <Label className="text-xs">{isAr ? 'من تاريخ' : 'Date From'}</Label>
+            <Label className="text-xs">{t('dashboard.dateFrom', 'Date From')}</Label>
             <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
           </div>
           <div>
-            <Label className="text-xs">{isAr ? 'إلى تاريخ' : 'Date To'}</Label>
+            <Label className="text-xs">{t('dashboard.dateTo', 'Date To')}</Label>
             <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
           </div>
         </CardContent>
@@ -112,13 +112,13 @@ export function RefundDashboardPage() {
 
       {isLoading && (
         <div className="py-10 text-center text-sm text-muted-foreground">
-          {isAr ? 'جاري تحميل مؤشرات الاسترداد...' : 'Loading refund analytics...'}
+          {t('dashboard.loadingAnalytics', 'Loading refund analytics...')}
         </div>
       )}
 
       {error && (
         <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
-          {error instanceof Error ? error.message : 'Failed to load dashboard'}
+          {error instanceof Error ? error.message : t('dashboard.loadFailed', 'Failed to load dashboard')}
         </div>
       )}
 
@@ -190,7 +190,7 @@ export function RefundDashboardPage() {
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">
                   <PackageSearch className="inline h-3.5 w-3.5 me-1" />
-                  {isAr ? 'معدل التسوية الإجمالي:' : 'Settled Total:'}{' '}
+                  {t('dashboard.settledTotal', 'Settled Total:')}{' '}
                   <span className="font-mono">{fmtCurrency(summary.totalSettledAmount)}</span>
                 </p>
               </CardContent>
@@ -240,7 +240,7 @@ export function RefundDashboardPage() {
               <CardContent className="space-y-2">
                 {summary.byMethod.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    {isAr ? 'لا توجد دفعات مسوية بعد' : 'No settled payouts in range'}
+                    {t('dashboard.noSettledPayouts', 'No settled payouts in range')}
                   </p>
                 ) : (
                   summary.byMethod.map((m) => (
@@ -249,7 +249,7 @@ export function RefundDashboardPage() {
                       className="flex items-center justify-between border-b pb-2 text-xs last:border-0"
                     >
                       <span className="font-medium">
-                        {m.paymentMethod} ({m.count})
+                        {t(`paymentMethods.${m.paymentMethod}`, m.paymentMethod)} ({m.count})
                       </span>
                       <span className="font-mono font-semibold">{fmtCurrency(m.amount)}</span>
                     </div>

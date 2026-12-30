@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { useUIStore } from '@/stores/ui.store'
+import { useUIStore, getSystemTheme } from '@/stores/ui.store'
 import { useTheme } from '@/lib/theme/useTheme'
 
 describe('UI Store (useUIStore)', () => {
@@ -17,8 +17,8 @@ describe('UI Store (useUIStore)', () => {
     expect(state.isSidebarCollapsed).toBe(false)
     expect(state.isMobileSidebarOpen).toBe(false)
     expect(state.isCommandSearchOpen).toBe(false)
-    expect(state.theme).toBe('dark')
-    expect(state.resolvedTheme).toBe('dark')
+    expect(state.theme).toBe('system')
+    expect(state.resolvedTheme).toBe(getSystemTheme())
     expect(state.layoutDensity).toBe('comfortable')
     expect(state.contentWidth).toBe('contained')
   })
@@ -54,7 +54,18 @@ describe('UI Store (useUIStore)', () => {
     expect(useUIStore.getState().isCommandSearchOpen).toBe(false)
   })
 
-  it('should toggle theme modes and update resolvedTheme & document attributes', () => {
+  it('should toggle theme modes and update resolvedTheme, document attributes, and colorScheme', () => {
+    let metaEl: HTMLMetaElement | null = null
+    if (typeof document !== 'undefined') {
+      metaEl = document.querySelector('meta[name="theme-color"]')
+      if (!metaEl) {
+        metaEl = document.createElement('meta')
+        metaEl.setAttribute('name', 'theme-color')
+        metaEl.setAttribute('content', '#f5f5f7')
+        document.head.appendChild(metaEl)
+      }
+    }
+
     // Switch to light
     useUIStore.getState().setTheme('light')
     expect(useUIStore.getState().theme).toBe('light')
@@ -62,6 +73,8 @@ describe('UI Store (useUIStore)', () => {
     if (typeof document !== 'undefined') {
       expect(document.documentElement.classList.contains('dark')).toBe(false)
       expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+      expect(document.documentElement.style.colorScheme).toBe('light')
+      expect(metaEl?.getAttribute('content')).toBe('#f5f5f7')
     }
 
     // Switch to dark
@@ -71,6 +84,8 @@ describe('UI Store (useUIStore)', () => {
     if (typeof document !== 'undefined') {
       expect(document.documentElement.classList.contains('dark')).toBe(true)
       expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+      expect(document.documentElement.style.colorScheme).toBe('dark')
+      expect(metaEl?.getAttribute('content')).toBe('#000000')
     }
 
     // Switch to system
@@ -94,7 +109,7 @@ describe('UI Store (useUIStore)', () => {
   })
 
   it('should reset layout and theme configuration back to defaults', () => {
-    useUIStore.getState().setTheme('light')
+    useUIStore.getState().setTheme('dark')
     useUIStore.getState().setLayoutDensity('compact')
     useUIStore.getState().setContentWidth('full')
     useUIStore.getState().setSidebarCollapsed(true)
@@ -102,8 +117,8 @@ describe('UI Store (useUIStore)', () => {
     useUIStore.getState().resetLayoutConfig()
 
     const state = useUIStore.getState()
-    expect(state.theme).toBe('dark')
-    expect(state.resolvedTheme).toBe('dark')
+    expect(state.theme).toBe('system')
+    expect(state.resolvedTheme).toBe(getSystemTheme())
     expect(state.layoutDensity).toBe('comfortable')
     expect(state.contentWidth).toBe('contained')
     expect(state.isSidebarCollapsed).toBe(false)

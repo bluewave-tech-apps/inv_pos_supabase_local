@@ -8,12 +8,13 @@
 import { z } from 'zod';
 
 export const ExceptionTypeEnum = z.enum([
+  'PICKING_SHORTAGE',
   'DAMAGED_STOCK',
-  'SHORTAGE',
-  'SERIAL_MISMATCH',
-  'QUALITY_REJECTED',
-  'DELIVERY_FAILURE',
-  'OTHER',
+  'QUALITY_FAILURE',
+  'RESERVATION_CONFLICT',
+  'DELIVERY_FAILED',
+  'FLEETBASE_SYNC_FAILED',
+  'COUNT_LOCK_BLOCKED',
 ]);
 
 export const ExceptionSeverityEnum = z.enum([
@@ -25,9 +26,9 @@ export const ExceptionSeverityEnum = z.enum([
 
 export const FulfillmentExceptionStatusEnum = z.enum([
   'OPEN',
-  'IN_PROGRESS',
+  'INVESTIGATING',
   'RESOLVED',
-  'CANCELLED',
+  'IGNORED',
 ]);
 
 export const DeliveryReviewStatusEnum = z.enum(['APPROVED', 'REJECTED']);

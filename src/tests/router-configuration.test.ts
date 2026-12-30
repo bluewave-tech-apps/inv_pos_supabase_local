@@ -4,27 +4,34 @@ import path from 'node:path'
 import { getRouter } from '@/router'
 import { Route as RootRoute } from '@/routes/__root'
 import { NotFoundPage } from '@/components/common/NotFoundPage'
+import { RouteErrorPage } from '@/components/common/RouteErrorPage'
 import i18n from '@/lib/i18n'
 
 describe('Router & 404 Configuration', () => {
-  it('should initialize router with defaultNotFoundComponent configured', () => {
+  it('should initialize router with defaultNotFoundComponent and defaultErrorComponent configured', () => {
     const router = getRouter()
     expect(router).toBeDefined()
     expect(router.options.defaultNotFoundComponent).toBe(NotFoundPage)
+    expect(router.options.defaultErrorComponent).toBe(RouteErrorPage)
   })
 
-  it('should have notFoundComponent configured on root route', () => {
+  it('should have notFoundComponent and errorComponent configured on root route', () => {
     expect(RootRoute.options.notFoundComponent).toBe(NotFoundPage)
+    expect(typeof RootRoute.options.errorComponent).toBe('function')
   })
 
-  it('should have symmetrical 404 translation keys in English and Arabic locales', async () => {
+  it('should have symmetrical 404 and error fallback translation keys in English and Arabic locales', async () => {
     await i18n.changeLanguage('en')
     expect(i18n.t('error.notFoundTitle')).toBe('404 - Page Not Found')
     expect(i18n.t('error.returnHome')).toBe('Back to Dashboard')
+    expect(i18n.t('error.unexpectedTitle')).toBe('Something Went Wrong')
+    expect(i18n.t('error.retry')).toBe('Try Again')
 
     await i18n.changeLanguage('ar')
     expect(i18n.t('error.notFoundTitle')).toBe('٤٠٤ - الصفحة غير موجودة')
     expect(i18n.t('error.returnHome')).toBe('العودة للوحة التحكم')
+    expect(i18n.t('error.unexpectedTitle')).toBe('حدث خطأ غير متوقع')
+    expect(i18n.t('error.retry')).toBe('إعادة المحاولة')
   })
 
   it('should enforce TanStack Router code-splitting: no non-Route exports in src/routes', () => {

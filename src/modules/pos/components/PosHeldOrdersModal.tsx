@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   PauseCircle,
@@ -49,6 +50,7 @@ export function PosHeldOrdersModal({
   initialTab = 'list',
   currencySymbol = '$',
 }: PosHeldOrdersModalProps) {
+  const { t } = useTranslation('pos');
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'hold' | 'list'>(initialTab);
   const [cartReference, setCartReference] = useState('');
@@ -66,6 +68,7 @@ export function PosHeldOrdersModal({
     selectedWarehouseId,
     customerId,
     appliedCoupons,
+    appliedPromotionCodes,
     items,
     clearCart,
     setResumedFromSuspendedCartId,
@@ -75,6 +78,7 @@ export function PosHeldOrdersModal({
     updateItemWarehouse,
     updateItemDiscount,
     addCouponCode,
+    addPromotionCode,
     getTotals,
   } = usePOSCartStore();
 
@@ -110,7 +114,7 @@ export function PosHeldOrdersModal({
   const holdMutation = useMutation({
     mutationFn: () => {
       if (!selectedTerminalId || items.length === 0) {
-        throw new Error('Select an active terminal and add at least one item before holding the order.');
+        throw new Error(t('cartOps.heldOrders.selectTerminalAndItem'));
       }
       return suspendPOSCartServerFn({
         data: {
@@ -119,6 +123,7 @@ export function PosHeldOrdersModal({
           customerId: customerId || null,
           cartReference: cartReference.trim() || undefined,
           couponCodes: appliedCoupons,
+          promotionCodes: appliedPromotionCodes,
           notes: notes.trim() || null,
           lines: items.map((it) => ({
             inventoryItemId: it.inventoryItemId,
@@ -141,13 +146,13 @@ export function PosHeldOrdersModal({
       setActiveTab('list');
       setFeedback({
         type: 'success',
-        messages: [`Order parked under reference ${held.cartReference}.`],
+        messages: [t('cartOps.heldOrders.orderParked', { reference: held.cartReference })],
       });
     },
     onError: (err: any) => {
       setFeedback({
         type: 'error',
-        messages: [err?.message || 'Failed to hold order.'],
+        messages: [err?.message || t('cartOps.heldOrders.holdFailed')],
       });
     },
   });
@@ -163,12 +168,15 @@ export function PosHeldOrdersModal({
       if (res.cart.customerId) {
         setCustomer({
           customerId: res.cart.customerId,
-          customerName: res.cart.customerName || 'Customer',
+          customerName: res.cart.customerName || t('cartOps.heldOrders.defaultCustomer'),
         });
       }
 
       for (const coupon of res.cart.couponCodes ?? []) {
         addCouponCode(coupon);
+      }
+      for (const promoCode of res.cart.promotionCodes ?? []) {
+        addPromotionCode(promoCode);
       }
 
       const warnMap = new Map(
@@ -180,7 +188,7 @@ export function PosHeldOrdersModal({
         addItem({
           inventoryItemId: l.inventoryItemId,
           sku: l.itemCode || l.inventoryItemId,
-          name: l.itemName || `Item #${l.inventoryItemId}`,
+          name: l.itemName || t('cartOps.heldOrders.defaultItem', { id: l.inventoryItemId }),
           unitOfMeasureId: l.unitOfMeasureId,
           unitSymbol: 'pc',
           unitPrice: (l.manualUnitPrice ?? 25).toFixed(4),
@@ -201,10 +209,13 @@ export function PosHeldOrdersModal({
         setFeedback({
           type: 'warning',
           messages: [
-            `Resumed order ${res.cart.cartReference} with stock warnings:`,
-            ...insufficient.map(
-              (w) =>
-                `Item #${w.inventoryItemId}: requested ${w.requestedQuantity}, only ${w.availableQuantity} available.`
+            t('cartOps.heldOrders.resumedWithWarnings', { reference: res.cart.cartReference }),
+            ...insufficient.map((w) =>
+              t('cartOps.heldOrders.stockWarningLine', {
+                id: w.inventoryItemId,
+                requested: w.requestedQuantity,
+                available: w.availableQuantity,
+              })
             ),
           ],
         });
@@ -214,7 +225,7 @@ export function PosHeldOrdersModal({
     } catch (err: any) {
       setFeedback({
         type: 'error',
-        messages: [err?.message || 'Unable to resume held order.'],
+        messages: [err?.message || t('cartOps.heldOrders.resumeFailed')],
       });
     } finally {
       setBusyId(null);
@@ -226,18 +237,18 @@ export function PosHeldOrdersModal({
     setFeedback(null);
     try {
       await cancelSuspendedPOSCartServerFn({
-        data: { cartId: cart.id, reason: 'Voided from POS Terminal Cashier' },
+        data: { cartId: cart.id, reason: t('cartOps.heldOrders.voidReason') },
       });
       queryClient.invalidateQueries({ queryKey: ['pos-suspended-carts'] });
       void refetch();
       setFeedback({
         type: 'success',
-        messages: [`Held order ${cart.cartReference} voided.`],
+        messages: [t('cartOps.heldOrders.orderVoided', { reference: cart.cartReference })],
       });
     } catch (err: any) {
       setFeedback({
         type: 'error',
-        messages: [err?.message || 'Unable to void held order.'],
+        messages: [err?.message || t('cartOps.heldOrders.voidFailed')],
       });
     } finally {
       setBusyId(null);
@@ -248,15 +259,14 @@ export function PosHeldOrdersModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[760px] max-h-[85vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[760px] max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <PauseCircle className="w-5 h-5 text-amber-500" />
-            Hold &amp; Resume Orders
+            {t('cartOps.heldOrders.title')}
           </DialogTitle>
           <DialogDescription>
-            Park the active customer order without reserving physical warehouse inventory, or
-            resume a held order back into the register cart.
+            {t('cartOps.heldOrders.description')}
           </DialogDescription>
         </DialogHeader>
 
@@ -292,11 +302,11 @@ export function PosHeldOrdersModal({
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="list" className="text-xs gap-1.5">
               <Play className="w-3.5 h-3.5" />
-              Held Orders ({carts.length})
+              {t('cartOps.heldOrders.tabList', { count: carts.length })}
             </TabsTrigger>
             <TabsTrigger value="hold" className="text-xs gap-1.5" disabled={items.length === 0}>
               <PauseCircle className="w-3.5 h-3.5" />
-              Hold Current Cart ({items.length})
+              {t('cartOps.heldOrders.tabHold', { count: items.length })}
             </TabsTrigger>
           </TabsList>
 
@@ -305,29 +315,29 @@ export function PosHeldOrdersModal({
               anyOf={['pos.cart.resume', 'pos.sale.create']}
               fallback={
                 <p className="text-xs text-destructive py-6 text-center">
-                  You do not have permission (pos.cart.resume) to view or resume held orders.
+                  {t('cartOps.heldOrders.noResumePermission')}
                 </p>
               }
             >
               <div className="flex items-center gap-2">
                 <div className="relative flex-1">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <Search className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     value={searchFilter}
                     onChange={(e) => setSearchFilter(e.target.value)}
-                    placeholder="Filter held orders by reference tag, customer, or note..."
-                    className="pl-9 h-8 text-xs"
+                    placeholder={t('cartOps.heldOrders.filterPlaceholder')}
+                    className="ps-9 h-8 text-xs"
                   />
                 </div>
                 <Badge variant="outline" className="text-xs">
-                  {filteredCarts.length} Suspended
+                  {t('cartOps.heldOrders.suspendedCount', { count: filteredCarts.length })}
                 </Badge>
               </div>
 
               {isLoading ? (
                 <div className="py-10 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Loading held orders...
+                  {t('cartOps.heldOrders.loading')}
                 </div>
               ) : (
                 <SuspendedCartsTable
@@ -345,37 +355,40 @@ export function PosHeldOrdersModal({
               anyOf={['pos.cart.suspend', 'pos.sale.create']}
               fallback={
                 <p className="text-xs text-destructive py-6 text-center">
-                  You do not have permission (pos.cart.suspend) to hold orders.
+                  {t('cartOps.heldOrders.noHoldPermission')}
                 </p>
               }
             >
               <div className="p-3 rounded-lg border bg-muted/20 flex items-center justify-between text-xs">
                 <span>
-                  Active Cart: <strong>{items.length} line(s)</strong>
+                  {t('cartOps.heldOrders.activeCartLines')}{' '}
+                  <strong>{t('cartOps.heldOrders.lineCount', { count: items.length })}</strong>
                 </span>
                 <span className="font-bold text-primary">
-                  Total: {currencySymbol}
-                  {Number(totals.grandTotal).toFixed(2)}
+                  {t('cartOps.heldOrders.totalLabel', {
+                    currency: currencySymbol,
+                    total: Number(totals.grandTotal).toFixed(2),
+                  })}
                 </span>
               </div>
 
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <Label className="text-xs">Hold Reference Tag (Optional)</Label>
+                  <Label className="text-xs">{t('cartOps.heldOrders.referenceTagLabel')}</Label>
                   <Input
                     value={cartReference}
                     onChange={(e) => setCartReference(e.target.value)}
-                    placeholder="e.g. COUNTER-WAIT-1, CUSTOMER-WALLET"
+                    placeholder={t('cartOps.heldOrders.referenceTagPlaceholder')}
                     className="h-9 text-xs font-mono uppercase"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-xs">Cashier Notes (Optional)</Label>
+                  <Label className="text-xs">{t('cartOps.heldOrders.cashierNotesLabel')}</Label>
                   <Input
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="e.g. Customer stepped out to fetch card..."
+                    placeholder={t('cartOps.heldOrders.cashierNotesPlaceholder')}
                     className="h-9 text-xs"
                   />
                 </div>
@@ -388,13 +401,13 @@ export function PosHeldOrdersModal({
                 >
                   {holdMutation.isPending ? (
                     <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Holding Order...
+                      <Loader2 className="w-4 h-4 me-2 animate-spin" />
+                      {t('cartOps.heldOrders.holding')}
                     </>
                   ) : (
                     <>
-                      <PauseCircle className="w-4 h-4 mr-2" />
-                      Confirm Hold Order
+                      <PauseCircle className="w-4 h-4 me-2" />
+                      {t('cartOps.heldOrders.confirmHold')}
                     </>
                   )}
                 </Button>

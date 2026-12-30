@@ -4,22 +4,22 @@
  * @module modules/suppliers/api/supplier-evaluations.api
  */
 
-import { createServerFn } from '@tanstack/react-start';
-import { z } from 'zod';
-import { getTenantContext } from '@/modules/products/api/tenant-context.server';
-import { SupplierEvaluationService } from '../services/supplier-evaluation.service';
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
 import {
-  CreateEvaluationSchema,
   ApproveEvaluationSchema,
-} from '../schemas/supplier-evaluation.schema';
+  CreateEvaluationSchema,
+} from '../schemas/supplier-evaluation.schema'
+import { SupplierEvaluationService } from '../services/supplier-evaluation.service'
+import { parseBigIntId, requireAuthorizedSupplierContext } from '../utils/supplier-auth.server'
 
-const getEvaluationService = () => new SupplierEvaluationService();
+const getEvaluationService = () => new SupplierEvaluationService()
 
 const ScorecardQuerySchema = z.object({
   supplierId: z.string().min(1),
   periodStart: z.string().min(1),
   periodEnd: z.string().min(1),
-});
+})
 
 /**
  * Calculate automated scorecard from historical receipts
@@ -27,16 +27,20 @@ const ScorecardQuerySchema = z.object({
 export const calculateAutomatedScorecardServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => ScorecardQuerySchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.evaluation.view',
+      'suppliers.evaluation.manage',
+      'suppliers.supplier.view',
+    ])
     return await getEvaluationService().calculateAutomatedScorecard(
-      BigInt(data.supplierId),
+      parseBigIntId(data.supplierId, 'supplierId'),
       ctx.companyId,
       {
         periodStart: new Date(data.periodStart),
         periodEnd: new Date(data.periodEnd),
-      }
-    );
-  });
+      },
+    )
+  })
 
 /**
  * Save computed automated scorecard to database and update vendor rating
@@ -44,17 +48,19 @@ export const calculateAutomatedScorecardServerFn = createServerFn({ method: 'GET
 export const saveAutomatedScorecardServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ScorecardQuerySchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.evaluation.manage', {
+      isMutation: true,
+    })
     return await getEvaluationService().saveAutomatedScorecard(
-      BigInt(data.supplierId),
+      parseBigIntId(data.supplierId, 'supplierId'),
       ctx.companyId,
       {
         periodStart: new Date(data.periodStart),
         periodEnd: new Date(data.periodEnd),
       },
-      ctx.employeeId || 1n
-    );
-  });
+      ctx.employeeId,
+    )
+  })
 
 /**
  * Create a structured manual periodic evaluation
@@ -62,12 +68,14 @@ export const saveAutomatedScorecardServerFn = createServerFn({ method: 'POST' })
 export const createManualEvaluationServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateEvaluationSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.evaluation.manage', {
+      isMutation: true,
+    })
     return await getEvaluationService().createManualEvaluation(data, {
       companyId: ctx.companyId,
-      employeeId: ctx.employeeId || 1n,
-    });
-  });
+      employeeId: ctx.employeeId,
+    })
+  })
 
 /**
  * Approve or reject a supplier evaluation
@@ -75,12 +83,14 @@ export const createManualEvaluationServerFn = createServerFn({ method: 'POST' })
 export const approveEvaluationServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ApproveEvaluationSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext('suppliers.evaluation.manage', {
+      isMutation: true,
+    })
     return await getEvaluationService().approveEvaluation(data, {
       companyId: ctx.companyId,
-      employeeId: ctx.employeeId || 1n,
-    });
-  });
+      employeeId: ctx.employeeId,
+    })
+  })
 
 /**
  * List all historical evaluations for a supplier
@@ -88,10 +98,13 @@ export const approveEvaluationServerFn = createServerFn({ method: 'POST' })
 export const listSupplierEvaluationsServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.evaluation.view',
+      'suppliers.evaluation.manage',
+      'suppliers.supplier.view',
+    ])
     return await getEvaluationService().listSupplierEvaluations(
-      BigInt(supplierId),
-      ctx.companyId
-    );
-  });
-
+      parseBigIntId(supplierId, 'supplierId'),
+      ctx.companyId,
+    )
+  })

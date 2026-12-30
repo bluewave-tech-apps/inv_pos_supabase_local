@@ -1,6 +1,12 @@
 {
   "title": "القياس والتحكم الإداري والعمليات",
   "subtitle": "مراقبة مستأجري النظام في الوقت الفعلي، ومؤشرات صحة النظام، وصندوق الأحداث وقاعدة البيانات.",
+  "seo": {
+    "indexTitle": "إدارة المؤسسة والشركات | نظام نقاط البيع والمخزون المؤسسي",
+    "indexDesc": "إدارة الكيانات المؤسسية والأنشطة التجارية المسجلة والفروع ودليل وصول الموظفين.",
+    "settingsTitle": "إعدادات النظام | نظام نقاط البيع والمخزون المؤسسي",
+    "settingsDesc": "تخصيص مظهر العرض وكثافة الواجهة وحالة الشريط الجانبي وفحص بيئة محرك التشغيل."
+  },
   "metrics": {
     "totalTenants": "إجمالي المستأجرين",
     "activeUsers": "المستخدمون النشطون",
@@ -59,8 +65,10 @@
     "sidebarTitle": "حالة الشريط الجانبي الافتراضية",
     "sidebarCollapsed": "مطوي",
     "sidebarExpanded": "مفتوح",
+    "expandSidebar": "توسيع",
+    "collapseSidebar": "طي",
     "envCard": "بيئة قاعدة البيانات والمحرك",
-    "envCardDesc": "أوضاع اتصال بيئة التشغيل، وتجميع PgBouncer، ومؤشرات نسخة Supabase المحلية.",
+    "envCardDesc": "أوضاع اتصال بيئة التشغيل، وتجميع اتصالات PgBouncer، ومؤشرات نسخة Supabase المحلية.",
     "prismaEngine": "محرك قاعدة البيانات",
     "prismaDetails": "بريزما 7.x مع محول @prisma/adapter-pg الأصلي (PostgreSQL)",
     "edaEngine": "صندوق أحداث بنية الأحداث (EDA)",
@@ -69,6 +77,31 @@
     "supabaseDetails": "بيئة Docker محلية لـ PostgreSQL والمصادقة والتخزين (:8001)",
     "pgbouncerEngine": "مجمع الاتصالات",
     "pgbouncerDetails": "وضع تجميع المعاملات نشط على المنفذ 6543"
+  },
+  "statuses": {
+    "ACTIVE": "نشط",
+    "INVITED": "تمت الدعوة",
+    "DRAFT": "مسودة",
+    "SUSPENDED": "موقوف",
+    "DEACTIVATED": "معطل",
+    "BLOCKED": "محظور",
+    "PENDING_VERIFICATION": "بانتظار التحقق"
+  },
+  "fallbacks": {
+    "country": "الدولة",
+    "currency": "العملة",
+    "codeLabel": "الرمز:",
+    "corporateEmployee": "موظف شركة",
+    "generalStaff": "موظف عام",
+    "none": "لا يوجد",
+    "noCompaniesFound": "لم يتم العثور على كيان مؤسسي لمساحة العمل الحالية.",
+    "loadError": "فشل تحميل بيانات الإدارة. يُرجى المحاولة مرة أخرى.",
+    "retry": "إعادة المحاولة"
+  },
+  "pagination": {
+    "previousPage": "الصفحة السابقة",
+    "nextPage": "الصفحة التالية",
+    "rowsPerPage": "الصفوف لكل صفحة"
   },
   "enterpriseTitle": "إدارة المؤسسة والشركات",
   "enterpriseSubtitle": "الكيانات المؤسسية، وتصنيفات الأنشطة التجارية، ودليل الموظفين التابع لها.",
@@ -86,7 +119,7 @@
   "branchesCount": "عدد الفروع",
   "operatingFacilities": "منشأة تشغيلية",
   "businessActivities": "الأنشطة التجارية",
-  "businessActivitiesDesc": "التصنيفات المسجلة في أنشطة الشركة",
+  "businessActivitiesDesc": "تصنيفات الأنشطة التجارية المسجلة لهذا الكيان المؤسسي",
   "primaryActivity": "رئيسي",
   "secondaryActivity": "ثانوي",
   "noBusinessActivities": "لا توجد أنشطة تجارية مرتبطة بهذه المنشأة.",

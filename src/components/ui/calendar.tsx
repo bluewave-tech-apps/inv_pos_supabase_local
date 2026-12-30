@@ -55,12 +55,12 @@ function Calendar({
         years_dropdown: cn(defaultClassNames.years_dropdown),
         nav: cn(defaultClassNames.nav, 'flex items-center gap-1'),
         button_previous: cn(
-          buttonVariants({ variant: 'outline', size: 'icon' }),
-          'h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 absolute left-1 top-1 z-10'
+          buttonVariants({ variant: 'ghost', size: 'icon' }),
+          'h-8 w-8 min-h-8 min-w-8 bg-transparent p-0 opacity-75 hover:opacity-100 absolute start-1 top-1 z-10'
         ),
         button_next: cn(
-          buttonVariants({ variant: 'outline', size: 'icon' }),
-          'h-7 w-7 bg-transparent p-0 opacity-70 hover:opacity-100 absolute right-1 top-1 z-10'
+          buttonVariants({ variant: 'ghost', size: 'icon' }),
+          'h-8 w-8 min-h-8 min-w-8 bg-transparent p-0 opacity-75 hover:opacity-100 absolute end-1 top-1 z-10'
         ),
         month_grid: cn(defaultClassNames.month_grid, 'w-full border-collapse space-y-1'),
         weekdays: cn(defaultClassNames.weekdays, 'flex'),
@@ -80,9 +80,9 @@ function Calendar({
         ),
         selected: cn(
           defaultClassNames.selected,
-          '[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary [&>button]:hover:text-primary-foreground [&>button]:font-semibold [&>button]:shadow-sm'
+          '[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary-hover [&>button]:hover:text-primary-foreground [&>button]:font-semibold [&>button]:rounded-full'
         ),
-        today: cn(defaultClassNames.today, '[&>button]:border [&>button]:border-primary/50 [&>button]:font-bold [&>button]:text-primary'),
+        today: cn(defaultClassNames.today, '[&>button]:border [&>button]:border-primary/50 [&>button]:font-semibold [&>button]:text-primary-text'),
         outside: cn(
           defaultClassNames.outside,
           'text-muted-foreground opacity-40 aria-selected:bg-accent/50 aria-selected:text-muted-foreground aria-selected:opacity-30'
@@ -94,15 +94,15 @@ function Calendar({
       components={{
         Chevron: ({ orientation, className: chevronClassName }) => {
           if (orientation === 'left') {
-            return <ChevronLeft className={cn('h-4 w-4', chevronClassName)} />
+            return <ChevronLeft className={cn('h-4 w-4 rtl:rotate-180', chevronClassName)} aria-hidden="true" />
           }
           if (orientation === 'right') {
-            return <ChevronRight className={cn('h-4 w-4', chevronClassName)} />
+            return <ChevronRight className={cn('h-4 w-4 rtl:rotate-180', chevronClassName)} aria-hidden="true" />
           }
           if (orientation === 'up') {
-            return <ChevronUp className={cn('h-3.5 w-3.5', chevronClassName)} />
+            return <ChevronUp className={cn('h-3.5 w-3.5', chevronClassName)} aria-hidden="true" />
           }
-          return <ChevronDown className={cn('h-3.5 w-3.5 opacity-70', chevronClassName)} />
+          return <ChevronDown className={cn('h-3.5 w-3.5 opacity-70', chevronClassName)} aria-hidden="true" />
         },
       }}
       {...props}

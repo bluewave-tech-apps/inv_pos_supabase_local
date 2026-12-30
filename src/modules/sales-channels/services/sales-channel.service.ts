@@ -23,6 +23,7 @@ import type {
   SalesChannelStatus as DomainSalesChannelStatus,
   SalesChannelTypeDto,
 } from '../types/sales-channels.types'
+import { SPECIFICITY_RANKS } from '@/modules/pricing/types/pricing.types'
 import { salesChannelApprovalService } from './sales-channel-approval.service'
 import { salesChannelAuditService } from './sales-channel-audit.service'
 import { salesChannelAuthService } from './sales-channel-auth.service'
@@ -412,9 +413,20 @@ export class SalesChannelService {
             ? 'sales_channels.activate'
             : 'sales_channels.create',
       })
+
+      if (validated.defaultPriceListId) {
+        await salesChannelAuthService.assertAccess({
+          companyId,
+          employeeId: actorEmployeeId,
+          authUserId: params.authUserId,
+          requiredPermission: 'sales_channels.pricing.assign',
+        })
+      }
     }
 
-    const [channelType, currency, duplicate] = await Promise.all([
+    const defaultPriceListIdTrimmed = validated.defaultPriceListId?.trim() || null
+
+    const [channelType, currency, duplicate, defaultPriceList] = await Promise.all([
       prisma.salesChannelType.findUnique({
         where: {
           companyId_code: {
@@ -431,6 +443,17 @@ export class SalesChannelService {
         where: { companyId_code: { companyId, code: validated.code } },
         select: { id: true },
       }),
+      defaultPriceListIdTrimmed
+        ? prisma.priceList.findFirst({
+            where: { id: BigInt(defaultPriceListIdTrimmed), companyId },
+            include: {
+              versions: {
+                orderBy: [{ effectiveFrom: 'desc' }, { versionNumber: 'desc' }],
+                include: { currency: { select: { id: true, code: true } } },
+              },
+            },
+          })
+        : Promise.resolve(null),
     ])
 
     if (!channelType || !channelType.isActive) {
@@ -450,6 +473,37 @@ export class SalesChannelService {
         `Sales channel code '${validated.code}' already exists in this company.`,
         'DUPLICATE_CHANNEL_CODE'
       )
+    }
+
+    if (defaultPriceListIdTrimmed) {
+      if (!defaultPriceList) {
+        throw new SalesChannelError(
+          `Price list ${defaultPriceListIdTrimmed} not found.`,
+          'PRICE_LIST_NOT_FOUND'
+        )
+      }
+      if (defaultPriceList.status !== 'ACTIVE' || defaultPriceList.archivedAt !== null) {
+        throw new SalesChannelError(
+          `PRICE_LIST_NOT_ACTIVE: Price list '${defaultPriceList.name}' is ${defaultPriceList.status}. Only ACTIVE, non-archived price lists can be assigned.`,
+          'PRICE_LIST_NOT_ACTIVE'
+        )
+      }
+      const repVersion =
+        defaultPriceList.versions.find(
+          (v) => v.status === 'PUBLISHED' || v.status === 'ACTIVE'
+        ) ?? defaultPriceList.versions[0]
+      if (!repVersion) {
+        throw new SalesChannelError(
+          `PRICE_LIST_NO_VERSION: Price list '${defaultPriceList.name}' has no version configured.`,
+          'PRICE_LIST_NO_VERSION'
+        )
+      }
+      if (repVersion.currencyId !== currency.id) {
+        throw new SalesChannelError(
+          `CURRENCY_MISMATCH: Cannot assign price list '${defaultPriceList.name}' (${repVersion.currency.code}) to channel '${validated.code}' (${currency.code}).`,
+          'CURRENCY_MISMATCH'
+        )
+      }
     }
 
     // If caller requests initial ACTIVE status while an ApprovalPolicy governs ACTIVATE_CHANNEL,
@@ -524,6 +578,42 @@ export class SalesChannelService {
           allowNegativeStock: false,
         },
       })
+
+      if (defaultPriceList) {
+        const assignment = await tx.priceListAssignment.create({
+          data: {
+            companyId,
+            priceListId: defaultPriceList.id,
+            scopeType: 'SALES_CHANNEL',
+            targetId: channel.id,
+            salesChannelId: channel.id,
+            isDefault: true,
+            specificityRank: SPECIFICITY_RANKS.SALES_CHANNEL,
+            priority: 100,
+            validFrom: new Date(),
+            validTo: null,
+            isActive: true,
+            createdByEmployeeId: actorEmployeeId,
+          },
+        })
+
+        await salesChannelAuditService.recordInTx(tx, {
+          companyId,
+          salesChannelId: channel.id,
+          actorEmployeeId,
+          actorAuthId: params.authUserId ?? null,
+          entityType: 'SALES_CHANNEL_PRICE_LIST',
+          entityId: assignment.id.toString(),
+          action: 'ASSIGNED',
+          newValues: {
+            priceListId: defaultPriceList.id.toString(),
+            priceListCode: defaultPriceList.code,
+            priority: 100,
+            isDefault: true,
+            isActive: true,
+          },
+        })
+      }
 
       await salesChannelAuditService.recordInTx(tx, {
         companyId,

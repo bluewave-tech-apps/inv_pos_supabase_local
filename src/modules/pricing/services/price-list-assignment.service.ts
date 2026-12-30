@@ -61,6 +61,12 @@ export class PriceListAssignmentService {
         throw new Error(`PRICE_LIST_NOT_FOUND: Price List ${input.priceListId} not found in this company.`)
       }
 
+      if (priceList.status !== 'ACTIVE' || priceList.archivedAt !== null) {
+        throw new Error(
+          `PRICE_LIST_NOT_ACTIVE: Price List "${priceList.name}" is ${priceList.status}. Only ACTIVE, non-archived price lists can be assigned.`
+        )
+      }
+
       // 2. Validate COMPANY scope has null target, others have non-null target
       let resolvedSalesChannelId: string | null = isValidUuid(input.salesChannelId)
         ? input.salesChannelId.trim()
@@ -226,7 +232,7 @@ export class PriceListAssignmentService {
     const records = await p.priceListAssignment.findMany({
       where,
       include: {
-        priceList: { select: { code: true, name: true } },
+        priceList: { select: { code: true, name: true, status: true } },
       },
       orderBy: [
         { specificityRank: 'desc' },
@@ -241,6 +247,7 @@ export class PriceListAssignmentService {
       priceListId: a.priceListId.toString(),
       priceListCode: a.priceList?.code,
       priceListName: a.priceList?.name,
+      priceListStatus: a.priceList?.status,
       scopeType: a.scopeType as ScopeType,
       targetId: a.targetId,
       salesChannelId: a.salesChannelId ?? null,

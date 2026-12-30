@@ -17,33 +17,33 @@ export const resolveItemPriceServerFn = createServerFn({ method: 'POST' })
   .validator(PricingResolutionContextSchema)
   .handler(async ({ data }) => {
     const { requirePricingPermission } = await import('../utils/pricing-auth.server')
-    await requirePricingPermission([
+    const auth = await requirePricingPermission([
       'products.pricing.resolve',
       'products.pricing.preview',
       'pos.sale.create',
       'sales.orders.create',
     ])
-    return await PricingResolutionService.resolvePrice(data)
+    return await PricingResolutionService.resolvePrice({ ...data, companyId: auth.companyId })
   })
 
 export const resolveCartBulkServerFn = createServerFn({ method: 'POST' })
   .validator(BulkPricingResolutionRequestSchema)
   .handler(async ({ data }) => {
     const { requirePricingPermission } = await import('../utils/pricing-auth.server')
-    await requirePricingPermission([
+    const auth = await requirePricingPermission([
       'products.pricing.resolve',
       'pos.sale.create',
       'sales.orders.create',
     ])
-    return await PricingResolutionService.resolveCartBulk(data)
+    return await PricingResolutionService.resolveCartBulk({ ...data, companyId: auth.companyId })
   })
 
 export const previewPricingServerFn = createServerFn({ method: 'POST' })
   .validator(PricingResolutionContextSchema)
   .handler(async ({ data }) => {
     const { requirePricingPermission } = await import('../utils/pricing-auth.server')
-    await requirePricingPermission('products.pricing.preview')
-    return await PricingPreviewService.simulatePricing(data)
+    const auth = await requirePricingPermission('products.pricing.preview')
+    return await PricingPreviewService.simulatePricing({ ...data, companyId: auth.companyId })
   })
 
 export const compareVersionsServerFn = createServerFn({ method: 'POST' })
@@ -54,11 +54,15 @@ export const compareVersionsServerFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) => {
-    const { requirePricingPermission } = await import('../utils/pricing-auth.server')
-    await requirePricingPermission([
+    const { requirePricingPermission, assertPriceVersionOwnedByCompany } = await import(
+      '../utils/pricing-auth.server'
+    )
+    const auth = await requirePricingPermission([
       'products.pricing.preview',
       'products.price_list.version.view',
     ])
+    await assertPriceVersionOwnedByCompany(data.versionAId, auth.companyId)
+    await assertPriceVersionOwnedByCompany(data.versionBId, auth.companyId)
     return await PricingPreviewService.compareVersions(data)
   })
 

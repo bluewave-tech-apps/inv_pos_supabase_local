@@ -6,6 +6,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import {
   CreatePickingTaskSchema,
   AssignPickingTaskSchema,
@@ -23,12 +24,16 @@ export const createPickingTaskFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.pick',
+      isMutation: true,
+    });
     const { fulfillmentPickingService } = await import(
       '../services/fulfillment-picking.service'
     );
     return await fulfillmentPickingService.createPickingTask(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
@@ -40,12 +45,16 @@ export const assignPickingTaskFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.pick',
+      isMutation: true,
+    });
     const { fulfillmentPickingService } = await import(
       '../services/fulfillment-picking.service'
     );
     return await fulfillmentPickingService.assignTask(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
@@ -53,18 +62,22 @@ export const startPickingFn = createServerFn({ method: 'POST' })
   .validator(
     z.object({
       taskId: z.string(),
-      companyId: z.string(),
+      companyId: z.string().optional(),
       actorEmployeeId: z.string().optional(),
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.pick',
+      isMutation: true,
+    });
     const { fulfillmentPickingService } = await import(
       '../services/fulfillment-picking.service'
     );
     return await fulfillmentPickingService.startPicking(
       payload.taskId,
-      payload.companyId,
-      payload.actorEmployeeId
+      ctx.companyId.toString(),
+      ctx.employeeId.toString()
     );
   });
 
@@ -76,12 +89,16 @@ export const confirmPickingTaskFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.pick',
+      isMutation: true,
+    });
     const { fulfillmentPickingService } = await import(
       '../services/fulfillment-picking.service'
     );
     return await fulfillmentPickingService.confirmPickedItems(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
@@ -93,12 +110,16 @@ export const recordShortageFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.pick',
+      isMutation: true,
+    });
     const { fulfillmentPickingService } = await import(
       '../services/fulfillment-picking.service'
     );
     return await fulfillmentPickingService.recordShortage(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
@@ -110,19 +131,23 @@ export const recordDamagedStockFn = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.pick',
+      isMutation: true,
+    });
     const { fulfillmentPickingService } = await import(
       '../services/fulfillment-picking.service'
     );
     return await fulfillmentPickingService.recordDamagedItems(
-      payload.data,
-      payload.actorEmployeeId
+      { ...payload.data, companyId: ctx.companyId.toString() },
+      ctx.employeeId.toString()
     );
   });
 
 export const listPickingTasksFn = createServerFn({ method: 'GET' })
   .validator(
     z.object({
-      companyId: z.string(),
+      companyId: z.string().optional(),
       warehouseId: z.string().optional(),
       status: z.string().optional(),
       assignedToEmployeeId: z.string().optional(),
@@ -132,7 +157,10 @@ export const listPickingTasksFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data: payload }) => {
-    const companyIdBigInt = BigInt(payload.companyId);
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
+    const companyIdBigInt = ctx.companyId;
 
     const tasks = await prisma.pickingTask.findMany({
       where: {
@@ -177,12 +205,15 @@ export const listPickingTasksFn = createServerFn({ method: 'GET' })
   });
 
 export const getPickingTaskByIdFn = createServerFn({ method: 'GET' })
-  .validator(z.object({ id: z.string(), companyId: z.string() }))
+  .validator(z.object({ id: z.string(), companyId: z.string().optional() }))
   .handler(async ({ data: payload }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'sales.fulfillment.view',
+    });
     const task = await prisma.pickingTask.findFirst({
       where: {
         id: BigInt(payload.id),
-        companyId: BigInt(payload.companyId),
+        companyId: ctx.companyId,
       },
       include: {
         warehouse: { select: { id: true, name: true } },

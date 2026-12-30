@@ -70,7 +70,7 @@ export const getInventoryLedgerEntriesServerFn = createServerFn({ method: 'GET' 
     return await ledgerService.getLedgerEntries(
       {
         ...data,
-        companyId: data.companyId || ctx.companyId.toString(),
+        companyId: ctx.companyId.toString(),
       },
       ctx.employeeId?.toString(),
       { canViewCost: costAuth.allowed }
@@ -102,7 +102,7 @@ export const getInventoryLedgerSummaryServerFn = createServerFn({ method: 'GET' 
     return await ledgerService.getLedgerSummary(
       {
         ...data,
-        companyId: data.companyId || ctx.companyId.toString(),
+        companyId: ctx.companyId.toString(),
       },
       ctx.employeeId?.toString(),
       { canViewCost: costAuth.allowed }
@@ -179,7 +179,7 @@ export const exportInventoryLedgerCsvServerFn = createServerFn({ method: 'POST' 
     const exportRes = await ledgerService.exportLedgerCsv(
       {
         ...data,
-        companyId: data.companyId || ctx.companyId.toString(),
+        companyId: ctx.companyId.toString(),
       },
       ctx.employeeId?.toString(),
       { canViewCost: costAuth.allowed }

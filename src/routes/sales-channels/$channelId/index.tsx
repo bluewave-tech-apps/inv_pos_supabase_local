@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Layers, Pencil, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Layers, Pencil, ShieldCheck } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { PermissionGate, ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { useAuthorization } from '@/modules/rbac/hooks/useAuthorization'
@@ -28,6 +30,7 @@ import { SyncLogsRetryTable } from '@/modules/sales-channels/components/integrat
 import { ChannelAuditLogsTable } from '@/modules/sales-channels/components/audit/ChannelAuditLogsTable'
 import { getSalesChannelAuditLogsServerFn } from '@/modules/sales-channels/api/sales-channels-reports.api'
 import { SalesChannelErrorFallback } from '@/modules/sales-channels/components/SalesChannelErrorBoundary'
+import { getLocalizedChannelName } from '@/modules/sales-channels/utils/sales-channels-i18n'
 import {
   useSalesChannelsStore,
   type SalesChannelDetailTab,
@@ -36,9 +39,8 @@ import {
 export const Route = createFileRoute('/sales-channels/$channelId/')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Sales Channel Command Hub',
-      description:
-        'Operational detail hub for channel settings, listings, pricing, inventory, fulfillment, payments, and integrations.',
+      title: i18n.t('sales-channels:seo.detailTitle'),
+      description: i18n.t('sales-channels:seo.detailDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -47,20 +49,21 @@ export const Route = createFileRoute('/sales-channels/$channelId/')({
   component: SalesChannelDetailRoute,
 })
 
-const HUB_TABS: Array<{ key: SalesChannelDetailTab; label: string }> = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'settings', label: 'General & Order Settings' },
-  { key: 'listings', label: 'Products / Listings' },
-  { key: 'pricing', label: 'Pricing' },
-  { key: 'inventory', label: 'Inventory' },
-  { key: 'fulfillment', label: 'Fulfillment' },
-  { key: 'payments', label: 'Payments' },
-  { key: 'integrations', label: 'Integrations' },
-  { key: 'orders', label: 'Orders' },
-  { key: 'audit', label: 'Audit Logs' },
+const HUB_TABS: Array<{ key: SalesChannelDetailTab; labelKey: string }> = [
+  { key: 'overview', labelKey: 'tabs.overview' },
+  { key: 'settings', labelKey: 'tabs.settings' },
+  { key: 'listings', labelKey: 'tabs.products' },
+  { key: 'pricing', labelKey: 'tabs.pricing' },
+  { key: 'inventory', labelKey: 'tabs.inventory' },
+  { key: 'fulfillment', labelKey: 'tabs.fulfillment' },
+  { key: 'payments', labelKey: 'tabs.payments' },
+  { key: 'integrations', labelKey: 'tabs.integrations' },
+  { key: 'orders', labelKey: 'tabs.orders' },
+  { key: 'audit', labelKey: 'tabs.audit' },
 ]
 
 function SalesChannelDetailRoute() {
+  const { t, i18n: activeI18n } = useTranslation('sales-channels')
   const { channelId } = Route.useParams()
   const queryClient = useQueryClient()
   const { hasPermission } = useAuthorization()
@@ -89,7 +92,7 @@ function SalesChannelDetailRoute() {
     },
     onError: (err) => {
       setSettingsError(
-        err instanceof Error ? err.message : 'Failed to save commercial settings'
+        err instanceof Error ? err.message : t('routes.detail.saveSettingsError')
       )
     },
   })
@@ -105,7 +108,7 @@ function SalesChannelDetailRoute() {
     },
     onError: (err) => {
       setOrderSettingsError(
-        err instanceof Error ? err.message : 'Failed to save order settings'
+        err instanceof Error ? err.message : t('routes.detail.saveOrderSettingsError')
       )
     },
   })
@@ -122,12 +125,14 @@ function SalesChannelDetailRoute() {
               to="/sales-channels"
               className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Sales Channels
+              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+              {t('routes.detail.backToChannels')}
             </Link>
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-bold tracking-tight">
-                {channel ? `${channel.name} (${channel.code})` : 'Channel Command Hub'}
+                {channel
+                  ? `${getLocalizedChannelName(channel, activeI18n.language)} (${channel.code})`
+                  : t('screens.detail')}
               </h1>
               {channel && <SalesChannelStatusBadge status={channel.status} />}
             </div>
@@ -139,7 +144,7 @@ function SalesChannelDetailRoute() {
                 <Link to="/sales-channels/$channelId/edit" params={{ channelId }}>
                   <Button variant="outline" size="sm" className="gap-1.5">
                     <Pencil className="h-3.5 w-3.5" />
-                    Edit Identity
+                    {t('routes.detail.editIdentity')}
                   </Button>
                 </Link>
               </PermissionGate>
@@ -147,7 +152,7 @@ function SalesChannelDetailRoute() {
           )}
         </div>
 
-        <div className="flex flex-wrap gap-1.5 border-b border-slate-200 dark:border-[#1e2638] pb-2">
+        <div className="flex flex-wrap gap-1.5 border-b border-border pb-2">
           {HUB_TABS.map((tab) => (
             <Button
               key={tab.key}
@@ -156,13 +161,13 @@ function SalesChannelDetailRoute() {
               className="h-8 text-xs"
               onClick={() => setActiveDetailTab(tab.key)}
             >
-              {tab.label}
+              {t(tab.labelKey)}
             </Button>
           ))}
         </div>
 
         {detailQuery.isLoading || !channel ? (
-          <div className="text-sm text-muted-foreground">Loading channel details...</div>
+          <div className="text-sm text-muted-foreground">{t('routes.detail.loading')}</div>
         ) : (
           <>
             {activeDetailTab === 'overview' && (
@@ -171,26 +176,26 @@ function SalesChannelDetailRoute() {
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm flex items-center gap-2">
                       <Layers className="h-4 w-4 text-amber-500" />
-                      Identity & Classification
+                      {t('routes.detail.overview.identityTitle')}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-2 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Code:</span>
+                      <span className="text-muted-foreground">{t('routes.detail.overview.code')}</span>
                       <span className="font-mono font-semibold">{channel.code}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Type:</span>
-                      <span>{channel.channelType.name}</span>
+                      <span className="text-muted-foreground">{t('routes.detail.overview.type')}</span>
+                      <span>{getLocalizedChannelName(channel.channelType, activeI18n.language)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Ownership:</span>
+                      <span className="text-muted-foreground">{t('routes.detail.overview.ownership')}</span>
                       <Badge variant="outline">
-                        {channel.isInternal ? 'Internal' : 'External'}
+                        {channel.isInternal ? t('routes.detail.overview.internal') : t('routes.detail.overview.external')}
                       </Badge>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Currency:</span>
+                      <span className="text-muted-foreground">{t('routes.detail.overview.currency')}</span>
                       <span className="font-mono">{channel.defaultCurrencyCode}</span>
                     </div>
                   </CardContent>
@@ -200,37 +205,41 @@ function SalesChannelDetailRoute() {
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm flex items-center gap-2">
                       <ShieldCheck className="h-4 w-4 text-emerald-500" />
-                      Channel Footprint
+                      {t('routes.detail.overview.footprintTitle')}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="grid grid-cols-2 gap-2 text-xs">
-                    <div>Published Listings: {channel.counts?.publishedListings ?? 0}</div>
-                    <div>Total Listings: {channel.counts?.listings ?? 0}</div>
-                    <div>Warehouses: {channel.counts?.fulfillmentLocations ?? 0}</div>
-                    <div>Price Lists: {channel.counts?.priceLists ?? 0}</div>
-                    <div>Payment Methods: {channel.counts?.paymentMethods ?? 0}</div>
-                    <div>Integrations: {channel.counts?.integrations ?? 0}</div>
+                    <div>{t('routes.detail.overview.publishedListings', { count: channel.counts?.publishedListings ?? 0 })}</div>
+                    <div>{t('routes.detail.overview.totalListings', { count: channel.counts?.listings ?? 0 })}</div>
+                    <div>{t('routes.detail.overview.warehouses', { count: channel.counts?.fulfillmentLocations ?? 0 })}</div>
+                    <div>{t('routes.detail.overview.priceLists', { count: channel.counts?.priceLists ?? 0 })}</div>
+                    <div>{t('routes.detail.overview.paymentMethods', { count: channel.counts?.paymentMethods ?? 0 })}</div>
+                    <div>{t('routes.detail.overview.integrations', { count: channel.counts?.integrations ?? 0 })}</div>
                   </CardContent>
                 </Card>
 
                 <Card>
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-sm">Commercial Rules Snapshot</CardTitle>
+                    <CardTitle className="text-sm">{t('routes.detail.overview.rulesTitle')}</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-1.5 text-xs">
                     <div>
-                      Guest Checkout:{' '}
-                      {channel.settings?.allowGuestCheckout ? 'Allowed' : 'Disabled'}
+                      {t('routes.detail.overview.guestCheckout')}{' '}
+                      {channel.settings?.allowGuestCheckout ? t('routes.detail.overview.allowed') : t('routes.detail.overview.disabled')}
                     </div>
                     <div>
-                      Reservation Policy:{' '}
-                      {channel.orderSettings?.reservationPolicy ?? 'RESERVE_ON_CONFIRMATION'}
+                      {t('routes.detail.overview.reservationPolicy')}{' '}
+                      {t(`reservationPolicies.${channel.orderSettings?.reservationPolicy ?? 'RESERVE_ON_CONFIRMATION'}`, {
+                        defaultValue: channel.orderSettings?.reservationPolicy ?? 'RESERVE_ON_CONFIRMATION',
+                      })}
                     </div>
                     <div>
-                      Shipment Trigger:{' '}
-                      {channel.orderSettings?.shipmentTriggerStage ?? 'ON_ORDER_CONFIRMATION'}
+                      {t('routes.detail.overview.shipmentTrigger')}{' '}
+                      {t(`shipmentTriggerStages.${channel.orderSettings?.shipmentTriggerStage ?? 'ON_ORDER_CONFIRMATION'}`, {
+                        defaultValue: channel.orderSettings?.shipmentTriggerStage ?? 'ON_ORDER_CONFIRMATION',
+                      })}
                     </div>
-                    <div>Negative Stock: Strictly Forbidden (false)</div>
+                    <div>{t('routes.detail.overview.negativeStock')}</div>
                   </CardContent>
                 </Card>
               </div>
@@ -268,9 +277,10 @@ function SalesChannelDetailRoute() {
                   <Link
                     to="/sales-channels/$channelId/listings"
                     params={{ channelId }}
-                    className="text-xs text-amber-600 dark:text-amber-400 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400 hover:underline"
                   >
-                    Open Dedicated Full-Screen Listings View →
+                    {t('routes.detail.openListingsView')}
+                    <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                   </Link>
                 </div>
                 <ChannelListingsWorkspace channelId={channelId} />
@@ -283,9 +293,10 @@ function SalesChannelDetailRoute() {
                   <Link
                     to="/sales-channels/$channelId/pricing"
                     params={{ channelId }}
-                    className="text-xs text-amber-600 dark:text-amber-400 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400 hover:underline"
                   >
-                    Open Dedicated Full-Screen Pricing View →
+                    {t('routes.detail.openPricingView')}
+                    <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                   </Link>
                 </div>
                 <ChannelPriceListsPanel channelId={channelId} />
@@ -298,9 +309,10 @@ function SalesChannelDetailRoute() {
                   <Link
                     to="/sales-channels/$channelId/inventory"
                     params={{ channelId }}
-                    className="text-xs text-amber-600 dark:text-amber-400 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400 hover:underline"
                   >
-                    Open Dedicated Full-Screen Inventory View →
+                    {t('routes.detail.openInventoryView')}
+                    <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                   </Link>
                 </div>
                 <ChannelInventoryWorkspace channelId={channelId} />
@@ -313,9 +325,10 @@ function SalesChannelDetailRoute() {
                   <Link
                     to="/sales-channels/$channelId/fulfillment"
                     params={{ channelId }}
-                    className="text-xs text-amber-600 dark:text-amber-400 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400 hover:underline"
                   >
-                    Open Dedicated Full-Screen Fulfillment View →
+                    {t('routes.detail.openFulfillmentView')}
+                    <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                   </Link>
                 </div>
                 <ChannelFulfillmentLocationsPanel channelId={channelId} />
@@ -328,9 +341,10 @@ function SalesChannelDetailRoute() {
                   <Link
                     to="/sales-channels/$channelId/payments"
                     params={{ channelId }}
-                    className="text-xs text-amber-600 dark:text-amber-400 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400 hover:underline"
                   >
-                    Open Dedicated Full-Screen Payments View →
+                    {t('routes.detail.openPaymentsView')}
+                    <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                   </Link>
                 </div>
                 <ChannelPaymentMethodsPanel channelId={channelId} />
@@ -349,9 +363,10 @@ function SalesChannelDetailRoute() {
                   <Link
                     to="/sales-channels/$channelId/integrations"
                     params={{ channelId }}
-                    className="text-xs text-amber-600 dark:text-amber-400 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400 hover:underline"
                   >
-                    Open Dedicated Full-Screen Integrations View →
+                    {t('routes.detail.openIntegrationsView')}
+                    <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                   </Link>
                 </div>
                 <IntegrationsListPanel channelId={channelId} />
@@ -369,7 +384,7 @@ function SalesChannelDetailRoute() {
             ) && (
               <Card>
                 <CardContent className="py-8 text-center text-sm text-muted-foreground">
-                  Dedicated {activeDetailTab} workspace view will load in its module route / tab.
+                  {t('routes.detail.fallbackWorkspace', { tab: activeDetailTab })}
                 </CardContent>
               </Card>
             )}

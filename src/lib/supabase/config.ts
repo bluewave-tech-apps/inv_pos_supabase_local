@@ -70,12 +70,25 @@ export function getSupabaseConfig(): SupabaseEnv {
   return _cached
 }
 
-// Convenience re-exports for common access patterns
-export const SUPABASE_URL =
-  process.env.VITE_SUPABASE_URL ||
-  process.env.SUPABASE_URL ||
-  'http://localhost:8001'
-export const SUPABASE_ANON_KEY =
-  process.env.VITE_SUPABASE_KEY || ''
-export const SUPABASE_SERVICE_ROLE_KEY =
-  process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+// Dynamic runtime getters — read process.env on every call so Vite dotenv
+// hot-reloads and test overrides take effect without restarting the module.
+export function getSupabaseUrl(): string {
+  return (
+    process.env.VITE_SUPABASE_URL?.trim() ||
+    process.env.SUPABASE_URL?.trim() ||
+    'http://localhost:8001'
+  )
+}
+
+export function getSupabaseAnonKey(): string {
+  return process.env.VITE_SUPABASE_KEY?.trim() || ''
+}
+
+export function getSupabaseServiceRoleKey(): string {
+  return process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || ''
+}
+
+// Convenience re-exports for backwards-compatible static callers
+export const SUPABASE_URL = getSupabaseUrl()
+export const SUPABASE_ANON_KEY = getSupabaseAnonKey()
+export const SUPABASE_SERVICE_ROLE_KEY = getSupabaseServiceRoleKey()

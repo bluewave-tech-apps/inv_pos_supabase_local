@@ -37,24 +37,26 @@ export const resolveEffectiveStorageConstraintsServerFn = createServerFn({ metho
 export const upsertStorageConstraintServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => SaveStorageConstraintSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: data.warehouseId
         ? 'inventory.storage.manage'
         : 'inventory.items.manage_defaults',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return upsertStorageConstraint(ctx.companyId, data, ctx.employeeId)
   })
 
 export const deleteStorageConstraintServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => DeleteStorageConstraintInputSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     await authorizeOperation({
       requiredPermission: 'inventory.storage.manage',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     })
-    const ctx = await getTenantContext()
     return deleteStorageConstraint(
       ctx.companyId,
       BigInt(data.constraintId),
@@ -66,9 +68,11 @@ export const deleteStorageConstraintServerFn = createServerFn({ method: 'POST' }
 export const getWarehouseLocationsForStorageServerFn = createServerFn({ method: 'GET' })
   .validator((data: unknown) => z.object({ warehouseId: z.string().min(1) }).parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext()
     const locations = await prisma.warehouseLocation.findMany({
       where: {
         warehouseId: BigInt(data.warehouseId),
+        warehouse: { branch: { companyId: ctx.companyId } },
         isActive: true,
       },
       select: {

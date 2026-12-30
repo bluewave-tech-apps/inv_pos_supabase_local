@@ -4,12 +4,12 @@
  * @module modules/suppliers/api/supplier-purchasing.api
  */
 
-import { createServerFn } from '@tanstack/react-start';
-import { z } from 'zod';
-import { getTenantContext } from '@/modules/products/api/tenant-context.server';
-import { SupplierPurchasingService } from '../services/supplier-purchasing.service';
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import { SupplierPurchasingService } from '../services/supplier-purchasing.service'
+import { parseBigIntId, requireAuthorizedSupplierContext } from '../utils/supplier-auth.server'
 
-const getPurchasingService = () => new SupplierPurchasingService();
+const getPurchasingService = () => new SupplierPurchasingService()
 
 /**
  * Get purchase orders for a supplier
@@ -17,12 +17,15 @@ const getPurchasingService = () => new SupplierPurchasingService();
 export const getSupplierPurchaseOrdersServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.supplier.view',
+      'purchasing.orders.view',
+    ])
     return await getPurchasingService().getSupplierPurchaseOrders(
-      BigInt(supplierId),
-      ctx.companyId
-    );
-  });
+      parseBigIntId(supplierId, 'supplierId'),
+      ctx.companyId,
+    )
+  })
 
 /**
  * Get dock goods receipts for a supplier
@@ -30,12 +33,15 @@ export const getSupplierPurchaseOrdersServerFn = createServerFn({ method: 'GET' 
 export const getSupplierGoodsReceiptsServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.supplier.view',
+      'purchasing.receipt.view',
+    ])
     return await getPurchasingService().getSupplierGoodsReceipts(
-      BigInt(supplierId),
-      ctx.companyId
-    );
-  });
+      parseBigIntId(supplierId, 'supplierId'),
+      ctx.companyId,
+    )
+  })
 
 /**
  * Get aggregated purchasing metrics for a supplier
@@ -43,10 +49,12 @@ export const getSupplierGoodsReceiptsServerFn = createServerFn({ method: 'GET' }
 export const getSupplierPurchasingMetricsServerFn = createServerFn({ method: 'GET' })
   .validator((supplierId: unknown) => z.string().min(1).parse(supplierId))
   .handler(async ({ data: supplierId }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthorizedSupplierContext([
+      'suppliers.supplier.view',
+      'purchasing.orders.view',
+    ])
     return await getPurchasingService().getSupplierPurchasingMetrics(
-      BigInt(supplierId),
-      ctx.companyId
-    );
-  });
-
+      parseBigIntId(supplierId, 'supplierId'),
+      ctx.companyId,
+    )
+  })

@@ -381,9 +381,9 @@ export interface RefundPaymentAttemptDTO {
   providerReference: string | null;
   errorCode: string | null;
   errorMessage: string | null;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // biome-ignore lint/suspicious/noExplicitAny: Arbitrary provider JSON metadata compatible with RPC serialization
   requestMetadata?: Record<string, any> | null;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // biome-ignore lint/suspicious/noExplicitAny: Arbitrary provider JSON metadata compatible with RPC serialization
   responseMetadata?: Record<string, any> | null;
   attemptedBy?: string | null;
   attemptedByName?: string | null;
@@ -438,7 +438,7 @@ export interface RefundStatusHistoryDTO {
   changedBy: string;
   changedByName: string | null;
   changeReason: string | null;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // biome-ignore lint/suspicious/noExplicitAny: Arbitrary audit metadata JSON compatible with RPC serialization
   metadata: Record<string, any> | null;
   createdAt: string;
 }
@@ -559,6 +559,6 @@ export interface RefundReportResult {
   reportType: RefundReportType;
   generatedAt: string;
   kpis: RefundDashboardKPIs;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // biome-ignore lint/suspicious/noExplicitAny: Dynamic report row payload compatible with RPC serialization
   rows: Array<Record<string, any>>;
 }

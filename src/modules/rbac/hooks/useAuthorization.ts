@@ -5,6 +5,8 @@
  */
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { isBrowserOffline } from '@/lib/pwa/connectivity'
+import { useAuthStore } from '@/modules/auth/hooks/useAuth'
 import { getMyAuthorizationServerFn } from '../services/authorization.server'
 import type { UserAuthorizationProfile } from '../types/rbac.types'
 
@@ -16,6 +18,7 @@ export const AUTH_PROFILE_QUERY_KEY = ['auth', 'authorization-profile'] as const
  */
 export function useAuthorization() {
   const queryClient = useQueryClient()
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
 
   const {
     data: profile,
@@ -26,6 +29,7 @@ export function useAuthorization() {
   } = useQuery({
     queryKey: AUTH_PROFILE_QUERY_KEY,
     queryFn: () => getMyAuthorizationServerFn(),
+    enabled: isAuthenticated && !isBrowserOffline(),
     staleTime: 60 * 1000, // Cache for 1 minute before refetching in background
     refetchOnWindowFocus: true,
   })

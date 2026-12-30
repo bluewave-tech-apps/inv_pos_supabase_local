@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 
 const ListChannelOrdersInputSchema = z.object({
   channelId: z.string().uuid(),
@@ -10,9 +11,13 @@ const ListChannelOrdersInputSchema = z.object({
 export const listChannelOrdersServerFn = createServerFn({ method: 'GET' })
   .validator((d: unknown) => ListChannelOrdersInputSchema.parse(d))
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['sales.order.view', 'sales.orders.confirm'],
+    })
     const orders = await prisma.salesOrder.findMany({
       where: {
         salesChannelId: data.channelId,
+        companyId: ctx.companyId,
       },
       include: {
         customer: { select: { id: true, customerCode: true, name: true, email: true } },

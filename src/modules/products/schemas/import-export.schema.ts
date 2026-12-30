@@ -24,10 +24,25 @@ export const ExecuteImportSchema = z.object({
 })
 export type ExecuteImport = z.infer<typeof ExecuteImportSchema>
 
+export const ExportScopeModeEnum = z.enum(['ALL', 'FILTERED'])
+export type ExportScopeMode = z.infer<typeof ExportScopeModeEnum>
+
+export const CsvHeaderLanguageEnum = z.enum(['en', 'ar'])
+export type CsvHeaderLanguage = z.infer<typeof CsvHeaderLanguageEnum>
+
 export const ExportCatalogFilterSchema = z.object({
   format: z.enum(['csv', 'json']).default('csv'),
-  categoryId: z.string().optional(),
-  brandId: z.string().optional(),
+  mode: ExportScopeModeEnum.optional(),
+  headerLanguage: CsvHeaderLanguageEnum.optional(),
+  // Legacy single-value params (backward compatibility)
+  categoryId: z.string().regex(/^\d+$/).optional(),
+  brandId: z.string().regex(/^\d+$/).optional(),
+  // Multi-select filter params
+  categoryIds: z.array(z.string().regex(/^\d+$/)).optional(),
+  brandIds: z.array(z.string().regex(/^\d+$/)).optional(),
+  includeSubcategories: z.boolean().default(true),
+  includeUnbranded: z.boolean().default(false),
+  includeExtendedFields: z.boolean().default(false),
 })
 export type ExportCatalogFilter = z.infer<typeof ExportCatalogFilterSchema>
 

@@ -6,6 +6,7 @@ export const PROMOTION_PERMISSION_ALIASES: Record<string, string> = {
   'promotions.update': 'promotions.promotion.update',
   'promotions.submit': 'promotions.promotion.submit',
   'promotions.approve': 'promotions.promotion.approve',
+  'promotions.bypass_sod': 'promotions.promotion.bypass_sod',
   'promotions.reject': 'promotions.promotion.reject',
   'promotions.publish': 'promotions.promotion.publish',
   'promotions.pause': 'promotions.promotion.pause',

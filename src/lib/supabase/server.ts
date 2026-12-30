@@ -10,7 +10,7 @@
 import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { getRequest, appendResponseHeader } from '@tanstack/react-start/server'
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config'
+import { getSupabaseUrl, getSupabaseAnonKey } from './config'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -33,7 +33,7 @@ export function createSSRClient(context: ServerContext): SupabaseClient {
   const { request, responseHeaders } = context
   const headers = responseHeaders ?? new Headers()
 
-  return createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  return createServerClient(getSupabaseUrl(), getSupabaseAnonKey(), {
     cookies: {
       getAll() {
         const cookieHeader = request.headers.get('Cookie') ?? ''
@@ -59,7 +59,7 @@ export function createSSRClient(context: ServerContext): SupabaseClient {
 export function createServerSupabaseClient(token?: string): SupabaseClient {
   // 1. Explicit token provided
   if (token) {
-    return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    return createClient(getSupabaseUrl(), getSupabaseAnonKey(), {
       auth: {
         persistSession: false,
         autoRefreshToken: false,
@@ -86,7 +86,7 @@ export function createServerSupabaseClient(token?: string): SupabaseClient {
     if (authHeader && authHeader.toLowerCase().startsWith('bearer ')) {
       const bearerToken = authHeader.substring(7).trim()
       if (bearerToken) {
-        return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        return createClient(getSupabaseUrl(), getSupabaseAnonKey(), {
           auth: {
             persistSession: false,
             autoRefreshToken: false,
@@ -101,7 +101,7 @@ export function createServerSupabaseClient(token?: string): SupabaseClient {
     }
 
     // Use SSR cookie client if inside server request
-    return createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    return createServerClient(getSupabaseUrl(), getSupabaseAnonKey(), {
       cookies: {
         getAll() {
           const cookieHeader = request?.headers.get('Cookie') ?? ''
@@ -124,7 +124,7 @@ export function createServerSupabaseClient(token?: string): SupabaseClient {
   }
 
   // 3. Fallback anon client for standalone scripts/tests
-  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  return createClient(getSupabaseUrl(), getSupabaseAnonKey(), {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
@@ -149,7 +149,7 @@ export function createCookieSupabaseClient(): SupabaseClient | null {
     return null
   }
 
-  return createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  return createServerClient(getSupabaseUrl(), getSupabaseAnonKey(), {
     cookies: {
       getAll() {
         const cookieHeader = request?.headers.get('Cookie') ?? ''

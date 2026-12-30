@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 import { Eye, Package, Truck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { formatLocaleDate, formatLocaleNumber } from '@/lib/i18n/format';
+import { translateSalesEnum } from '@/modules/sales/utils/sales-i18n';
 
 interface FulfillmentDashboardProps {
   fulfillments: Array<{
@@ -32,33 +35,35 @@ interface FulfillmentDashboardProps {
 }
 
 export function FulfillmentDashboard({ fulfillments, isLoading }: FulfillmentDashboardProps) {
+  const { t, i18n } = useTranslation('sales');
+
   return (
     <div className="rounded-md border bg-card">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Fulfillment #</TableHead>
-            <TableHead>Sales Order</TableHead>
-            <TableHead>Customer</TableHead>
-            <TableHead>Warehouse</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">Lines</TableHead>
-            <TableHead>Created</TableHead>
-            <TableHead className="text-right">Action</TableHead>
+            <TableHead>{t('fulfillment.dashboard.colFulfillment')}</TableHead>
+            <TableHead>{t('fulfillment.dashboard.colOrder')}</TableHead>
+            <TableHead>{t('fulfillment.dashboard.colCustomer')}</TableHead>
+            <TableHead>{t('fulfillment.dashboard.colWarehouse')}</TableHead>
+            <TableHead>{t('fulfillment.dashboard.colStatus')}</TableHead>
+            <TableHead className="text-end">{t('fulfillment.dashboard.colLines')}</TableHead>
+            <TableHead>{t('fulfillment.dashboard.colCreated')}</TableHead>
+            <TableHead className="text-end">{t('fulfillment.dashboard.colAction')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {isLoading ? (
             <TableRow>
               <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                Loading warehouse fulfillment tasks...
+                {t('fulfillment.dashboard.loading')}
               </TableCell>
             </TableRow>
           ) : fulfillments.length === 0 ? (
             <TableRow>
               <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                 <Package className="w-6 h-6 mx-auto mb-2 opacity-40" />
-                No fulfillment tasks queued.
+                {t('fulfillment.dashboard.empty')}
               </TableCell>
             </TableRow>
           ) : (
@@ -78,17 +83,19 @@ export function FulfillmentDashboard({ fulfillments, isLoading }: FulfillmentDas
                 <TableCell>{f.warehouseName}</TableCell>
                 <TableCell>
                   <Badge variant={f.status === 'DISPATCHED' ? 'default' : 'outline'}>
-                    {f.status === 'DISPATCHED' && <Truck className="w-3 h-3 mr-1" />}
-                    {f.status}
+                    {f.status === 'DISPATCHED' && <Truck className="w-3 h-3 me-1" />}
+                    {translateSalesEnum(t, 'fulfillmentStatus', f.status)}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-right font-mono">{f.lines.length}</TableCell>
-                <TableCell>{new Date(f.createdAt).toLocaleDateString()}</TableCell>
-                <TableCell className="text-right">
+                <TableCell className="text-end font-mono">
+                  {formatLocaleNumber(f.lines.length, i18n.language)}
+                </TableCell>
+                <TableCell>{formatLocaleDate(f.createdAt, i18n.language)}</TableCell>
+                <TableCell className="text-end">
                   <Button variant="ghost" size="sm" asChild>
                     <Link to="/sales/fulfillment/$fulfillmentId" params={{ fulfillmentId: f.id }}>
-                      <Eye className="w-4 h-4 mr-1" />
-                      Process
+                      <Eye className="w-4 h-4 me-1" />
+                      {t('fulfillment.dashboard.process')}
                     </Link>
                   </Button>
                 </TableCell>

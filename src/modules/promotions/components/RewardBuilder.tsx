@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,6 +12,7 @@ interface RewardBuilderProps {
 }
 
 export function RewardBuilder({ rewards, onChange, readOnly }: RewardBuilderProps) {
+  const { t } = useTranslation('promotions')
   const addReward = () => {
     onChange([
       ...rewards,
@@ -34,11 +36,11 @@ export function RewardBuilder({ rewards, onChange, readOnly }: RewardBuilderProp
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-medium">Promotion Rewards</span>
+        <span className="text-sm font-medium">{t('rewards.sectionTitle')}</span>
         {!readOnly && (
           <Button type="button" variant="outline" size="sm" onClick={addReward} className="gap-1">
             <Plus className="h-3.5 w-3.5" />
-            Add Reward
+            {t('rewards.addReward')}
           </Button>
         )}
       </div>
@@ -47,45 +49,45 @@ export function RewardBuilder({ rewards, onChange, readOnly }: RewardBuilderProp
         <div key={idx} className="rounded-lg border p-3 space-y-3 bg-muted/20">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
-              <label className="text-xs font-medium text-muted-foreground">Reward Type</label>
+              <label className="text-xs font-medium text-muted-foreground">{t('rewards.rewardType')}</label>
               <select
                 disabled={readOnly}
                 className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm mt-1"
                 value={reward.rewardType}
                 onChange={(e) => updateAt(idx, { rewardType: e.target.value as any })}
               >
-                <option value="PERCENTAGE">Percentage Discount (%)</option>
-                <option value="FIXED_AMOUNT">Fixed Amount Discount ($)</option>
-                <option value="FIXED_UNIT_PRICE">Fixed Promotional Unit Price</option>
-                <option value="BUY_X_GET_Y_FREE">Buy X Get Y Free</option>
-                <option value="BUY_X_GET_PERCENT_OFF">Buy X Get % Off</option>
-                <option value="VOLUME_TIER">Volume Tier</option>
-                <option value="FREE_GIFT_ITEM">Free Physical Gift Item</option>
+                <option value="PERCENTAGE">{t('rewards.percentageDiscount')}</option>
+                <option value="FIXED_AMOUNT">{t('rewards.fixedDiscount')}</option>
+                <option value="FIXED_UNIT_PRICE">{t('rewards.typeFixedUnitPrice')}</option>
+                <option value="BUY_X_GET_Y_FREE">{t('rewards.bogoFreeItem')}</option>
+                <option value="BUY_X_GET_PERCENT_OFF">{t('rewards.typeBuyXGetPercentOff')}</option>
+                <option value="VOLUME_TIER">{t('rewards.typeVolumeTier')}</option>
+                <option value="FREE_GIFT_ITEM">{t('rewards.typeFreeGiftItem')}</option>
               </select>
             </div>
 
             <div>
-              <label className="text-xs font-medium text-muted-foreground">Target Scope</label>
+              <label className="text-xs font-medium text-muted-foreground">{t('rewards.targetScope')}</label>
               <select
                 disabled={readOnly}
                 className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm mt-1"
                 value={reward.targetType}
                 onChange={(e) => updateAt(idx, { targetType: e.target.value as any })}
               >
-                <option value="ENTIRE_CART">Entire Cart</option>
-                <option value="MATCHING_CONDITION_ITEMS">Matching Condition Items</option>
-                <option value="SPECIFIC_PRODUCTS">Specific Product</option>
-                <option value="SPECIFIC_CATEGORIES">Specific Category</option>
-                <option value="SPECIFIC_BRANDS">Specific Brand</option>
-                <option value="CHEAPEST_ITEM">Cheapest Item</option>
-                <option value="MOST_EXPENSIVE_ITEM">Most Expensive Item</option>
+                <option value="ENTIRE_CART">{t('rewards.scopeEntireCart')}</option>
+                <option value="MATCHING_CONDITION_ITEMS">{t('rewards.scopeMatchingItems')}</option>
+                <option value="SPECIFIC_PRODUCTS">{t('rewards.scopeSpecificProducts')}</option>
+                <option value="SPECIFIC_CATEGORIES">{t('rewards.scopeSpecificCategories')}</option>
+                <option value="SPECIFIC_BRANDS">{t('rewards.scopeSpecificBrands')}</option>
+                <option value="CHEAPEST_ITEM">{t('rewards.scopeCheapestItem')}</option>
+                <option value="MOST_EXPENSIVE_ITEM">{t('rewards.scopeMostExpensiveItem')}</option>
               </select>
             </div>
 
             {(reward.rewardType === 'PERCENTAGE' ||
               reward.rewardType === 'BUY_X_GET_PERCENT_OFF') && (
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Discount %</label>
+                <label className="text-xs font-medium text-muted-foreground">{t('rewards.discountPercentLabel')}</label>
                 <Input
                   type="number"
                   step="0.01"
@@ -101,7 +103,7 @@ export function RewardBuilder({ rewards, onChange, readOnly }: RewardBuilderProp
 
             {reward.rewardType === 'FIXED_AMOUNT' && (
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Amount ($)</label>
+                <label className="text-xs font-medium text-muted-foreground">{t('rewards.amountLabel')}</label>
                 <Input
                   type="number"
                   step="0.01"
@@ -119,7 +121,7 @@ export function RewardBuilder({ rewards, onChange, readOnly }: RewardBuilderProp
               reward.rewardType === 'BUY_X_GET_PERCENT_OFF') && (
               <>
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground">Buy Qty</label>
+                  <label className="text-xs font-medium text-muted-foreground">{t('rewards.buyQtyLabel')}</label>
                   <Input
                     type="number"
                     disabled={readOnly}
@@ -129,7 +131,7 @@ export function RewardBuilder({ rewards, onChange, readOnly }: RewardBuilderProp
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground">Get Qty</label>
+                  <label className="text-xs font-medium text-muted-foreground">{t('rewards.getQtyLabel')}</label>
                   <Input
                     type="number"
                     disabled={readOnly}
@@ -145,7 +147,7 @@ export function RewardBuilder({ rewards, onChange, readOnly }: RewardBuilderProp
               <>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground">
-                    Gift Inventory Item ID
+                    {t('rewards.giftInventoryItemIdLabel')}
                   </label>
                   <Input
                     disabled={readOnly}
@@ -157,7 +159,7 @@ export function RewardBuilder({ rewards, onChange, readOnly }: RewardBuilderProp
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground">Gift Qty</label>
+                  <label className="text-xs font-medium text-muted-foreground">{t('rewards.giftQtyLabel')}</label>
                   <Input
                     type="number"
                     disabled={readOnly}
@@ -180,7 +182,7 @@ export function RewardBuilder({ rewards, onChange, readOnly }: RewardBuilderProp
                 onClick={() => removeAt(idx)}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Remove Reward
+                {t('rewards.removeReward')}
               </Button>
             </div>
           )}

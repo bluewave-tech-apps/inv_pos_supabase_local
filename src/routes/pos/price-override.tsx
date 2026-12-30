@@ -1,7 +1,9 @@
 import React, { useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { ArrowLeft, DollarSign } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import i18nInstance from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary'
@@ -12,8 +14,8 @@ import { usePOSCartStore, type POSCartItem } from '@/modules/pos/stores/pos-cart
 export const Route = createFileRoute('/pos/price-override')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'POS Price Overrides',
-      description: 'Authorize and audit unit price overrides against authoritative price lists.',
+      title: i18nInstance.t('pos:opsSeo.priceOverrideTitle'),
+      description: i18nInstance.t('pos:opsSeo.priceOverrideDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -23,6 +25,7 @@ export const Route = createFileRoute('/pos/price-override')({
 })
 
 function PosPriceOverridePage() {
+  const { t } = useTranslation('pos')
   const { selectedTerminalId, selectedWarehouseId, items } = usePOSCartStore()
   const [modalItem, setModalItem] = useState<POSCartItem | null>(null)
 
@@ -33,29 +36,29 @@ function PosPriceOverridePage() {
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                Terminal
+                <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+                {t('opsRoutes.nav.terminal')}
               </Link>
             </Button>
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold">
                 <DollarSign className="h-5 w-5 text-primary" />
-                POS Price Overrides
+                {t('opsRoutes.priceOverride.title')}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Override line unit prices with supervisor PIN authorization and audit trail.
+                {t('opsRoutes.priceOverride.subtitle')}
               </p>
             </div>
           </div>
           <Button size="sm" asChild>
-            <Link to="/pos/checkout">Go to Checkout</Link>
+            <Link to="/pos/checkout">{t('opsRoutes.priceOverride.goToCheckout')}</Link>
           </Button>
         </div>
 
         <div className="space-y-3">
           {items.length === 0 ? (
             <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-              Add items to the active cart to perform price overrides.
+              {t('opsRoutes.priceOverride.emptyCart')}
             </div>
           ) : (
             items.map((item) => (

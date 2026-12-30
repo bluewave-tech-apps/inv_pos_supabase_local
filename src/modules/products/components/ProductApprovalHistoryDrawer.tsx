@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   History,
   CheckCircle2,
@@ -19,6 +20,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { getApprovalHistoryServerFn } from '../api/products.server'
+import { formatLocaleDateTime } from '@/lib/i18n/format'
 import type { ProductApprovalHistoryDto, ApprovalActionType } from '../types/products.types'
 
 interface ProductApprovalHistoryDrawerProps {
@@ -50,6 +52,7 @@ export function ProductApprovalHistoryDrawer({
   isOpen,
   onClose,
 }: ProductApprovalHistoryDrawerProps) {
+  const { t, i18n } = useTranslation()
   const [history, setHistory] = useState<ProductApprovalHistoryDto[]>([])
   const [isLoading, setIsLoading] = useState(false)
 
@@ -69,21 +72,21 @@ export function ProductApprovalHistoryDrawer({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <History className="h-5 w-5 text-primary" />
-            Governance & Approval Audit Timeline
+            {t('products.approvalHistory.title')}
           </DialogTitle>
         </DialogHeader>
 
         <div className="py-2 space-y-4">
           {isLoading ? (
             <div className="py-12 text-center text-muted-foreground text-sm">
-              Loading governance events...
+              {t('products.approvalHistory.loading')}
             </div>
           ) : history.length === 0 ? (
             <div className="py-12 text-center text-muted-foreground text-sm">
-              No governance transition events recorded yet.
+              {t('products.approvalHistory.empty')}
             </div>
           ) : (
-            <div className="relative border-l-2 border-border/60 ml-4 pl-6 space-y-6">
+            <div className="relative border-s-2 border-border/60 ms-4 ps-6 space-y-6">
               {history.map((item) => {
                 const Icon = actionIcons[item.action] || History
                 const colorClass = actionColors[item.action] || 'bg-muted text-muted-foreground'
@@ -92,7 +95,7 @@ export function ProductApprovalHistoryDrawer({
                   <div key={item.id} className="relative group">
                     {/* Timeline dot */}
                     <div
-                      className={`absolute -left-[35px] top-1 h-6 w-6 rounded-full border flex items-center justify-center ${colorClass}`}
+                      className={`absolute -start-[35px] top-1 h-6 w-6 rounded-full border flex items-center justify-center ${colorClass}`}
                     >
                       <Icon className="h-3.5 w-3.5" />
                     </div>
@@ -100,21 +103,27 @@ export function ProductApprovalHistoryDrawer({
                     <div className="space-y-1 bg-card border rounded-lg p-3.5 shadow-sm">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="text-xs font-bold uppercase tracking-wider">
-                          {item.action}
+                          {t(`products.approvalHistory.actions.${item.action}`, {
+                            defaultValue: item.action,
+                          })}
                         </span>
                         <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
                           <Clock className="h-3 w-3" />
-                          {new Date(item.createdAt).toLocaleString()}
+                          {formatLocaleDateTime(item.createdAt, i18n.language)}
                         </div>
                       </div>
 
                       <div className="text-xs text-muted-foreground flex items-center gap-2">
                         <span className="font-mono bg-muted px-1.5 py-0.5 rounded">
-                          {item.fromStatus}
+                          {t(`products.statusCodes.${item.fromStatus}`, {
+                            defaultValue: item.fromStatus,
+                          })}
                         </span>
-                        <span>→</span>
+                        <span className="inline-block rtl:rotate-180">→</span>
                         <span className="font-mono bg-muted px-1.5 py-0.5 rounded font-semibold text-foreground">
-                          {item.toStatus}
+                          {t(`products.statusCodes.${item.toStatus}`, {
+                            defaultValue: item.toStatus,
+                          })}
                         </span>
                       </div>
 
@@ -127,7 +136,13 @@ export function ProductApprovalHistoryDrawer({
 
                       <div className="text-[11px] text-muted-foreground pt-1 flex items-center gap-1">
                         <User className="h-3 w-3" />
-                        <span>Actor: {item.performedByEmployeeName || 'Authorized User'}</span>
+                        <span>
+                          {t('products.approvalHistory.actorLabel', {
+                            name:
+                              item.performedByEmployeeName ||
+                              t('products.approvalHistory.authorizedUserFallback'),
+                          })}
+                        </span>
                       </div>
                     </div>
                   </div>

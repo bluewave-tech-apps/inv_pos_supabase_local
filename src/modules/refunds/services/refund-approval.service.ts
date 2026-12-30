@@ -322,7 +322,7 @@ export class RefundApprovalService {
       // Release reserved returned_quantity on sales_invoice_lines (linked SalesReturn refunds manage this in syncLinkedSalesReturnInTx)
       if (request.salesInvoiceId && !request.isWithoutInvoice && !isLinkedToSalesReturn(request)) {
         await tx.$queryRaw`
-          SELECT id FROM public.sales_invoice_lines
+          SELECT id FROM sales_invoice_lines
           WHERE sales_invoice_id = ${request.salesInvoiceId}
           FOR UPDATE
         `

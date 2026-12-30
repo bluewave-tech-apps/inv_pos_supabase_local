@@ -11,6 +11,7 @@ import { stageEventInOutbox } from '@/lib/events/outbox';
 import { transactionAuditService } from '@/modules/transactions/services/transaction-audit.service';
 import {
   toDecimal,
+  formatDecimal2,
   formatDecimal4,
   calculateCashVariance,
   calculateDenominationsTotal,
@@ -35,8 +36,58 @@ import type { PosEmployeeShiftDto, PosSessionDto } from '../types/pos.types';
 import { posAuditService } from './pos-audit.service';
 import { posAuthorizationService } from './pos-authorization.service';
 import { posPinService } from './pos-pin.service';
+import {
+  MIN_OVERRIDE_REASON_LENGTH,
+  type PreviousClosedSessionCarryover,
+} from '../utils/pos-opening-float';
 
 export class PosSessionService {
+  /**
+   * Retrieves the latest closed session (CLOSED, RECONCILED, or FORCE_CLOSED) for a terminal
+   * to carry over its closing cash balance as the next session's opening float.
+   */
+  async getLastClosedSessionForTerminal(
+    params: { companyId: string | bigint; terminalId: string },
+    tx?: Prisma.TransactionClient
+  ): Promise<PreviousClosedSessionCarryover | null> {
+    const db = tx ?? prisma;
+    const lastClosed = await db.posSession.findFirst({
+      where: {
+        companyId: BigInt(String(params.companyId)),
+        terminalId: params.terminalId,
+        status: { in: ['CLOSED', 'RECONCILED', 'FORCE_CLOSED'] },
+      },
+      include: {
+        cashierEmployee: { select: { firstName: true, lastName: true } },
+      },
+      orderBy: [{ closedAt: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
+    });
+
+    if (!lastClosed) {
+      return null;
+    }
+
+    const usedExpectedFallback = lastClosed.actualCash === null;
+    const carriedDec = toDecimal(
+      (lastClosed.actualCash ?? lastClosed.expectedCash).toString()
+    );
+
+    return {
+      previousSessionId: lastClosed.id.toString(),
+      status: lastClosed.status as 'CLOSED' | 'RECONCILED' | 'FORCE_CLOSED',
+      closedAt: lastClosed.closedAt ? lastClosed.closedAt.toISOString() : null,
+      actualCash: lastClosed.actualCash
+        ? formatDecimal4(lastClosed.actualCash.toString())
+        : null,
+      expectedCash: formatDecimal4(lastClosed.expectedCash.toString()),
+      carriedOverAmount: formatDecimal4(carriedDec),
+      usedExpectedFallback,
+      cashierName: lastClosed.cashierEmployee
+        ? `${lastClosed.cashierEmployee.firstName} ${lastClosed.cashierEmployee.lastName}`.trim()
+        : '',
+    };
+  }
+
   /**
    * Open a new POS Cash Drawer Session with opening float
    */
@@ -80,6 +131,31 @@ export class PosSessionService {
       }
 
       const openingFloatDec = toDecimal(validated.openingFloat);
+      const previousClosed = await this.getLastClosedSessionForTerminal(
+        { companyId: terminal.companyId, terminalId: terminal.id },
+        tx
+      );
+      const previousClosedDec = previousClosed
+        ? toDecimal(previousClosed.carriedOverAmount)
+        : null;
+      const varianceDec = previousClosedDec
+        ? openingFloatDec.minus(previousClosedDec)
+        : null;
+      const isOverridden = Boolean(varianceDec && !varianceDec.isZero());
+      const trimmedNotes = validated.notes?.trim() ?? '';
+
+      if (isOverridden && previousClosedDec) {
+        if (trimmedNotes.length < MIN_OVERRIDE_REASON_LENGTH) {
+          throw new Error(
+            `Opening float (${formatDecimal2(openingFloatDec)}) differs from previous closed amount (${formatDecimal2(previousClosedDec)}) on terminal ${terminal.terminalCode}. A reason of at least ${MIN_OVERRIDE_REASON_LENGTH} characters is required in notes.`
+          );
+        }
+        if (validated.confirmFloatOverride === false) {
+          throw new Error(
+            `Opening float override on terminal ${terminal.terminalCode} must be explicitly confirmed.`
+          );
+        }
+      }
 
       const session = await tx.posSession.create({
         data: {
@@ -91,7 +167,7 @@ export class PosSessionService {
           expectedCash: new Prisma.Decimal(formatDecimal4(openingFloatDec)),
           totalSales: new Prisma.Decimal('0.0000'),
           totalReturns: new Prisma.Decimal('0.0000'),
-          closingNotes: validated.notes ?? null,
+          closingNotes: trimmedNotes || null,
         },
         include: {
           terminal: true,
@@ -106,7 +182,10 @@ export class PosSessionService {
             posSessionId: session.id,
             movementType: 'OPENING_FLOAT',
             amount: new Prisma.Decimal(formatDecimal4(openingFloatDec)),
-            reason: validated.notes || 'Opening drawer float',
+            reason:
+              isOverridden && previousClosedDec
+                ? `Opening drawer float (override from previous closed ${formatDecimal2(previousClosedDec)}): ${trimmedNotes}`
+                : trimmedNotes || 'Opening drawer float',
             authorizedByEmployeeId: cashierEmpId,
           },
         });
@@ -121,7 +200,18 @@ export class PosSessionService {
           newValues: {
             terminalCode: terminal.terminalCode,
             openingFloat: formatDecimal4(openingFloatDec),
+            previousSessionId: previousClosed?.previousSessionId ?? null,
+            previousClosedAmount: previousClosed?.carriedOverAmount ?? null,
+            previousClosedSource: previousClosed
+              ? previousClosed.usedExpectedFallback
+                ? 'expectedCash'
+                : 'actualCash'
+              : null,
+            openingFloatOverridden: isOverridden,
+            openingFloatVariance: varianceDec ? formatDecimal4(varianceDec) : null,
+            overrideReason: isOverridden ? trimmedNotes : null,
           },
+          reason: isOverridden ? trimmedNotes : null,
         },
         tx
       );
@@ -300,7 +390,7 @@ export class PosSessionService {
 
     return await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`
-        SELECT id FROM public.pos_sessions
+        SELECT id FROM pos_sessions
         WHERE id = ${sessionId}
         FOR UPDATE
       `;
@@ -504,7 +594,7 @@ export class PosSessionService {
         }>
       >`
         SELECT id, branch_id, store_id, terminal_code, status::text, is_active
-        FROM public.pos_terminals
+        FROM pos_terminals
         WHERE id = ${validated.terminalId}
           AND company_id = ${companyId}
           AND deleted_at IS NULL
@@ -667,7 +757,7 @@ export class PosSessionService {
 
     const saved = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`
-        SELECT id FROM public.pos_sessions
+        SELECT id FROM pos_sessions
         WHERE id = ${sessionId} AND company_id = ${companyId}
         FOR UPDATE
       `;
@@ -926,7 +1016,7 @@ export class PosSessionService {
 
     const handoverResult = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`
-        SELECT id FROM public.pos_employee_shifts
+        SELECT id FROM pos_employee_shifts
         WHERE id = ${currentShift.id} AND company_id = ${companyId}
         FOR UPDATE
       `;

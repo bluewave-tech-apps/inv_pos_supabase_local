@@ -16,6 +16,7 @@ import {
   Store,
   ShieldCheck,
   Package,
+  Truck,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
@@ -41,6 +42,12 @@ const TABS: StockBalanceTab[] = [
     labelKey: 'stockBalance.tabs.transactions',
     fallbackLabel: 'Transactions & Moves',
     icon: ArrowRightLeft,
+  },
+  {
+    to: '/stock-balance/in-transit',
+    labelKey: 'stockBalance.tabs.inTransit',
+    fallbackLabel: 'In-Transit Stock',
+    icon: Truck,
   },
   {
     to: '/stock-balance/reservations',
@@ -117,7 +124,7 @@ export function StockBalanceLayout({
               className="border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 font-mono text-[11px] gap-1"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>ACID Real-Time</span>
+              <span>{t('stockBalance.layout.realtimeBadge', 'ACID Real-Time')}</span>
             </Badge>
           </div>
 
@@ -137,7 +144,7 @@ export function StockBalanceLayout({
       <div className="relative border-b border-border/60">
         <nav
           className="-mb-px flex space-x-1 sm:space-x-2 overflow-x-auto pb-1 scrollbar-none"
-          aria-label="Stock Balance Tabs"
+          aria-label={t('stockBalance.layout.navigationAriaLabel', 'Stock balance sections')}
         >
           {TABS.map((tab) => {
             const active = isTabActive(tab)

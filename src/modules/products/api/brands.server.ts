@@ -5,43 +5,35 @@ import {
   UpdateBrandInputSchema,
 } from '../schemas/brand.schema'
 import { BrandsService } from '../services/brands.service'
-import { getTenantContext } from './tenant-context.server'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import type { BrandDto } from '../types/products.types'
 
 export const createBrandServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => {
     const raw = data as any
-    const companyId = raw?.companyId ? String(raw.companyId) : undefined
     const parsed = CreateBrandInputSchema.parse(raw)
-    return { ...parsed, companyId }
+    return parsed
   })
   .handler(async ({ data }): Promise<BrandDto> => {
-    let targetCompanyId: bigint
-    if (data.companyId) {
-      targetCompanyId = BigInt(data.companyId)
-    } else {
-      const { companyId } = await getTenantContext()
-      targetCompanyId = companyId
-    }
-    return BrandsService.createBrand(targetCompanyId, data)
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['products.product.create', 'products.product.update', 'products.brands'],
+      isMutation: true,
+    })
+    return BrandsService.createBrand(ctx.companyId, data)
   })
 
 export const updateBrandServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => {
     const raw = data as any
-    const companyId = raw?.companyId ? String(raw.companyId) : undefined
     const parsed = UpdateBrandInputSchema.parse(raw)
-    return { ...parsed, companyId }
+    return parsed
   })
   .handler(async ({ data }): Promise<BrandDto> => {
-    let targetCompanyId: bigint
-    if (data.companyId) {
-      targetCompanyId = BigInt(data.companyId)
-    } else {
-      const { companyId } = await getTenantContext()
-      targetCompanyId = companyId
-    }
-    return BrandsService.updateBrand(targetCompanyId, data)
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['products.product.update', 'products.brands'],
+      isMutation: true,
+    })
+    return BrandsService.updateBrand(ctx.companyId, data)
   })
 
 export const listBrandsServerFn = createServerFn({ method: 'GET' })
@@ -50,23 +42,17 @@ export const listBrandsServerFn = createServerFn({ method: 'GET' })
       const obj = input as any
       return {
         includeInactive: Boolean(obj.includeInactive),
-        companyId: obj.companyId ? String(obj.companyId) : undefined,
       }
     }
     return {
       includeInactive: Boolean(input),
-      companyId: undefined,
     }
   })
   .handler(async ({ data }): Promise<BrandDto[]> => {
-    let targetCompanyId: bigint
-    if (data.companyId) {
-      targetCompanyId = BigInt(data.companyId)
-    } else {
-      const { companyId } = await getTenantContext()
-      targetCompanyId = companyId
-    }
-    return BrandsService.listBrands(targetCompanyId, data.includeInactive)
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['products.product.view', 'products.brands'],
+    })
+    return BrandsService.listBrands(ctx.companyId, data.includeInactive)
   })
 
 export const deleteBrandServerFn = createServerFn({ method: 'POST' })
@@ -75,21 +61,16 @@ export const deleteBrandServerFn = createServerFn({ method: 'POST' })
       const obj = input as any
       return {
         id: z.string().regex(/^\d+$/).parse(obj.id),
-        companyId: obj.companyId ? String(obj.companyId) : undefined,
       }
     }
     return {
       id: z.string().regex(/^\d+$/).parse(input),
-      companyId: undefined,
     }
   })
   .handler(async ({ data }): Promise<{ success: boolean; message: string }> => {
-    let targetCompanyId: bigint
-    if (data.companyId) {
-      targetCompanyId = BigInt(data.companyId)
-    } else {
-      const { companyId } = await getTenantContext()
-      targetCompanyId = companyId
-    }
-    return BrandsService.deleteBrand(targetCompanyId, data.id)
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['products.product.delete', 'products.brands'],
+      isMutation: true,
+    })
+    return BrandsService.deleteBrand(ctx.companyId, data.id)
   })

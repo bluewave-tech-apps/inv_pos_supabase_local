@@ -7,13 +7,15 @@ export const Route = createFileRoute('/api/promotions/')({
       GET: async ({ request }) => {
         try {
           const url = new URL(request.url)
-          const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
+          const { requireAuthorizedPromotionContext } = await import(
+            '@/modules/promotions/utils/promotion-request-guard.server'
+          )
           const { promotionManagementService } = await import(
             '@/modules/promotions/services/promotion-management.service'
           )
-          const ctx = await getTenantContext()
+          const ctx = await requireAuthorizedPromotionContext('promotions.promotion.view', request)
           const result = await promotionManagementService.listPromotions({
-            companyId: url.searchParams.get('companyId') ?? ctx.companyId.toString(),
+            companyId: ctx.companyId.toString(),
             status: (url.searchParams.get('status') as any) ?? undefined,
             promotionType: (url.searchParams.get('promotionType') as any) ?? undefined,
             search: url.searchParams.get('search') ?? undefined,
@@ -28,15 +30,17 @@ export const Route = createFileRoute('/api/promotions/')({
       POST: async ({ request }) => {
         try {
           const body = await parseJsonBody(request)
-          const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
+          const { requireAuthorizedPromotionContext } = await import(
+            '@/modules/promotions/utils/promotion-request-guard.server'
+          )
           const { promotionManagementService } = await import(
             '@/modules/promotions/services/promotion-management.service'
           )
-          const ctx = await getTenantContext()
+          const ctx = await requireAuthorizedPromotionContext('promotions.promotion.create', request)
           const created = await promotionManagementService.createPromotion({
             ...(body as any),
-            companyId: String(body.companyId ?? ctx.companyId),
-            actorEmployeeId: body.actorEmployeeId ?? ctx.employeeId?.toString() ?? null,
+            companyId: ctx.companyId.toString(),
+            actorEmployeeId: ctx.employeeId > 0n ? ctx.employeeId.toString() : null,
           })
           return jsonOk(created, 201)
         } catch (err) {

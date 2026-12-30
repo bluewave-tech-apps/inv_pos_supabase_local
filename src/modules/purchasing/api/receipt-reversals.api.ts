@@ -6,7 +6,8 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { getTenantContext } from '@/modules/products/api/tenant-context.server';
+import { prisma } from '@/lib/db/prisma';
+import { AuthGuardError, requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import { ReceiptReversalService } from '../services/receipt-reversal.service';
 import { CreateReceiptReversalRequestSchema } from '../schemas/receipt-reversal.schema';
 
@@ -18,13 +19,16 @@ const getReversalService = () => new ReceiptReversalService();
 export const createReceiptReversalServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateReceiptReversalRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'purchasing.receipt.reverse',
+      isMutation: true,
+    });
     return await getReversalService().createAndPostReversal(
       {
         ...data,
         companyId: ctx.companyId.toString(),
       },
-      ctx.employeeId ? ctx.employeeId.toString() : undefined
+      ctx.employeeId.toString()
     );
   });
 
@@ -34,6 +38,16 @@ export const createReceiptReversalServerFn = createServerFn({ method: 'POST' })
 export const getReversalsForReceiptServerFn = createServerFn({ method: 'GET' })
   .validator((receiptId: unknown) => z.string().min(1).parse(receiptId))
   .handler(async ({ data: receiptId }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'purchasing.receipt.view',
+    });
+    const receipt = await prisma.purchaseReceipt.findFirst({
+      where: { id: BigInt(receiptId), companyId: ctx.companyId },
+      select: { id: true },
+    });
+    if (!receipt) {
+      throw new AuthGuardError('FORBIDDEN: Purchase receipt not found in your company.', 403, 'FORBIDDEN');
+    }
     return await getReversalService().getReversalsForReceipt(receiptId);
   });
 

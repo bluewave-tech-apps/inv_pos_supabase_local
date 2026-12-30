@@ -1,9 +1,12 @@
 import React from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { formatLocaleCurrency, formatLocaleNumber } from '@/lib/i18n/format';
+import { translateSalesEnum } from '@/modules/sales/utils/sales-i18n';
 import {
   TrendingUp,
   ShoppingBag,
@@ -18,7 +21,8 @@ import {
 import { getSalesDashboardMetricsServerFn } from '../../api/sales-dashboard.api';
 
 export const SalesDashboard: React.FC = () => {
-  const { data, isLoading } = useQuery({
+  const { t, i18n } = useTranslation('sales');
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['sales-dashboard-metrics'],
     queryFn: () => getSalesDashboardMetricsServerFn(),
   });
@@ -28,45 +32,57 @@ export const SalesDashboard: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <TrendingUp className="w-6 h-6 text-primary" />
-            Commercial Sales Command Center
+            <TrendingUp className="w-6 h-6 text-primary" aria-hidden="true" />
+            {t('dashboard.title')}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Unified omnichannel order pipeline, multi-warehouse fulfillment, invoicing governance, and customer AR exposure.
+            {t('dashboard.subtitle')}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link to="/sales/orders/create">
-            <Button>
-              <Plus className="w-4 h-4 mr-1.5" />
-              New Sales Order
-            </Button>
-          </Link>
-          <Link to="/sales/fulfillment">
-            <Button variant="outline">
-              <Truck className="w-4 h-4 mr-1.5" />
-              Fulfillment Queue
-            </Button>
-          </Link>
-          <Link to="/sales/invoices">
-            <Button variant="outline">
-              <FileText className="w-4 h-4 mr-1.5" />
-              Invoices
-            </Button>
-          </Link>
-          <Link to="/sales/credit">
-            <Button variant="outline">
-              <ShieldAlert className="w-4 h-4 mr-1.5" />
-              Credit Control
-            </Button>
-          </Link>
+          <Button asChild>
+            <Link to="/sales/orders/create">
+              <Plus className="w-4 h-4 me-1.5" aria-hidden="true" />
+              {t('dashboard.newSalesOrder')}
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/sales/fulfillment">
+              <Truck className="w-4 h-4 me-1.5" aria-hidden="true" />
+              {t('dashboard.fulfillmentQueue')}
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/sales/invoices">
+              <FileText className="w-4 h-4 me-1.5" aria-hidden="true" />
+              {t('dashboard.invoices')}
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/sales/credit">
+              <ShieldAlert className="w-4 h-4 me-1.5" aria-hidden="true" />
+              {t('dashboard.creditControl')}
+            </Link>
+          </Button>
         </div>
       </div>
 
-      {isLoading || !data ? (
+      {isError ? (
+        <Card className="border-destructive/40 bg-destructive/5">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-6">
+            <div className="flex items-center gap-2 text-sm text-destructive" role="alert">
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{error instanceof Error ? error.message : t('common.loadFailed', 'Failed to load sales metrics')}</span>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={() => refetch()}>
+              {t('common.refresh', 'Retry')}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : isLoading || !data ? (
         <div className="py-12 text-center text-muted-foreground text-sm">
-          Loading real-time commercial metrics...
+          {t('dashboard.loading')}
         </div>
       ) : (
         <>
@@ -74,14 +90,16 @@ export const SalesDashboard: React.FC = () => {
             <Card>
               <CardContent className="p-5">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Posted Revenue</span>
+                  <span>{t('kpi.postedRevenue')}</span>
                   <DollarSign className="w-4 h-4 text-emerald-600" />
                 </div>
                 <div className="text-2xl font-bold font-mono mt-2">
-                  ${Number(data.totalRevenue).toLocaleString()}
+                  {formatLocaleCurrency(data.totalRevenue, 'EGP', i18n.language)}
                 </div>
                 <div className="text-xs text-muted-foreground mt-1">
-                  Across {data.postedInvoicesCount} issued invoices
+                  {t('dashboard.issuedInvoicesSub', {
+                    count: formatLocaleNumber(data.postedInvoicesCount, i18n.language) as unknown as number,
+                  })}
                 </div>
               </CardContent>
             </Card>
@@ -89,12 +107,16 @@ export const SalesDashboard: React.FC = () => {
             <Card>
               <CardContent className="p-5">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Total Sales Orders</span>
+                  <span>{t('kpi.totalOrders')}</span>
                   <ShoppingBag className="w-4 h-4 text-primary" />
                 </div>
-                <div className="text-2xl font-bold font-mono mt-2">{data.ordersCount}</div>
+                <div className="text-2xl font-bold font-mono mt-2">
+                  {formatLocaleNumber(data.ordersCount, i18n.language)}
+                </div>
                 <div className="text-xs text-muted-foreground mt-1">
-                  Pending Approvals: {data.pendingApprovalsCount}
+                  {t('dashboard.pendingApprovalsSub', {
+                    count: formatLocaleNumber(data.pendingApprovalsCount, i18n.language) as unknown as number,
+                  })}
                 </div>
               </CardContent>
             </Card>
@@ -102,14 +124,16 @@ export const SalesDashboard: React.FC = () => {
             <Card>
               <CardContent className="p-5">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Open Receivables (AR)</span>
-                  <AlertCircle className="w-4 h-4 text-amber-600" />
+                  <span>{t('kpi.openReceivables')}</span>
+                  <AlertCircle className="w-4 h-4 text-[var(--status-amber-text)]" aria-hidden="true" />
                 </div>
-                <div className="text-2xl font-bold font-mono text-amber-700 mt-2">
-                  ${Number(data.outstandingReceivables).toLocaleString()}
+                <div className="text-2xl font-bold font-mono text-[var(--status-amber-text)] mt-2">
+                  {formatLocaleCurrency(data.outstandingReceivables, 'EGP', i18n.language)}
                 </div>
                 <div className="text-xs text-muted-foreground mt-1">
-                  Active Credit Holds: {data.activeCreditHoldsCount}
+                  {t('dashboard.activeHoldsSub', {
+                    count: formatLocaleNumber(data.activeCreditHoldsCount, i18n.language) as unknown as number,
+                  })}
                 </div>
               </CardContent>
             </Card>
@@ -117,14 +141,16 @@ export const SalesDashboard: React.FC = () => {
             <Card>
               <CardContent className="p-5">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Avg Fulfillment Cycle</span>
+                  <span>{t('dashboard.avgFulfillmentTitle')}</span>
                   <Clock className="w-4 h-4 text-blue-600" />
                 </div>
                 <div className="text-2xl font-bold font-mono mt-2">
-                  {data.avgFulfillmentCycleHours} hrs
+                  {t('common.hoursShort', {
+                    count: formatLocaleNumber(data.avgFulfillmentCycleHours, i18n.language) as unknown as number,
+                  })}
                 </div>
                 <div className="text-xs text-muted-foreground mt-1">
-                  Order creation to Goods Issue
+                  {t('dashboard.avgFulfillmentSub')}
                 </div>
               </CardContent>
             </Card>
@@ -133,11 +159,13 @@ export const SalesDashboard: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card>
               <CardHeader className="border-b">
-                <CardTitle className="text-base">Sales Channel Performance</CardTitle>
+                <CardTitle as="h2" className="text-base">{t('kpi.channelPerformance')}</CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-3">
                 {data.channelBreakdown.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No channel activity recorded yet.</p>
+                  <p className="text-sm text-muted-foreground">
+                    {t('dashboard.noChannelActivity')}
+                  </p>
                 ) : (
                   data.channelBreakdown.map((ch) => (
                     <div
@@ -145,13 +173,15 @@ export const SalesDashboard: React.FC = () => {
                       className="flex items-center justify-between border-b last:border-0 pb-2 last:pb-0 text-sm"
                     >
                       <div className="flex items-center gap-2">
-                        <Badge variant="outline">{ch.channel}</Badge>
+                        <Badge variant="outline">
+                          {translateSalesEnum(t, 'salesChannelCode', ch.channel)}
+                        </Badge>
                         <span className="text-xs text-muted-foreground">
-                          {ch.orders} order(s)
+                          {t('dashboard.channelOrdersCount', { count: ch.orders })}
                         </span>
                       </div>
                       <span className="font-mono font-semibold">
-                        ${ch.revenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        {formatLocaleCurrency(ch.revenue, 'EGP', i18n.language)}
                       </span>
                     </div>
                   ))
@@ -161,22 +191,26 @@ export const SalesDashboard: React.FC = () => {
 
             <Card>
               <CardHeader className="border-b">
-                <CardTitle className="text-base">Order Lifecycle Pipeline</CardTitle>
+                <CardTitle as="h2" className="text-base">{t('dashboard.pipelineTitle')}</CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-3">
                 {data.statusBreakdown.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No sales orders yet.</p>
+                  <p className="text-sm text-muted-foreground">
+                    {t('dashboard.noOrdersYet')}
+                  </p>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {data.statusBreakdown.map((s) => (
                       <Link
                         key={s.status}
                         to="/sales/orders"
                         className="flex items-center justify-between rounded-md border p-2.5 hover:bg-muted/40 transition-colors text-sm"
                       >
-                        <span className="font-medium text-xs">{s.status}</span>
+                        <span className="font-medium text-xs">
+                          {translateSalesEnum(t, 'orderStatus', s.status)}
+                        </span>
                         <Badge variant="secondary" className="font-mono">
-                          {s.count}
+                          {formatLocaleNumber(s.count, i18n.language)}
                         </Badge>
                       </Link>
                     ))}

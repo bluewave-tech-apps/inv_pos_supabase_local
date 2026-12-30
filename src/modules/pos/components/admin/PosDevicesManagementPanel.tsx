@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   Activity,
   Ban,
@@ -63,6 +64,8 @@ const DEVICE_TYPES: PosDeviceType[] = [
 ]
 
 export const PosDevicesManagementPanel: React.FC = () => {
+  const { t, i18n } = useTranslation('pos')
+  const isAr = i18n.language.startsWith('ar')
   const qc = useQueryClient()
   const [selectedTerminalId, setSelectedTerminalId] = useState<string>('')
   const [search, setSearch] = useState('')
@@ -141,7 +144,7 @@ export const PosDevicesManagementPanel: React.FC = () => {
       setNewIp('')
       qc.invalidateQueries({ queryKey: ['pos-devices'] })
     },
-    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Failed to register device.'),
+    onError: (err) => setErrorMsg(err instanceof Error ? err.message : t('adminCore.devices.registerFailed')),
   })
 
   const statusMutation = useMutation({
@@ -153,7 +156,7 @@ export const PosDevicesManagementPanel: React.FC = () => {
       setRevokeReason('')
       qc.invalidateQueries({ queryKey: ['pos-devices'] })
     },
-    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Status update failed.'),
+    onError: (err) => setErrorMsg(err instanceof Error ? err.message : t('adminCore.devices.statusUpdateFailed')),
   })
 
   const heartbeatMutation = useMutation({
@@ -171,7 +174,7 @@ export const PosDevicesManagementPanel: React.FC = () => {
       setErrorMsg(null)
       qc.invalidateQueries({ queryKey: ['pos-devices'] })
     },
-    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Failed to assign terminal.'),
+    onError: (err) => setErrorMsg(err instanceof Error ? err.message : t('adminCore.devices.assignFailed')),
   })
 
   const printerMutation = useMutation({
@@ -196,7 +199,7 @@ export const PosDevicesManagementPanel: React.FC = () => {
       setPrinterIp('')
       qc.invalidateQueries({ queryKey: ['pos-printers'] })
     },
-    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Failed to save printer.'),
+    onError: (err) => setErrorMsg(err instanceof Error ? err.message : t('adminCore.devices.savePrinterFailed')),
   })
 
   const deactivatePrinterMutation = useMutation({
@@ -234,28 +237,28 @@ export const PosDevicesManagementPanel: React.FC = () => {
       <Card>
         <CardContent className="flex flex-wrap items-end gap-4 pt-5">
           <div className="min-w-[220px] flex-1 space-y-1.5">
-            <Label>Filter by Terminal</Label>
+            <Label>{t('adminCore.devices.filterByTerminal')}</Label>
             <Select
               value={selectedTerminalId}
               onValueChange={(v) => setSelectedTerminalId(v === '__ALL__' ? '' : v)}
             >
               <SelectTrigger>
-                <SelectValue placeholder="All Company Terminals" />
+                <SelectValue placeholder={t('adminCore.devices.allCompanyTerminals')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__ALL__">All Company Terminals</SelectItem>
-                {(hierarchy?.terminals ?? []).map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.code} - {t.name}
+                <SelectItem value="__ALL__">{t('adminCore.devices.allCompanyTerminals')}</SelectItem>
+                {(hierarchy?.terminals ?? []).map((term) => (
+                  <SelectItem key={term.id} value={term.id}>
+                    {term.code} - {term.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div className="min-w-[220px] flex-1 space-y-1.5">
-            <Label>Search Devices</Label>
+            <Label>{t('adminCore.devices.searchDevices')}</Label>
             <Input
-              placeholder="Code, name, or serial number..."
+              placeholder={t('adminCore.devices.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -267,8 +270,8 @@ export const PosDevicesManagementPanel: React.FC = () => {
               qc.invalidateQueries({ queryKey: ['pos-printers'] })
             }}
           >
-            <RefreshCw className="mr-1.5 h-4 w-4" />
-            Refresh
+            <RefreshCw className="me-1.5 h-4 w-4" />
+            {t('adminCore.devices.refresh')}
           </Button>
         </CardContent>
       </Card>
@@ -278,18 +281,18 @@ export const PosDevicesManagementPanel: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Cpu className="h-4 w-4 text-primary" />
-            Register POS Hardware Device
+            {t('adminCore.devices.registerHeading')}
           </CardTitle>
           <CardDescription>
-            Register terminals, tablets, barcode scanners, or payment readers and bind them to a store/terminal.
+            {t('adminCore.devices.registerDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-4">
           <div className="space-y-1.5">
-            <Label>Store</Label>
+            <Label>{t('adminCore.devices.storeLabel')}</Label>
             <Select value={newStoreId || hierarchy?.stores[0]?.id || ''} onValueChange={setNewStoreId}>
               <SelectTrigger>
-                <SelectValue placeholder="Select store" />
+                <SelectValue placeholder={t('adminCore.devices.selectStore')} />
               </SelectTrigger>
               <SelectContent>
                 {(hierarchy?.stores ?? []).map((s) => (
@@ -302,19 +305,19 @@ export const PosDevicesManagementPanel: React.FC = () => {
           </div>
 
           <div className="space-y-1.5">
-            <Label>Assigned Terminal (Optional)</Label>
+            <Label>{t('adminCore.devices.assignedTerminalLabel')}</Label>
             <Select
               value={newTerminalId || '__NONE__'}
               onValueChange={(v) => setNewTerminalId(v === '__NONE__' ? '' : v)}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Unassigned" />
+                <SelectValue placeholder={t('adminCore.devices.unassigned')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__NONE__">Unassigned (Pool)</SelectItem>
-                {(hierarchy?.terminals ?? []).map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.code} - {t.name}
+                <SelectItem value="__NONE__">{t('adminCore.devices.unassignedPool')}</SelectItem>
+                {(hierarchy?.terminals ?? []).map((term) => (
+                  <SelectItem key={term.id} value={term.id}>
+                    {term.code} - {term.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -322,7 +325,7 @@ export const PosDevicesManagementPanel: React.FC = () => {
           </div>
 
           <div className="space-y-1.5">
-            <Label>Device Type</Label>
+            <Label>{t('adminCore.devices.deviceTypeLabel')}</Label>
             <Select value={newType} onValueChange={(v) => setNewType(v as PosDeviceType)}>
               <SelectTrigger>
                 <SelectValue />
@@ -330,7 +333,7 @@ export const PosDevicesManagementPanel: React.FC = () => {
               <SelectContent>
                 {DEVICE_TYPES.map((dt) => (
                   <SelectItem key={dt} value={dt}>
-                    {dt}
+                    {t(`adminCore.devices.deviceTypes.${dt}`, { defaultValue: dt })}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -338,34 +341,34 @@ export const PosDevicesManagementPanel: React.FC = () => {
           </div>
 
           <div className="space-y-1.5">
-            <Label>Device Code</Label>
+            <Label>{t('adminCore.devices.deviceCodeLabel')}</Label>
             <Input
-              placeholder="e.g. DEV-CNTR-01"
+              placeholder={t('adminCore.devices.deviceCodePlaceholder')}
               value={newCode}
               onChange={(e) => setNewCode(e.target.value)}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label>Device Name</Label>
+            <Label>{t('adminCore.devices.deviceNameLabel')}</Label>
             <Input
-              placeholder="Front Counter iPad"
+              placeholder={t('adminCore.devices.deviceNamePlaceholder')}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label>Serial Number</Label>
+            <Label>{t('adminCore.devices.serialNumberLabel')}</Label>
             <Input
-              placeholder="SN-992831"
+              placeholder={t('adminCore.devices.serialPlaceholder')}
               value={newSerial}
               onChange={(e) => setNewSerial(e.target.value)}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label>IP Address</Label>
+            <Label>{t('adminCore.devices.ipAddressLabel')}</Label>
             <Input
               placeholder="192.168.10.42"
               value={newIp}
@@ -379,8 +382,8 @@ export const PosDevicesManagementPanel: React.FC = () => {
               disabled={!newCode.trim() || !newName.trim() || registerMutation.isPending}
               onClick={() => registerMutation.mutate()}
             >
-              <Plus className="mr-1.5 h-4 w-4" />
-              Register Device
+              <Plus className="me-1.5 h-4 w-4" />
+              {t('adminCore.devices.registerButton')}
             </Button>
           </div>
         </CardContent>
@@ -389,31 +392,33 @@ export const PosDevicesManagementPanel: React.FC = () => {
       {/* Devices Table */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Registered Devices ({devices.length})</CardTitle>
+          <CardTitle className="text-base">
+            {t('adminCore.devices.registeredDevicesCount', { count: devices.length })}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Device</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Terminal Assignment</TableHead>
-                <TableHead>Last Heartbeat</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>{t('adminCore.devices.colDevice')}</TableHead>
+                <TableHead>{t('adminCore.devices.colType')}</TableHead>
+                <TableHead>{t('adminCore.devices.colTerminalAssignment')}</TableHead>
+                <TableHead>{t('adminCore.devices.colLastHeartbeat')}</TableHead>
+                <TableHead>{t('adminCore.devices.colStatus')}</TableHead>
+                <TableHead className="text-end">{t('adminCore.devices.colActions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {devicesLoading ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center text-muted-foreground">
-                    Loading registered devices...
+                    {t('adminCore.devices.loadingDevices')}
                   </TableCell>
                 </TableRow>
               ) : devices.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center text-muted-foreground">
-                    No POS devices registered matching current filters.
+                    {t('adminCore.devices.emptyDevices')}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -423,11 +428,15 @@ export const PosDevicesManagementPanel: React.FC = () => {
                       <div className="font-mono text-xs font-semibold">{dev.deviceCode}</div>
                       <div className="text-xs text-muted-foreground">{dev.deviceName}</div>
                       {dev.serialNumber && (
-                        <div className="text-[11px] text-muted-foreground">SN: {dev.serialNumber}</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {t('adminCore.devices.snPrefix', { sn: dev.serialNumber })}
+                        </div>
                       )}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">{dev.deviceType}</Badge>
+                      <Badge variant="outline">
+                        {t(`adminCore.devices.deviceTypes.${dev.deviceType}`, { defaultValue: dev.deviceType })}
+                      </Badge>
                     </TableCell>
                     <TableCell>
                       <Select
@@ -443,22 +452,24 @@ export const PosDevicesManagementPanel: React.FC = () => {
                           disabled={dev.status === 'REVOKED'}
                           className="h-8 w-44 text-xs"
                         >
-                          <SelectValue placeholder="Unassigned" />
+                          <SelectValue placeholder={t('adminCore.devices.unassigned')} />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="__NONE__">Unassigned</SelectItem>
+                          <SelectItem value="__NONE__">{t('adminCore.devices.unassigned')}</SelectItem>
                           {(hierarchy?.terminals ?? [])
-                            .filter((t) => t.storeId === dev.storeId)
-                            .map((t) => (
-                              <SelectItem key={t.id} value={t.id}>
-                                {t.code}
+                            .filter((term) => term.storeId === dev.storeId)
+                            .map((term) => (
+                              <SelectItem key={term.id} value={term.id}>
+                                {term.code}
                               </SelectItem>
                             ))}
                         </SelectContent>
                       </Select>
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
-                      {dev.lastSeenAt ? new Date(dev.lastSeenAt).toLocaleString() : 'Never'}
+                      {dev.lastSeenAt
+                        ? new Date(dev.lastSeenAt).toLocaleString(isAr ? 'ar-EG' : 'en-US')
+                        : t('adminCore.devices.never')}
                     </TableCell>
                     <TableCell>
                       <Badge
@@ -470,10 +481,10 @@ export const PosDevicesManagementPanel: React.FC = () => {
                               : 'secondary'
                         }
                       >
-                        {dev.status}
+                        {t(`adminCore.devices.statusLabels.${dev.status}`, { defaultValue: dev.status })}
                       </Badge>
                     </TableCell>
-                    <TableCell className="space-x-2 text-right">
+                    <TableCell className="space-x-2 text-end">
                       {dev.status !== 'REVOKED' && (
                         <>
                           <Button
@@ -481,16 +492,16 @@ export const PosDevicesManagementPanel: React.FC = () => {
                             variant="outline"
                             onClick={() => heartbeatMutation.mutate(dev.id)}
                           >
-                            <Activity className="mr-1 h-3.5 w-3.5" />
-                            Ping
+                            <Activity className="me-1 h-3.5 w-3.5" />
+                            {t('adminCore.devices.ping')}
                           </Button>
                           <Button
                             size="sm"
                             variant="destructive"
                             onClick={() => setRevokeTarget(dev)}
                           >
-                            <Ban className="mr-1 h-3.5 w-3.5" />
-                            Revoke
+                            <Ban className="me-1 h-3.5 w-3.5" />
+                            {t('adminCore.devices.revoke')}
                           </Button>
                         </>
                       )}
@@ -508,42 +519,42 @@ export const PosDevicesManagementPanel: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Printer className="h-4 w-4 text-primary" />
-            Terminal Receipt & Document Printers
+            {t('adminCore.devices.printersTitle')}
           </CardTitle>
           <CardDescription>
-            Configure thermal 80mm/58mm and A4 printers per terminal. Only one default printer is active per terminal.
+            {t('adminCore.devices.printersDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 gap-4 rounded-md border p-4 md:grid-cols-4">
             <div className="space-y-1.5">
-              <Label>Terminal</Label>
+              <Label>{t('adminCore.devices.printerTerminalLabel')}</Label>
               <Select
                 value={printerTerminalId || hierarchy?.terminals[0]?.id || ''}
                 onValueChange={setPrinterTerminalId}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select terminal" />
+                  <SelectValue placeholder={t('adminCore.devices.selectTerminal')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {(hierarchy?.terminals ?? []).map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.code} - {t.name}
+                  {(hierarchy?.terminals ?? []).map((term) => (
+                    <SelectItem key={term.id} value={term.id}>
+                      {term.code} - {term.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Printer Name</Label>
+              <Label>{t('adminCore.devices.printerNameLabel')}</Label>
               <Input
-                placeholder="Epson TM-T88VI"
+                placeholder={t('adminCore.devices.printerNamePlaceholder')}
                 value={printerName}
                 onChange={(e) => setPrinterName(e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Connection</Label>
+              <Label>{t('adminCore.devices.connectionLabel')}</Label>
               <Select
                 value={printerConn}
                 onValueChange={(v) => setPrinterConn(v as 'USB' | 'NETWORK' | 'BLUETOOTH' | 'BROWSER')}
@@ -552,15 +563,15 @@ export const PosDevicesManagementPanel: React.FC = () => {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="USB">USB</SelectItem>
-                  <SelectItem value="NETWORK">NETWORK</SelectItem>
-                  <SelectItem value="BLUETOOTH">BLUETOOTH</SelectItem>
-                  <SelectItem value="BROWSER">BROWSER</SelectItem>
+                  <SelectItem value="USB">{t('adminCore.devices.connections.USB')}</SelectItem>
+                  <SelectItem value="NETWORK">{t('adminCore.devices.connections.NETWORK')}</SelectItem>
+                  <SelectItem value="BLUETOOTH">{t('adminCore.devices.connections.BLUETOOTH')}</SelectItem>
+                  <SelectItem value="BROWSER">{t('adminCore.devices.connections.BROWSER')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Paper Format</Label>
+              <Label>{t('adminCore.devices.paperFormatLabel')}</Label>
               <Select
                 value={printerPaper}
                 onValueChange={(v) =>
@@ -571,17 +582,17 @@ export const PosDevicesManagementPanel: React.FC = () => {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="THERMAL_80MM">THERMAL 80mm</SelectItem>
-                  <SelectItem value="THERMAL_58MM">THERMAL 58mm</SelectItem>
-                  <SelectItem value="A4">A4</SelectItem>
-                  <SelectItem value="A5">A5</SelectItem>
+                  <SelectItem value="THERMAL_80MM">{t('adminCore.devices.paperSizes.THERMAL_80MM')}</SelectItem>
+                  <SelectItem value="THERMAL_58MM">{t('adminCore.devices.paperSizes.THERMAL_58MM')}</SelectItem>
+                  <SelectItem value="A4">{t('adminCore.devices.paperSizes.A4')}</SelectItem>
+                  <SelectItem value="A5">{t('adminCore.devices.paperSizes.A5')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             {printerConn === 'NETWORK' && (
               <>
                 <div className="space-y-1.5">
-                  <Label>Printer IP</Label>
+                  <Label>{t('adminCore.devices.printerIpLabel')}</Label>
                   <Input
                     placeholder="192.168.10.200"
                     value={printerIp}
@@ -589,7 +600,7 @@ export const PosDevicesManagementPanel: React.FC = () => {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Port</Label>
+                  <Label>{t('adminCore.devices.portLabel')}</Label>
                   <Input
                     type="number"
                     value={printerPort}
@@ -599,16 +610,16 @@ export const PosDevicesManagementPanel: React.FC = () => {
               </>
             )}
             <div className="space-y-1.5">
-              <Label>Host Device (Optional)</Label>
+              <Label>{t('adminCore.devices.hostDeviceLabel')}</Label>
               <Select
                 value={printerDeviceId || '__NONE__'}
                 onValueChange={(v) => setPrinterDeviceId(v === '__NONE__' ? '' : v)}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="None" />
+                  <SelectValue placeholder={t('adminCore.devices.none')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__NONE__">None</SelectItem>
+                  <SelectItem value="__NONE__">{t('adminCore.devices.none')}</SelectItem>
                   {devices
                     .filter((d) => d.status !== 'REVOKED')
                     .map((d) => (
@@ -622,11 +633,11 @@ export const PosDevicesManagementPanel: React.FC = () => {
             <div className="flex items-center gap-4 pt-5">
               <label className="flex items-center gap-2 text-xs">
                 <Switch checked={printerDefault} onCheckedChange={setPrinterDefault} />
-                Default
+                {t('adminCore.devices.defaultToggle')}
               </label>
               <label className="flex items-center gap-2 text-xs">
                 <Switch checked={printerAutoPrint} onCheckedChange={setPrinterAutoPrint} />
-                Auto-print
+                {t('adminCore.devices.autoPrintToggle')}
               </label>
             </div>
             <div className="flex items-end">
@@ -635,8 +646,8 @@ export const PosDevicesManagementPanel: React.FC = () => {
                 disabled={!printerName.trim() || printerMutation.isPending}
                 onClick={() => printerMutation.mutate()}
               >
-                <Plus className="mr-1.5 h-4 w-4" />
-                Save Printer
+                <Plus className="me-1.5 h-4 w-4" />
+                {t('adminCore.devices.savePrinter')}
               </Button>
             </div>
           </div>
@@ -644,12 +655,12 @@ export const PosDevicesManagementPanel: React.FC = () => {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Printer</TableHead>
-                <TableHead>Connection</TableHead>
-                <TableHead>Paper</TableHead>
-                <TableHead>Auto Print</TableHead>
-                <TableHead>Default</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>{t('adminCore.devices.colPrinter')}</TableHead>
+                <TableHead>{t('adminCore.devices.colConnection')}</TableHead>
+                <TableHead>{t('adminCore.devices.colPaper')}</TableHead>
+                <TableHead>{t('adminCore.devices.colAutoPrint')}</TableHead>
+                <TableHead>{t('adminCore.devices.colDefault')}</TableHead>
+                <TableHead className="text-end">{t('adminCore.devices.colActions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -657,23 +668,33 @@ export const PosDevicesManagementPanel: React.FC = () => {
                 <TableRow key={p.id}>
                   <TableCell>
                     <div className="font-medium">{p.printerName}</div>
-                    <div className="text-xs text-muted-foreground">Terminal {p.posTerminalId.slice(0, 8)}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {t('adminCore.devices.terminalPrefix', { id: p.posTerminalId.slice(0, 8) })}
+                    </div>
                   </TableCell>
                   <TableCell className="text-xs">
-                    {p.connectionType}
+                    {t(`adminCore.devices.connections.${p.connectionType}`, { defaultValue: p.connectionType })}
                     {p.ipAddress ? ` (${p.ipAddress}:${p.port ?? 9100})` : ''}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline">{p.paperSize}</Badge>
+                    <Badge variant="outline">
+                      {t(`adminCore.devices.paperSizes.${p.paperSize}`, { defaultValue: p.paperSize })}
+                    </Badge>
                   </TableCell>
-                  <TableCell className="text-xs">{p.autoPrintReceipt ? 'Yes' : 'No'}</TableCell>
+                  <TableCell className="text-xs">
+                    {p.autoPrintReceipt ? t('adminCore.devices.yes') : t('adminCore.devices.no')}
+                  </TableCell>
                   <TableCell>
-                    {p.isDefault ? <Badge>DEFAULT</Badge> : <span className="text-xs text-muted-foreground">Secondary</span>}
+                    {p.isDefault ? (
+                      <Badge>{t('adminCore.devices.defaultBadge')}</Badge>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">{t('adminCore.devices.secondaryBadge')}</span>
+                    )}
                   </TableCell>
-                  <TableCell className="space-x-2 text-right">
+                  <TableCell className="space-x-2 text-end">
                     {p.isActive && !p.isDefault && (
                       <Button size="sm" variant="outline" onClick={() => setDefaultPrinter(p)}>
-                        Set Default
+                        {t('adminCore.devices.setDefault')}
                       </Button>
                     )}
                     {p.isActive && (
@@ -682,7 +703,7 @@ export const PosDevicesManagementPanel: React.FC = () => {
                         variant="ghost"
                         onClick={() => deactivatePrinterMutation.mutate(p.id)}
                       >
-                        Disable
+                        {t('adminCore.devices.disable')}
                       </Button>
                     )}
                   </TableCell>
@@ -699,25 +720,24 @@ export const PosDevicesManagementPanel: React.FC = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
               <ShieldAlert className="h-5 w-5" />
-              Revoke POS Hardware Device
+              {t('adminCore.devices.revokeDialogTitle')}
             </DialogTitle>
             <DialogDescription>
-              Revoking <span className="font-mono font-semibold">{revokeTarget?.deviceCode}</span> immediately
-              blocks new POS sessions and heartbeat check-ins from this device.
+              {t('adminCore.devices.revokeDialogDesc', { code: revokeTarget?.deviceCode ?? '' })}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
-            <Label>Revocation Reason (Mandatory)</Label>
+            <Label>{t('adminCore.devices.revokeReasonLabel')}</Label>
             <Textarea
               rows={3}
-              placeholder="e.g. Hardware decommissioned or suspected compromise"
+              placeholder={t('adminCore.devices.revokeReasonPlaceholder')}
               value={revokeReason}
               onChange={(e) => setRevokeReason(e.target.value)}
             />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRevokeTarget(null)}>
-              Cancel
+              {t('adminCore.devices.cancel')}
             </Button>
             <Button
               variant="destructive"
@@ -731,7 +751,7 @@ export const PosDevicesManagementPanel: React.FC = () => {
                 })
               }
             >
-              Confirm Permanent Revocation
+              {t('adminCore.devices.confirmRevoke')}
             </Button>
           </DialogFooter>
         </DialogContent>

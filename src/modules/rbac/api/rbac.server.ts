@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { prisma } from '@/lib/db/prisma'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import type { RoleEntity, PermissionEntity } from '../types/rbac.types'
 
 /**
@@ -7,10 +8,16 @@ import type { RoleEntity, PermissionEntity } from '../types/rbac.types'
  */
 export const getRolesServerFn = createServerFn({ method: 'GET' })
   .handler(async (): Promise<RoleEntity[]> => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['security.roles.view', 'security.roles', 'security.matrix.view'],
+    })
     const roles = await prisma.role.findMany({
       include: {
         assignments: {
-          where: { status: 'ACTIVE' },
+          where: {
+            status: 'ACTIVE',
+            employee: { primaryBranch: { companyId: ctx.companyId } },
+          },
         },
         rolePermissions: {
           include: {
@@ -53,6 +60,9 @@ export const getRolesServerFn = createServerFn({ method: 'GET' })
  */
 export const getPermissionsServerFn = createServerFn({ method: 'GET' })
   .handler(async (): Promise<PermissionEntity[]> => {
+    await requireAuthenticatedContext({
+      requiredPermission: ['security.permissions.view', 'security.permissions', 'security.roles.view'],
+    })
     const permissions = await prisma.permission.findMany({
       include: { module: true },
       orderBy: [{ resource: 'asc' }, { action: 'asc' }],

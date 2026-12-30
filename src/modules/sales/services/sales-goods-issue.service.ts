@@ -112,7 +112,7 @@ export class SalesGoodsIssueService {
             const lockedBalances: Array<{ id: bigint; quantity_reserved: Prisma.Decimal }> =
               await tx.$queryRaw`
                 SELECT id, quantity_reserved
-                FROM public.stock_balances
+                FROM stock_balances
                 WHERE company_id = ${order.companyId}
                   AND inventory_item_id = ${fLine.inventoryItemId}
                   AND warehouse_id = ${fulfillment.warehouseId}
@@ -131,7 +131,7 @@ export class SalesGoodsIssueService {
               const nextRes = Decimal.max(0, curRes.minus(deductRes));
 
               await tx.$executeRaw`
-                UPDATE public.stock_balances
+                UPDATE stock_balances
                 SET quantity_reserved = ${nextRes.toFixed(4)}::numeric,
                     version = version + 1,
                     updated_at = now()

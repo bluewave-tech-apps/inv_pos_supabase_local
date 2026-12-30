@@ -8,7 +8,12 @@ export default defineConfig({
     environment: 'node',
     globals: true,
     maxWorkers: 4,
-    include: ['src/test/**/*.test.ts', 'src/test/**/*.spec.ts', 'src/tests/**/*.test.ts'],
+    include: [
+      'src/test/**/*.test.ts',
+      'src/test/**/*.spec.ts',
+      'src/tests/**/*.test.ts',
+      'src/tests/**/*.test.tsx',
+    ],
   },
 })
 

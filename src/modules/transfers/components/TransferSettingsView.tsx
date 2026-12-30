@@ -75,7 +75,7 @@ export const TransferSettingsView: React.FC<TransferSettingsViewProps> = ({
   });
 
   if (isLoading) {
-    return <div className="p-6 text-sm text-slate-500">Loading transfer governance settings...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">Loading transfer governance settings...</div>;
   }
 
   return (
@@ -89,7 +89,7 @@ export const TransferSettingsView: React.FC<TransferSettingsViewProps> = ({
             <h1 className="text-xl font-bold text-slate-900">
               Company-Wide Transit Warehouse & Transfer Policy Administration
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               Configure singleton Virtual Transit Warehouse custody, partial fulfillment rules,
               quarantine photo evidence, and in-transit SLA thresholds.
             </p>
@@ -146,7 +146,7 @@ export const TransferSettingsView: React.FC<TransferSettingsViewProps> = ({
           <label className="flex items-center justify-between rounded-lg border border-slate-200 p-3.5">
             <div>
               <div className="font-semibold text-slate-900">Allow Partial Dispatches</div>
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-muted-foreground">
                 Permit source warehouses to ship approved transfers across multiple staggered
                 shipments.
               </div>
@@ -162,7 +162,7 @@ export const TransferSettingsView: React.FC<TransferSettingsViewProps> = ({
           <label className="flex items-center justify-between rounded-lg border border-slate-200 p-3.5">
             <div>
               <div className="font-semibold text-slate-900">Allow Partial Receipts</div>
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-muted-foreground">
                 Permit destination warehouses to receive dispatched shipments incrementally.
               </div>
             </div>
@@ -177,7 +177,7 @@ export const TransferSettingsView: React.FC<TransferSettingsViewProps> = ({
           <label className="flex items-center justify-between rounded-lg border border-slate-200 p-3.5">
             <div>
               <div className="font-semibold text-slate-900">Allow Over-Receipts</div>
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-muted-foreground">
                 When disabled (recommended), receiving more than the dispatched quantity is strictly
                 blocked.
               </div>
@@ -195,7 +195,7 @@ export const TransferSettingsView: React.FC<TransferSettingsViewProps> = ({
               <div className="font-semibold text-slate-900">
                 Require Photographic Evidence on Damaged Goods
               </div>
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-muted-foreground">
                 Mandate damage reason and photo URLs before routing damaged items into quarantine.
               </div>
             </div>
@@ -212,7 +212,7 @@ export const TransferSettingsView: React.FC<TransferSettingsViewProps> = ({
               <div className="font-semibold text-slate-900">
                 Default In-Transit Aging SLA Threshold (Hours)
               </div>
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-muted-foreground">
                 Shipments remaining in WH-TRANSIT-VIRTUAL beyond this threshold are flagged as
                 overdue.
               </div>

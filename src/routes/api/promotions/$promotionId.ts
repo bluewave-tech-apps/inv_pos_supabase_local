@@ -4,13 +4,15 @@ import { jsonError, jsonOk, parseJsonBody } from '@/modules/promotions/utils/api
 export const Route = createFileRoute('/api/promotions/$promotionId')({
   server: {
     handlers: {
-      GET: async ({ params }) => {
+      GET: async ({ params, request }) => {
         try {
-          const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
+          const { requireAuthorizedPromotionContext } = await import(
+            '@/modules/promotions/utils/promotion-request-guard.server'
+          )
           const { promotionManagementService } = await import(
             '@/modules/promotions/services/promotion-management.service'
           )
-          const ctx = await getTenantContext()
+          const ctx = await requireAuthorizedPromotionContext('promotions.promotion.view', request)
           const detail = await promotionManagementService.getPromotionDetail(
             ctx.companyId.toString(),
             params.promotionId
@@ -23,16 +25,18 @@ export const Route = createFileRoute('/api/promotions/$promotionId')({
       PATCH: async ({ params, request }) => {
         try {
           const body = await parseJsonBody(request)
-          const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
+          const { requireAuthorizedPromotionContext } = await import(
+            '@/modules/promotions/utils/promotion-request-guard.server'
+          )
           const { promotionManagementService } = await import(
             '@/modules/promotions/services/promotion-management.service'
           )
-          const ctx = await getTenantContext()
+          const ctx = await requireAuthorizedPromotionContext('promotions.promotion.update', request)
           const updated = await promotionManagementService.updatePromotionDraft({
             ...(body as any),
-            companyId: String(body.companyId ?? ctx.companyId),
+            companyId: ctx.companyId.toString(),
             promotionId: params.promotionId,
-            actorEmployeeId: body.actorEmployeeId ?? ctx.employeeId?.toString() ?? null,
+            actorEmployeeId: ctx.employeeId > 0n ? ctx.employeeId.toString() : null,
           })
           return jsonOk(updated)
         } catch (err) {

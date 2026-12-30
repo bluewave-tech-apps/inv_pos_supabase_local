@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db/prisma'
+import { TaxResolutionService } from '@/modules/taxes/services/tax-resolution.service'
 
 export interface EffectiveTaxResultDto {
   hasTax: boolean
@@ -34,84 +35,38 @@ export class TaxStorageService {
     productId: string,
     variantId?: string | null
   ): Promise<EffectiveTaxResultDto> {
-    const prodId = BigInt(productId)
-    const varId = variantId ? BigInt(variantId) : null
-
-    const product = await prisma.product.findUnique({
-      where: { id: prodId },
-      select: {
-        id: true,
-        companyId: true,
-        defaultTaxId: true,
-      },
-    })
-
-    if (!product || product.companyId !== companyId) {
-      throw new TaxStorageError(`Product ID ${productId} not found.`)
-    }
-
-    let targetTaxId: bigint | null = product.defaultTaxId
-    let isOverride = false
-
-    if (varId) {
-      const variant = await prisma.productVariant.findUnique({
-        where: { id: varId },
-        select: {
-          id: true,
-          companyId: true,
-          taxId: true,
-        },
+    try {
+      const resolved = await TaxResolutionService.resolveForLine({
+        companyId: companyId.toString(),
+        productId,
+        productVariantId: variantId ?? null,
+        transactionDate: new Date().toISOString().slice(0, 10),
+        currencyCode: 'EGP',
+        transactionType: 'POS_SALE',
       })
 
-      if (!variant || variant.companyId !== companyId) {
-        throw new TaxStorageError(`Variant ID ${variantId} not found.`)
+      const primary = resolved.effectiveTaxes[0]
+      if (!primary) {
+        return {
+          hasTax: false,
+          taxId: null,
+          taxName: null,
+          taxRate: null,
+          isOverride: resolved.assignmentMode === 'OVERRIDE',
+        }
       }
 
-      if (variant.taxId !== null) {
-        targetTaxId = variant.taxId
-        isOverride = true
-      }
-    }
-
-    if (!targetTaxId) {
       return {
-        hasTax: false,
-        taxId: null,
-        taxName: null,
-        taxRate: null,
-        isOverride: false,
+        hasTax: true,
+        taxId: primary.taxId,
+        taxName: primary.taxName,
+        taxRate: primary.rate,
+        isOverride: resolved.assignmentMode === 'OVERRIDE',
       }
-    }
-
-    const tax = await prisma.tax.findUnique({
-      where: { id: targetTaxId },
-      include: {
-        taxRates: {
-          where: { effectiveFrom: { lte: new Date() } },
-          orderBy: { effectiveFrom: 'desc' },
-          take: 1,
-        },
-      },
-    })
-
-    if (!tax) {
-      return {
-        hasTax: false,
-        taxId: null,
-        taxName: null,
-        taxRate: null,
-        isOverride,
-      }
-    }
-
-    const currentRate = tax.taxRates[0]
-
-    return {
-      hasTax: true,
-      taxId: tax.id.toString(),
-      taxName: tax.name,
-      taxRate: currentRate?.rate ? currentRate.rate.toString() : '0.000000',
-      isOverride,
+    } catch (err) {
+      throw new TaxStorageError(
+        err instanceof Error ? err.message : `Failed to resolve effective tax for product ${productId}`,
+      )
     }
   }
 

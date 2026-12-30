@@ -68,7 +68,7 @@ export function EmployeeListTable({
         )
       case 'DRAFT':
         return (
-          <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/10 px-2 py-0.5 text-[11px] font-medium text-slate-400 border border-slate-500/20">
+          <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/10 px-2 py-0.5 text-[11px] font-medium text-muted-foreground border border-slate-500/20">
             {t('admin.draftOnly')}
           </span>
         )
@@ -87,7 +87,7 @@ export function EmployeeListTable({
         )
       default:
         return (
-          <span className="inline-flex items-center rounded-full bg-slate-700 px-2 py-0.5 text-[11px] text-slate-300">
+          <span className="inline-flex items-center rounded-full bg-slate-700 px-2 py-0.5 text-[11px] text-foreground/85">
             {status}
           </span>
         )
@@ -99,13 +99,13 @@ export function EmployeeListTable({
       {/* Search and Action Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
             placeholder={t('employees.searchPlaceholder')}
             value={search}
             onChange={handleSearch}
-            className="pl-9 border-slate-800 bg-[#111622] text-white placeholder:text-slate-500 focus:border-amber-400"
+            className="pl-9 border-border bg-card text-foreground placeholder:text-slate-500 focus:border-primary"
           />
         </div>
 
@@ -114,14 +114,14 @@ export function EmployeeListTable({
             <Button
               type="button"
               onClick={onOpenInviteModal}
-              className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5"
+              className="bg-primary hover:bg-primary-hover text-primary-foreground font-semibold gap-1.5"
             >
               <UserPlus className="h-4 w-4" />
               {t('employees.inviteButton')}
             </Button>
           ) : (
             <Link to={'/employees/invite' as any}>
-              <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5">
+              <Button className="bg-primary hover:bg-primary-hover text-primary-foreground font-semibold gap-1.5">
                 <UserPlus className="h-4 w-4" />
                 {t('employees.inviteButton')}
               </Button>
@@ -131,29 +131,29 @@ export function EmployeeListTable({
       </div>
 
       {/* Employees Table */}
-      <div className="rounded-lg border border-slate-800 bg-[#0f1420] overflow-hidden shadow-xl">
+      <div className="rounded-lg border border-border bg-card overflow-hidden shadow-xl">
         <Table>
-          <TableHeader className="bg-slate-900/80 border-b border-slate-800">
-            <TableRow className="border-slate-800 hover:bg-transparent">
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+          <TableHeader className="bg-card/80 border-b border-border">
+            <TableRow className="border-border hover:bg-transparent">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('employees.table.colEmployee')}
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('admin.badgeId')}
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('employees.table.colRoleBranch')}
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('employees.table.colStatus')}
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('employees.table.colAuth')}
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('employees.detail.tabRoles')}
               </TableHead>
-              <TableHead className="text-right text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <TableHead className="text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('employees.table.colActions')}
               </TableHead>
             </TableRow>
@@ -161,7 +161,7 @@ export function EmployeeListTable({
           <TableBody>
             {employees.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-32 text-center text-slate-500 text-sm">
+                <TableCell colSpan={7} className="h-32 text-center text-muted-foreground text-sm">
                   {isLoading ? t('common.actions.loading') : t('employees.table.empty')}
                 </TableCell>
               </TableRow>
@@ -169,32 +169,32 @@ export function EmployeeListTable({
               employees.map((emp) => (
                 <TableRow
                   key={emp.id}
-                  className="border-slate-800/60 hover:bg-slate-900/50 transition-colors"
+                  className="border-border/60 hover:bg-secondary/80 transition-colors"
                 >
                   <TableCell className="py-3">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-800 text-amber-400 font-bold text-xs border border-slate-700">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-amber-400 font-bold text-xs border border-border">
                         {emp.firstName[0]}
                         {emp.lastName[0]}
                       </div>
                       <div>
-                        <div className="font-medium text-white text-sm">{emp.fullName}</div>
-                        <div className="text-xs text-slate-400">{emp.email}</div>
+                        <div className="font-medium text-foreground text-sm">{emp.fullName}</div>
+                        <div className="text-xs text-muted-foreground">{emp.email}</div>
                       </div>
                     </div>
                   </TableCell>
 
-                  <TableCell className="font-mono text-xs text-slate-300">
+                  <TableCell className="font-mono text-xs text-foreground/85">
                     {emp.employeeNumber}
                   </TableCell>
 
                   <TableCell>
-                    <div className="flex items-center gap-1.5 text-xs text-slate-300">
-                      <Building2 className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                    <div className="flex items-center gap-1.5 text-xs text-foreground/85">
+                      <Building2 className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                       <span>{emp.primaryBranchName || t('employees.table.unassignedBranch')}</span>
                     </div>
                     {emp.departmentName && (
-                      <div className="text-[11px] text-slate-500 pl-5">{emp.departmentName}</div>
+                      <div className="text-[11px] text-muted-foreground pl-5">{emp.departmentName}</div>
                     )}
                   </TableCell>
 
@@ -207,7 +207,7 @@ export function EmployeeListTable({
                         {t('employees.table.linkedAuth')}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                         {t('employees.table.noAuth')}
                       </span>
                     )}
@@ -225,12 +225,12 @@ export function EmployeeListTable({
                           </span>
                         ))
                       ) : (
-                        <span className="text-[11px] text-slate-500 italic">
+                        <span className="text-[11px] text-muted-foreground italic">
                           {t('employees.detail.noRoles')}
                         </span>
                       )}
                       {emp.activeRoleNames.length > 2 && (
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-[10px] text-muted-foreground">
                           +{emp.activeRoleNames.length - 2}
                         </span>
                       )}
@@ -242,7 +242,7 @@ export function EmployeeListTable({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-8 text-xs text-slate-300 hover:text-white hover:bg-slate-800"
+                        className="h-8 text-xs text-foreground/85 hover:text-white hover:bg-secondary/80"
                       >
                         {t('employees.actions.viewProfile')}
                         <ChevronRight className="ml-1 h-3.5 w-3.5" />

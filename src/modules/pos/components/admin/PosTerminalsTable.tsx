@@ -7,6 +7,7 @@ import {
   type ColumnDef,
 } from '@tanstack/react-table'
 import { Eye, Edit, Warehouse, Users, Power, Trash2 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import {
   Table,
@@ -31,18 +32,19 @@ export function PosTerminalsTable({
   onOpenStatusDialog,
   onDeleteDraft,
 }: PosTerminalsTableProps) {
+  const { t } = useTranslation('pos')
   const columns = React.useMemo<ColumnDef<PosTerminalDto>[]>(
     () => [
       {
         accessorKey: 'terminalCode',
-        header: 'Code',
+        header: t('adminExt.terminalsTable.colCode'),
         cell: ({ row }) => (
           <div className="font-mono text-xs font-semibold">{row.original.terminalCode}</div>
         ),
       },
       {
         accessorKey: 'name',
-        header: 'Terminal',
+        header: t('adminExt.terminalsTable.colTerminal'),
         cell: ({ row }) => (
           <div>
             <Link
@@ -53,14 +55,17 @@ export function PosTerminalsTable({
               {row.original.name}
             </Link>
             <div className="text-xs text-muted-foreground">
-              {row.original.terminalType} &middot; {row.original.salesChannel}
+              {t(`adminExt.terminalForm.terminalTypes.${row.original.terminalType}.label`, {
+                defaultValue: row.original.terminalType,
+              })}{' '}
+              &middot; {row.original.salesChannel}
             </div>
           </div>
         ),
       },
       {
         accessorKey: 'storeName',
-        header: 'Store / Branch',
+        header: t('adminExt.terminalsTable.colStoreBranch'),
         cell: ({ row }) => (
           <div className="text-sm">
             <div>{row.original.storeName || row.original.storeId}</div>
@@ -70,47 +75,49 @@ export function PosTerminalsTable({
       },
       {
         accessorKey: 'assignedWarehouseName',
-        header: 'Default Warehouse',
+        header: t('adminExt.terminalsTable.colDefaultWarehouse'),
         cell: ({ row }) => (
           <div className="text-sm">
             <div>{row.original.assignedWarehouseName || row.original.assignedWarehouseId}</div>
             <div className="text-xs text-muted-foreground">
-              {row.original.warehouseSelectionPolicy.replace(/_/g, ' ')}
+              {t(`adminExt.terminalForm.warehousePolicies.${row.original.warehouseSelectionPolicy}.label`, {
+                defaultValue: row.original.warehouseSelectionPolicy.replace(/_/g, ' '),
+              })}
             </div>
           </div>
         ),
       },
       {
         accessorKey: 'status',
-        header: 'Status',
+        header: t('adminExt.terminalsTable.colStatus'),
         cell: ({ row }) => <PosStatusBadge status={row.original.status} />,
       },
       {
         id: 'registers',
-        header: 'Registers',
+        header: t('adminExt.terminalsTable.colRegisters'),
         cell: ({ row }) => (
           <span className="text-xs text-muted-foreground">
             {row.original.registers && row.original.registers.length > 0
               ? row.original.registers.map((r) => r.registerCode || r.cashRegisterId).join(', ')
-              : 'Unpaired'}
+              : t('registers.unpaired', 'Unpaired')}
           </span>
         ),
       },
       {
         id: 'actions',
-        header: 'Actions',
+        header: t('adminExt.terminalsTable.colActions'),
         cell: ({ row }) => {
           const item = row.original
           return (
             <div className="flex flex-wrap items-center gap-1">
-              <Button variant="ghost" size="sm" asChild>
+              <Button variant="ghost" size="sm" asChild title={t('adminExt.terminalsTable.viewDetails')}>
                 <Link to="/pos/admin/terminals/$terminalId" params={{ terminalId: item.id }}>
                   <Eye className="h-3.5 w-3.5" />
                 </Link>
               </Button>
               <PermissionGate permission="pos.terminal.update">
                 {item.status !== 'DECOMMISSIONED' && (
-                  <Button variant="ghost" size="sm" asChild>
+                  <Button variant="ghost" size="sm" asChild title={t('adminExt.terminalsTable.editTerminal')}>
                     <Link
                       to="/pos/admin/terminals/$terminalId/edit"
                       params={{ terminalId: item.id }}
@@ -121,7 +128,7 @@ export function PosTerminalsTable({
                 )}
               </PermissionGate>
               <PermissionGate permission="pos.terminal.warehouses.view">
-                <Button variant="ghost" size="sm" asChild>
+                <Button variant="ghost" size="sm" asChild title={t('adminExt.terminalsTable.manageWarehouses')}>
                   <Link
                     to="/pos/admin/terminals/$terminalId/warehouses"
                     params={{ terminalId: item.id }}
@@ -131,7 +138,7 @@ export function PosTerminalsTable({
                 </Button>
               </PermissionGate>
               <PermissionGate permission="pos.employee.view">
-                <Button variant="ghost" size="sm" asChild>
+                <Button variant="ghost" size="sm" asChild title={t('adminExt.terminalsTable.manageStaff')}>
                   <Link
                     to="/pos/admin/terminals/$terminalId/employees"
                     params={{ terminalId: item.id }}
@@ -146,7 +153,7 @@ export function PosTerminalsTable({
                     variant="ghost"
                     size="sm"
                     onClick={() => onOpenStatusDialog(item)}
-                    title="Change status"
+                    title={t('adminExt.terminalsTable.changeStatus')}
                   >
                     <Power className="h-3.5 w-3.5" />
                   </Button>
@@ -159,7 +166,7 @@ export function PosTerminalsTable({
                     size="sm"
                     className="text-rose-400 hover:text-rose-300"
                     onClick={() => onDeleteDraft(item)}
-                    title="Delete Draft"
+                    title={t('adminExt.terminalsTable.deleteDraft')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -170,7 +177,7 @@ export function PosTerminalsTable({
         },
       },
     ],
-    [onDeleteDraft, onOpenStatusDialog]
+    [onDeleteDraft, onOpenStatusDialog, t]
   )
 
   const table = useReactTable({
@@ -199,7 +206,7 @@ export function PosTerminalsTable({
           {table.getRowModel().rows.length === 0 ? (
             <TableRow>
               <TableCell colSpan={columns.length} className="py-10 text-center text-muted-foreground">
-                No POS terminals found matching your filters.
+                {t('adminExt.terminalsTable.empty')}
               </TableCell>
             </TableRow>
           ) : (

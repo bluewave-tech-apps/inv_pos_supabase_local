@@ -39,7 +39,7 @@ function DocumentSequencesPage() {
           <Hash className="h-6 w-6 text-indigo-600" />
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Document Numbering Sequences</h1>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted-foreground">
               Concurrency-safe gapless sequence counters per branch, POS terminal, and document type
             </p>
           </div>
@@ -54,7 +54,7 @@ function DocumentSequencesPage() {
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-muted-foreground">
             <tr>
               <th className="px-4 py-3">Document Type</th>
               <th className="px-4 py-3">Branch</th>
@@ -68,13 +68,13 @@ function DocumentSequencesPage() {
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                   Loading sequences...
                 </td>
               </tr>
             ) : sequences.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                   No sequences initialized yet.
                 </td>
               </tr>
@@ -85,7 +85,7 @@ function DocumentSequencesPage() {
                     {seq.documentType}
                   </td>
                   <td className="px-4 py-3 text-slate-700">{seq.branchName}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-slate-500">
+                  <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                     {seq.terminalCode || '—'}
                   </td>
                   <td className="px-4 py-3 font-mono font-medium text-indigo-600">

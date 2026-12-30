@@ -13,6 +13,11 @@ import type {
   FleetbasePlaceDTO,
   FleetbaseOrderSummaryDTO,
 } from '../schemas/fleetbase-integration.schema';
+import {
+  extractFleetbaseTrackingCode,
+  extractFleetbaseTrackingStatusLabel,
+  extractGeoPoint,
+} from '../utils/fleetbase-status';
 
 export class FleetbaseClientService {
   private client: Fleetbase | null = null;
@@ -20,15 +25,13 @@ export class FleetbaseClientService {
   private apiKey: string;
 
   constructor() {
-    this.apiKey =
-      process.env.VITE_FLEETBASE_KEY ||
-      process.env.FLEETBASE_KEY ||
-      'flb_live_gBXokpYJkjzDPRbyHHRa0IQ7jj1VqkMJ';
+    const isProd = process.env.NODE_ENV === 'production';
+
+    this.apiKey = process.env.FLEETBASE_KEY?.trim() || '';
 
     this.host =
-      process.env.FLEETBASE_HOST ||
-      process.env.VITE_FLEETBASE_HOST ||
-      'http://localhost:8000';
+      process.env.FLEETBASE_HOST?.trim() ||
+      (isProd ? 'https://api.fleetbase.io' : 'http://localhost:8000');
   }
 
   /**
@@ -38,7 +41,7 @@ export class FleetbaseClientService {
     if (!this.client) {
       if (!this.apiKey) {
         throw new Error(
-          'Fleetbase API key is missing. Please configure VITE_FLEETBASE_KEY in .env.'
+          'Fleetbase API key is missing. Please configure FLEETBASE_KEY in your environment.'
         );
       }
       this.client = new Fleetbase(this.apiKey, {
@@ -146,19 +149,26 @@ export class FleetbaseClientService {
 
       return list.map((p: any) => {
         const attrs = p.attributes || p;
+        const geo = extractGeoPoint(attrs.location);
+        const normalizedLocation = geo
+          ? { type: 'Point', coordinates: [geo.longitude, geo.latitude] }
+          : null;
         return {
           id: p.id || attrs.id,
           name: attrs.name || null,
           address: attrs.address || attrs.street1 || 'No address line',
           street1: attrs.street1 || null,
           street2: attrs.street2 || null,
+          building: attrs.building || null,
+          district: attrs.district || null,
+          neighborhood: attrs.neighborhood || null,
           city: attrs.city || null,
           province: attrs.province || null,
           postal_code: attrs.postal_code || null,
           country: attrs.country || null,
           phone: attrs.phone || null,
           avatar_url: attrs.avatar_url || null,
-          location: attrs.location || null,
+          location: normalizedLocation,
           type: attrs.type || 'place',
           created_at: attrs.created_at || null,
           updated_at: attrs.updated_at || null,
@@ -206,11 +216,17 @@ export class FleetbaseClientService {
   }
 
   /**
-   * Retrieves single order by ID
+   * Retrieves single order by ID (unwraps attributes consistently)
    */
-  async getOrder(orderId: string): Promise<any> {
+  async getOrder(orderId: string): Promise<Record<string, any> | null> {
     const flb = this.getClient();
-    return await flb.orders.findRecord(orderId);
+    const record: any = await flb.orders.findRecord(orderId);
+    if (!record) return null;
+    const attrs = record.attributes && typeof record.attributes === 'object' ? record.attributes : record;
+    return {
+      ...attrs,
+      id: record.id || attrs.id || orderId,
+    };
   }
 
   /**
@@ -222,45 +238,60 @@ export class FleetbaseClientService {
   }
 
   /**
-   * Lists orders from Fleetbase
+   * Lists raw unwrapped order objects from Fleetbase (preserving meta, tracking_number, tracking_statuses, driver_assigned)
    */
-  async listOrders(query: Record<string, any> = {}): Promise<FleetbaseOrderSummaryDTO[]> {
+  async listRawOrders(query: Record<string, any> = {}): Promise<Record<string, any>[]> {
     try {
       const flb = this.getClient();
-      const orders: any = await flb.orders.query({ limit: 50, ...query });
+      const orders: any = await flb.orders.query({ limit: 100, ...query });
       const list = Array.isArray(orders) ? orders : [];
 
       return list.map((ord: any) => {
-        const attrs = ord.attributes || ord;
-        const payload = attrs.payload || {};
-        const pickup = payload.pickup || {};
-        const dropoff = payload.dropoff || {};
-        const driver = attrs.driver_assigned || {};
-        const tracking = attrs.tracking_number || {};
-
+        const attrs = ord.attributes && typeof ord.attributes === 'object' ? ord.attributes : ord;
         return {
+          ...attrs,
           id: ord.id || attrs.id,
-          internal_id: attrs.internal_id || null,
-          order_config:
-            typeof attrs.order_config === 'string'
-              ? attrs.order_config
-              : attrs.order_config?.name || null,
-          type: attrs.type || 'transport',
-          status: attrs.status || 'created',
-          tracking_number: tracking.tracking_number || null,
-          tracking_status: tracking.status || null,
-          pickup_name: pickup.name || pickup.address || 'Origin Hub',
-          dropoff_name: dropoff.name || dropoff.address || 'Destination',
-          driver_name: driver.name || null,
-          driver_phone: driver.phone || null,
-          created_at: attrs.created_at || null,
-          updated_at: attrs.updated_at || null,
         };
       });
     } catch (err: any) {
-      console.error('[FleetbaseClientService] Failed to list orders:', err);
+      console.error('[FleetbaseClientService] Failed to list raw orders:', err);
       return [];
     }
+  }
+
+  /**
+   * Lists orders from Fleetbase
+   */
+  async listOrders(query: Record<string, any> = {}): Promise<FleetbaseOrderSummaryDTO[]> {
+    const list = await this.listRawOrders({ limit: 50, ...query });
+
+    return list.map((attrs: any) => {
+      const payload = attrs.payload || {};
+      const pickup = payload.pickup || {};
+      const dropoff = payload.dropoff || {};
+      const driver = attrs.driver_assigned || {};
+      const trackingNumber = extractFleetbaseTrackingCode(attrs);
+      const trackingStatus = extractFleetbaseTrackingStatusLabel(attrs);
+
+      return {
+        id: attrs.id,
+        internal_id: attrs.internal_id || null,
+        order_config:
+          typeof attrs.order_config === 'string'
+            ? attrs.order_config
+            : attrs.order_config?.name || null,
+        type: attrs.type || 'transport',
+        status: attrs.status || 'created',
+        tracking_number: trackingNumber,
+        tracking_status: trackingStatus,
+        pickup_name: pickup.name || pickup.address || 'Origin Hub',
+        dropoff_name: dropoff.name || dropoff.address || 'Destination',
+        driver_name: driver.name || null,
+        driver_phone: driver.phone || null,
+        created_at: attrs.created_at || null,
+        updated_at: attrs.updated_at || null,
+      };
+    });
   }
 }
 

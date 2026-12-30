@@ -67,6 +67,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -466,6 +472,12 @@ export function AppSidebar({
           requiredPermission: "inventory.stock.view",
         },
         {
+          to: "/stock-balance/in-transit",
+          labelKey: "nav.stockInTransit",
+          icon: Truck,
+          requiredPermission: "inventory.stock.view",
+        },
+        {
           to: "/stock-balance/reservations",
           labelKey: "nav.stockReservations",
           icon: Bookmark,
@@ -544,7 +556,10 @@ export function AppSidebar({
             to: "/sales/orders/create",
             icon: Plus,
             tooltipKey: "nav.createSalesOrder",
-            anyRequiredPermissions: ["sales.orders.create", "sales.order.create"],
+            anyRequiredPermissions: [
+              "sales.orders.create",
+              "sales.order.create",
+            ],
           },
         },
         {
@@ -568,6 +583,12 @@ export function AppSidebar({
           labelKey: "nav.salesCredit",
           icon: ShieldAlert,
           requiredPermission: "sales.credit.view",
+        },
+        {
+          to: "/sales/settings",
+          labelKey: "nav.salesSettings",
+          icon: Settings,
+          requiredPermission: "sales.settings.view",
         },
       ],
     },
@@ -852,6 +873,65 @@ export function AppSidebar({
       ],
     },
     {
+      titleKey: "nav.sectionTaxes",
+      items: [
+        {
+          to: "/taxes",
+          labelKey: "nav.taxesList",
+          icon: BadgePercent,
+          requiredPermission: "taxes.view",
+          quickAction: {
+            to: "/taxes/new",
+            icon: Plus,
+            tooltipKey: "nav.taxesCreate",
+            requiredPermission: "taxes.create",
+          },
+        },
+        {
+          to: "/taxes/rates",
+          labelKey: "nav.taxesRates",
+          icon: Clock,
+          requiredPermission: "tax_rates.view",
+        },
+        {
+          to: "/taxes/groups",
+          labelKey: "nav.taxesGroups",
+          icon: Layers,
+          requiredPermission: "tax_groups.view",
+        },
+        {
+          to: "/taxes/rules",
+          labelKey: "nav.taxesRules",
+          icon: GitMerge,
+          requiredPermission: "tax_rules.view",
+        },
+        {
+          to: "/taxes/exemptions",
+          labelKey: "nav.taxesExemptions",
+          icon: ShieldCheck,
+          requiredPermission: "tax_exemptions.view",
+        },
+        {
+          to: "/taxes/settings",
+          labelKey: "nav.taxesSettings",
+          icon: Settings,
+          requiredPermission: "tax_settings.view",
+        },
+        {
+          to: "/taxes/reports",
+          labelKey: "nav.taxesReports",
+          icon: FileText,
+          requiredPermission: "tax_reports.view",
+        },
+        {
+          to: "/taxes/audit",
+          labelKey: "nav.taxesAudit",
+          icon: History,
+          requiredPermission: "tax_audit.view",
+        },
+      ],
+    },
+    {
       titleKey: "nav.sectionSuppliers",
       items: [
         {
@@ -1007,8 +1087,7 @@ export function AppSidebar({
       );
     if (to === "/customers/groups")
       return currentPath.startsWith("/customers/groups");
-    if (to === "/customers/credit")
-      return currentPath === "/customers/credit";
+    if (to === "/customers/credit") return currentPath === "/customers/credit";
     if (to === "/transactions")
       return (
         currentPath === "/transactions" ||
@@ -1101,15 +1180,15 @@ export function AppSidebar({
             onClick={onCloseMobile}
             className="flex items-center gap-2.5"
           >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-400 text-slate-950 font-mono text-sm font-black shadow-md transition-transform hover:scale-105">
-              CK
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-primary text-primary-foreground font-mono text-xs font-bold transition-transform hover:scale-105">
+              OS
             </div>
             {(!isCollapsed || isMobile) && (
               <div className="flex flex-col">
-                <span className="text-xs font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+                <span className="apple-display text-xs font-semibold text-foreground leading-tight">
                   {t("app.name")}
                 </span>
-                <span className="font-mono text-[9px] uppercase tracking-widest text-amber-600 dark:text-amber-400 font-semibold">
+                <span className="font-mono text-[9px] uppercase tracking-widest text-primary-text font-semibold">
                   {t("app.sub")}
                 </span>
               </div>
@@ -1121,20 +1200,24 @@ export function AppSidebar({
               variant="ghost"
               size="icon"
               onClick={onCloseMobile}
-              className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+              aria-label={t("common.close", "Close")}
+              className="text-muted-foreground hover:text-foreground"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </Button>
           )}
         </div>
 
         {/* Navigation Sections */}
-        <nav className="space-y-4 pt-1">
-          {filteredNavSections.map((section, idx) => (
-            <React.Fragment key={idx}>
+        <nav
+          aria-label={t("common.a11y.primaryNavigation", "Primary navigation")}
+          className="space-y-4 pt-1"
+        >
+          {filteredNavSections.map((section) => (
+            <React.Fragment key={section.titleKey}>
               <div className="space-y-1">
                 {(!isCollapsed || isMobile) && (
-                  <div className="px-2 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  <div className="px-2.5 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {t(section.titleKey)}
                   </div>
                 )}
@@ -1162,11 +1245,12 @@ export function AppSidebar({
                         key={item.to}
                         to={item.to}
                         onClick={onCloseMobile}
+                        aria-current={active ? "page" : undefined}
                         className={cn(
-                          "group flex items-center rounded-md px-2.5 py-2 text-xs font-medium transition-all duration-150",
+                          "group flex items-center rounded-lg px-2.5 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           active
-                            ? "bg-amber-400/15 text-amber-700 dark:text-amber-400 dark:bg-amber-400/10 border border-amber-400/40 dark:border-amber-400/30 shadow-sm font-semibold"
-                            : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent",
+                            ? "bg-accent text-accent-foreground font-semibold"
+                            : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                           isCollapsed && !isMobile
                             ? "justify-center px-0"
                             : "justify-between",
@@ -1177,11 +1261,12 @@ export function AppSidebar({
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <Icon
+                            aria-hidden="true"
                             className={cn(
                               "h-4 w-4 shrink-0 transition-colors",
                               active
-                                ? "text-amber-600 dark:text-amber-400"
-                                : "text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-400/80",
+                                ? "text-primary-text"
+                                : "text-muted-foreground group-hover:text-foreground",
                             )}
                           />
                           {(!isCollapsed || isMobile) && (
@@ -1190,7 +1275,7 @@ export function AppSidebar({
                         </div>
 
                         {(!isCollapsed || isMobile) && item.badge && (
-                          <span className="rounded bg-emerald-500/10 border border-emerald-500/30 px-1.5 py-0.2 font-mono text-[9px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          <span className="rounded-full bg-[var(--status-emerald-bg)] border border-[var(--status-emerald-border)] px-1.5 py-0.2 font-mono text-[9px] font-semibold text-[var(--status-emerald-text)]">
                             {item.badge}
                           </span>
                         )}
@@ -1218,15 +1303,16 @@ export function AppSidebar({
                           className="relative group/nav flex items-center"
                         >
                           <div className="flex-1 min-w-0">{linkElement}</div>
-                          <div className="absolute end-1.5 flex items-center opacity-0 group-hover/nav:opacity-100 transition-opacity">
+                          <div className="absolute inset-e-1 flex items-center opacity-0 group-hover/nav:opacity-100 group-focus-within/nav:opacity-100 transition-opacity">
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Link
                                   to={item.quickAction.to}
                                   onClick={onCloseMobile}
-                                  className="flex h-5 w-5 items-center justify-center rounded bg-amber-500/10 hover:bg-amber-500 hover:text-slate-950 text-amber-600 dark:text-amber-400 transition-all border border-amber-500/20 shadow-xs"
+                                  aria-label={t(item.quickAction.tooltipKey)}
+                                  className="flex h-6 w-6 min-h-6 min-w-6 items-center justify-center rounded-full bg-accent hover:bg-primary hover:text-primary-foreground text-primary-text focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
                                 >
-                                  <QuickActionIcon className="h-3 w-3" />
+                                  <QuickActionIcon className="h-3 w-3" aria-hidden="true" />
                                 </Link>
                               </TooltipTrigger>
                               <TooltipContent
@@ -1250,9 +1336,9 @@ export function AppSidebar({
 
           {/* Collapsible Point of Sale (POS) Module Section */}
           {totalAllowedPosItems > 0 && (
-            <div className="space-y-1 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
+            <div className="space-y-1 pt-2 border-t border-border">
               {(!isCollapsed || isMobile) && (
-                <div className="px-2 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                <div className="px-2.5 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                   {t("nav.sectionPos", "Point of Sale (POS)")}
                 </div>
               )}
@@ -1267,10 +1353,10 @@ export function AppSidebar({
                           "/pos") as any
                       }
                       className={cn(
-                        "group flex items-center justify-center rounded-md p-2 text-xs font-medium transition-all duration-150",
+                        "group flex items-center justify-center rounded-lg p-2 text-xs font-medium transition-colors duration-150",
                         currentPath.startsWith("/pos")
-                          ? "bg-amber-400/15 text-amber-600 dark:text-amber-400 border border-amber-400/40 shadow-sm"
-                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent",
+                          ? "bg-accent text-accent-foreground"
+                          : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                       )}
                     >
                       <Monitor className="h-4 w-4" />
@@ -1287,21 +1373,24 @@ export function AppSidebar({
                 <div className="space-y-0.5">
                   <button
                     type="button"
+                    aria-expanded={isPosExpanded}
+                    aria-controls="sidebar-pos-group"
                     onClick={() => setIsPosExpanded(!isPosExpanded)}
                     className={cn(
-                      "group flex w-full items-center justify-between rounded-md px-2.5 py-2 text-xs font-medium transition-all duration-150",
+                      "group flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
                       currentPath.startsWith("/pos")
-                        ? "bg-amber-400/15 text-amber-700 dark:text-amber-400 dark:bg-amber-400/10 border border-amber-400/40 dark:border-amber-400/30 shadow-sm font-semibold"
-                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent",
+                        ? "bg-accent text-accent-foreground font-semibold"
+                        : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                     )}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Monitor
+                        aria-hidden="true"
                         className={cn(
                           "h-4 w-4 shrink-0 transition-colors",
                           currentPath.startsWith("/pos")
-                            ? "text-amber-600 dark:text-amber-400"
-                            : "text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-400/80",
+                            ? "text-primary-text"
+                            : "text-muted-foreground group-hover:text-foreground",
                         )}
                       />
                       <span className="truncate">
@@ -1310,13 +1399,14 @@ export function AppSidebar({
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <span className="rounded bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.2 font-mono text-[9px] font-semibold text-amber-600 dark:text-amber-400">
+                      <span className="rounded-full bg-accent px-1.5 py-0.2 font-mono text-[9px] font-semibold text-accent-foreground">
                         {totalAllowedPosItems}
                       </span>
                       <ChevronDown
+                        aria-hidden="true"
                         className={cn(
-                          "h-3.5 w-3.5 text-slate-400 transition-transform duration-200",
-                          isPosExpanded && "rotate-180 text-amber-500",
+                          "h-3.5 w-3.5 text-muted-foreground transition-transform duration-200",
+                          isPosExpanded && "rotate-180 text-primary-text",
                         )}
                       />
                     </div>
@@ -1325,15 +1415,16 @@ export function AppSidebar({
                   <AnimatePresence initial={false}>
                     {isPosExpanded && (
                       <motion.div
+                        id="sidebar-pos-group"
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: "auto" }}
                         exit={{ opacity: 0, height: 0 }}
                         transition={{ duration: 0.2 }}
-                        className="overflow-hidden pl-2.5 ml-2 border-l border-amber-500/30 dark:border-amber-400/20 space-y-2 pt-1.5"
+                        className="overflow-hidden ps-2.5 ms-2 border-s border-border space-y-2 pt-1.5"
                       >
                         {allowedPosOpsItems.length > 0 && (
                           <div className="space-y-0.5">
-                            <div className="px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                            <div className="px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
                               {t("nav.sectionPosOps", "POS Operations")}
                             </div>
                             {allowedPosOpsItems.map((posItem) => {
@@ -1344,19 +1435,21 @@ export function AppSidebar({
                                   key={posItem.to}
                                   to={posItem.to as any}
                                   onClick={onCloseMobile}
+                                  aria-current={active ? "page" : undefined}
                                   className={cn(
-                                    "group flex items-center gap-2 rounded-md px-2 py-1.5 text-[11px] font-medium transition-all duration-150",
+                                    "group flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                     active
-                                      ? "bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold border-l-2 border-amber-500 pl-1.5"
-                                      : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200",
+                                      ? "bg-accent text-accent-foreground font-semibold"
+                                      : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                                   )}
                                 >
                                   <PosIcon
+                                    aria-hidden="true"
                                     className={cn(
                                       "h-3.5 w-3.5 shrink-0 transition-colors",
                                       active
-                                        ? "text-amber-600 dark:text-amber-400"
-                                        : "text-slate-400 group-hover:text-amber-500",
+                                        ? "text-primary-text"
+                                        : "text-muted-foreground group-hover:text-foreground",
                                     )}
                                   />
                                   <span className="truncate">
@@ -1369,8 +1462,8 @@ export function AppSidebar({
                         )}
 
                         {allowedPosAdminItems.length > 0 && (
-                          <div className="space-y-0.5 pt-1 border-t border-slate-200/50 dark:border-slate-800/50">
-                            <div className="px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                          <div className="space-y-0.5 pt-1 border-t border-border">
+                            <div className="px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
                               {t("nav.sectionPosAdmin", "POS Administration")}
                             </div>
                             {allowedPosAdminItems.map((posItem) => {
@@ -1381,19 +1474,21 @@ export function AppSidebar({
                                   key={posItem.to}
                                   to={posItem.to as any}
                                   onClick={onCloseMobile}
+                                  aria-current={active ? "page" : undefined}
                                   className={cn(
-                                    "group flex items-center gap-2 rounded-md px-2 py-1.5 text-[11px] font-medium transition-all duration-150",
+                                    "group flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                     active
-                                      ? "bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold border-l-2 border-amber-500 pl-1.5"
-                                      : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200",
+                                      ? "bg-accent text-accent-foreground font-semibold"
+                                      : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                                   )}
                                 >
                                   <PosIcon
+                                    aria-hidden="true"
                                     className={cn(
                                       "h-3.5 w-3.5 shrink-0 transition-colors",
                                       active
-                                        ? "text-amber-600 dark:text-amber-400"
-                                        : "text-slate-400 group-hover:text-amber-500",
+                                        ? "text-primary-text"
+                                        : "text-muted-foreground group-hover:text-foreground",
                                     )}
                                   />
                                   <span className="truncate">
@@ -1414,9 +1509,9 @@ export function AppSidebar({
 
           {/* Dedicated Settings > Security Section strictly for Super Admin */}
           {isSuperAdmin && (
-            <div className="space-y-1 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
+            <div className="space-y-1 pt-2 border-t border-border">
               {(!isCollapsed || isMobile) && (
-                <div className="px-2 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                <div className="px-2.5 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                   {t("nav.sectionSettings", "Settings")}
                 </div>
               )}
@@ -1427,11 +1522,11 @@ export function AppSidebar({
                     <Link
                       to="/settings/security"
                       className={cn(
-                        "group flex items-center justify-center rounded-md p-2 text-xs font-medium transition-all duration-150",
+                        "group flex items-center justify-center rounded-lg p-2 text-xs font-medium transition-colors duration-150",
                         currentPath.startsWith("/settings") ||
                           currentPath.startsWith("/admin")
-                          ? "bg-amber-400/15 text-amber-600 dark:text-amber-400 border border-amber-400/40 shadow-sm"
-                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent",
+                          ? "bg-accent text-accent-foreground"
+                          : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                       )}
                     >
                       <Settings className="h-4 w-4" />
@@ -1449,23 +1544,26 @@ export function AppSidebar({
                   {/* Settings Parent Header */}
                   <button
                     type="button"
+                    aria-expanded={isSettingsExpanded}
+                    aria-controls="sidebar-settings-group"
                     onClick={() => setIsSettingsExpanded(!isSettingsExpanded)}
                     className={cn(
-                      "group flex w-full items-center justify-between rounded-md px-2.5 py-2 text-xs font-medium transition-all duration-150",
+                      "group flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
                       currentPath.startsWith("/settings") ||
                         currentPath.startsWith("/admin")
-                        ? "bg-amber-400/15 text-amber-700 dark:text-amber-400 dark:bg-amber-400/10 border border-amber-400/40 dark:border-amber-400/30 shadow-sm font-semibold"
-                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200 border border-transparent",
+                        ? "bg-accent text-accent-foreground font-semibold"
+                        : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                     )}
                   >
                     <div className="flex items-center gap-2.5">
                       <Settings
+                        aria-hidden="true"
                         className={cn(
                           "h-4 w-4 shrink-0 transition-colors",
                           currentPath.startsWith("/settings") ||
                             currentPath.startsWith("/admin")
-                            ? "text-amber-600 dark:text-amber-400"
-                            : "text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-400/80",
+                            ? "text-primary-text"
+                            : "text-muted-foreground group-hover:text-foreground",
                         )}
                       />
                       <span className="truncate">
@@ -1474,9 +1572,10 @@ export function AppSidebar({
                     </div>
 
                     <ChevronDown
+                      aria-hidden="true"
                       className={cn(
-                        "h-3.5 w-3.5 text-slate-400 transition-transform duration-200",
-                        isSettingsExpanded && "rotate-180 text-amber-500",
+                        "h-3.5 w-3.5 text-muted-foreground transition-transform duration-200",
+                        isSettingsExpanded && "rotate-180 text-primary-text",
                       )}
                     />
                   </button>
@@ -1485,41 +1584,45 @@ export function AppSidebar({
                   <AnimatePresence initial={false}>
                     {isSettingsExpanded && (
                       <motion.div
+                        id="sidebar-settings-group"
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: "auto" }}
                         exit={{ opacity: 0, height: 0 }}
                         transition={{ duration: 0.2 }}
-                        className="overflow-hidden pl-3 ml-2 border-l border-amber-500/30 dark:border-amber-400/20 space-y-1 pt-1"
+                        className="overflow-hidden ps-3 ms-2 border-s border-border space-y-1 pt-1"
                       >
                         {/* Nested Security & Access Control Trigger */}
                         <button
                           type="button"
+                          aria-expanded={isSecurityExpanded}
+                          aria-controls="sidebar-security-group"
                           onClick={() =>
                             setIsSecurityExpanded(!isSecurityExpanded)
                           }
                           className={cn(
-                            "group flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs font-medium transition-all duration-150",
+                            "group flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
                             currentPath.startsWith("/settings/security")
-                              ? "bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold"
-                              : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200",
+                              ? "bg-accent text-accent-foreground font-semibold"
+                              : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                           )}
                         >
                           <div className="flex items-center gap-2">
-                            <ShieldCheck className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                            <ShieldCheck className="h-3.5 w-3.5 text-primary-text shrink-0" aria-hidden="true" />
                             <span className="truncate">
                               {t("nav.sectionSecurity", "Security")}
                             </span>
                           </div>
 
                           <div className="flex items-center gap-1">
-                            <span className="rounded bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.2 font-mono text-[9px] font-semibold text-amber-600 dark:text-amber-400">
+                            <span className="rounded-full bg-accent px-1.5 py-0.2 font-mono text-[9px] font-semibold text-accent-foreground">
                               {allowedSecurityItems.length}
                             </span>
                             <ChevronDown
+                              aria-hidden="true"
                               className={cn(
-                                "h-3 w-3 text-slate-400 transition-transform duration-200",
+                                "h-3 w-3 text-muted-foreground transition-transform duration-200",
                                 isSecurityExpanded &&
-                                  "rotate-180 text-amber-500",
+                                  "rotate-180 text-primary-text",
                               )}
                             />
                           </div>
@@ -1529,11 +1632,12 @@ export function AppSidebar({
                         <AnimatePresence initial={false}>
                           {isSecurityExpanded && (
                             <motion.div
+                              id="sidebar-security-group"
                               initial={{ opacity: 0, height: 0 }}
                               animate={{ opacity: 1, height: "auto" }}
                               exit={{ opacity: 0, height: 0 }}
                               transition={{ duration: 0.2 }}
-                              className="overflow-hidden pl-3 ml-1.5 border-l border-amber-500/20 space-y-0.5 pt-0.5"
+                              className="overflow-hidden ps-3 ms-1.5 border-s border-border space-y-0.5 pt-0.5"
                             >
                               {allowedSecurityItems.map((subItem) => {
                                 const isSubActive = currentPath === subItem.to;
@@ -1544,20 +1648,22 @@ export function AppSidebar({
                                     key={subItem.to}
                                     to={subItem.to}
                                     onClick={onCloseMobile}
+                                    aria-current={isSubActive ? "page" : undefined}
                                     className={cn(
-                                      "group flex items-center justify-between rounded-md px-2 py-1.5 text-[11px] font-medium transition-all duration-150",
+                                      "group flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                       isSubActive
-                                        ? "bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold border-l-2 border-amber-500 pl-1.5"
-                                        : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200",
+                                        ? "bg-accent text-accent-foreground font-semibold"
+                                        : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                                     )}
                                   >
                                     <div className="flex items-center gap-2">
                                       <SubIcon
+                                        aria-hidden="true"
                                         className={cn(
                                           "h-3.5 w-3.5 shrink-0 transition-colors",
                                           isSubActive
-                                            ? "text-amber-600 dark:text-amber-400"
-                                            : "text-slate-400 group-hover:text-amber-500",
+                                            ? "text-primary-text"
+                                            : "text-muted-foreground group-hover:text-foreground",
                                         )}
                                       />
                                       <span className="truncate">
@@ -1575,15 +1681,16 @@ export function AppSidebar({
                         <Link
                           to="/admin"
                           onClick={onCloseMobile}
+                          aria-current={currentPath === "/admin" ? "page" : undefined}
                           className={cn(
-                            "group flex items-center justify-between rounded-md px-2 py-1.5 text-[11px] font-medium transition-all duration-150",
+                            "group flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             currentPath === "/admin"
-                              ? "bg-amber-400/20 text-amber-800 dark:text-amber-300 font-semibold border-l-2 border-amber-500 pl-1.5"
-                              : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#161d2c] hover:text-slate-900 dark:hover:text-slate-200",
+                              ? "bg-accent text-accent-foreground font-semibold"
+                              : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                           )}
                         >
                           <div className="flex items-center gap-2">
-                            <Activity className="h-3.5 w-3.5 text-slate-400 group-hover:text-amber-500 shrink-0" />
+                            <Activity className="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground shrink-0" aria-hidden="true" />
                             <span className="truncate">{t("nav.admin")}</span>
                           </div>
                         </Link>
@@ -1598,43 +1705,15 @@ export function AppSidebar({
       </div>
 
       {/* Bottom Telemetry & Status Badges */}
-      <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-[#1e2638]">
+      <div className="space-y-3 pt-4 border-t border-border">
         {!isCollapsed || isMobile ? (
-          <div className="rounded-lg bg-slate-100 dark:bg-[#0b0e14]/90 p-2.5 border border-slate-200 dark:border-[#1e2638] space-y-2 font-mono text-[10px]">
-            <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-              <span className="flex items-center gap-1.5">
-                <Radio className="h-3 w-3 text-emerald-500 dark:text-emerald-400 animate-pulse" />
-                <span>RUNTIME</span>
-              </span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                ACTIVE
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-              <span className="flex items-center gap-1.5">
-                <Database className="h-3 w-3 text-sky-500 dark:text-sky-400" />
-                <span>DB: PG</span>
-              </span>
-              <span className="text-slate-600 dark:text-slate-400">:6543</span>
-            </div>
-
-            <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-              <span className="flex items-center gap-1.5">
-                <Layers className="h-3 w-3 text-purple-500 dark:text-purple-400" />
-                <span>SUPABASE</span>
-              </span>
-              <span className="text-amber-600 dark:text-amber-400 font-semibold">
-                :8001
-              </span>
-            </div>
-          </div>
+          <></>
         ) : (
           <div className="flex flex-col items-center gap-2 py-1">
             <Tooltip>
               <TooltipTrigger asChild>
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-100 dark:bg-[#161d2c] border border-slate-200 dark:border-[#222d42] cursor-default">
-                  <Radio className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-400 animate-pulse" />
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-card dark:bg-surface-subtle border border-border cursor-default">
+                  <Radio className="h-3.5 w-3.5 text-[var(--status-emerald-dot)] animate-pulse motion-reduce:animate-none" aria-hidden="true" />
                 </div>
               </TooltipTrigger>
               <TooltipContent side={isRtl ? "left" : "right"}>
@@ -1651,21 +1730,27 @@ export function AppSidebar({
               variant="ghost"
               size="sm"
               onClick={onToggleCollapse}
+              aria-label={
+                isCollapsed
+                  ? t("navbar.expandSidebar", "Expand navigation sidebar")
+                  : t("navbar.collapseSidebar", "Collapse navigation sidebar")
+              }
+              aria-expanded={!isCollapsed}
               className={cn(
-                "w-full text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-[#1a2334] text-xs font-mono",
+                "w-full text-muted-foreground hover:text-primary-text hover:bg-accent text-xs font-mono",
                 isCollapsed && "px-0 justify-center",
               )}
             >
               {isRtl ? (
                 isCollapsed ? (
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 ) : (
-                  <ChevronRight className="h-4 w-4 mr-1" />
+                  <ChevronRight className="h-4 w-4 me-1" aria-hidden="true" />
                 )
               ) : isCollapsed ? (
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
               ) : (
-                <ChevronLeft className="h-4 w-4 mr-1" />
+                <ChevronLeft className="h-4 w-4 me-1" aria-hidden="true" />
               )}
               {!isCollapsed && <span>{t("navbar.toggleSidebar")}</span>}
             </Button>
@@ -1679,49 +1764,40 @@ export function AppSidebar({
     <TooltipProvider delayDuration={200}>
       {/* Desktop Persistent Icon-Rail / Expanded Sidebar */}
       <aside
+        aria-label={t("common.a11y.primaryNavigation", "Primary navigation")}
         className={cn(
-          "hidden md:flex flex-col shrink-0 bg-white dark:bg-[#0f1420] transition-all duration-300 ease-in-out z-30 sticky top-0 h-screen",
-          isRtl
-            ? "border-l border-slate-200 dark:border-[#222d42]"
-            : "border-r border-slate-200 dark:border-[#222d42]",
+          "hidden md:flex flex-col shrink-0 bg-sidebar border-e border-border transition-all duration-300 ease-in-out z-30 sticky top-0 h-screen h-dvh",
           isCollapsed ? "w-16" : "w-60",
         )}
       >
         {renderNavContent(false)}
       </aside>
 
-      {/* Mobile Slide-Over Drawer */}
-      <AnimatePresence>
-        {isMobileOpen && (
-          <div className="fixed inset-0 z-50 md:hidden flex">
-            {/* Backdrop */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              onClick={onCloseMobile}
-              className="fixed inset-0 bg-black/70 backdrop-blur-sm"
-            />
-
-            {/* Drawer */}
-            <motion.div
-              initial={{ x: isRtl ? "100%" : "-100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: isRtl ? "100%" : "-100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 250 }}
-              className={cn(
-                "relative z-10 flex h-full w-72 flex-col bg-white dark:bg-[#0f1420] shadow-2xl",
-                isRtl
-                  ? "mr-auto border-l border-slate-200 dark:border-[#222d42]"
-                  : "ml-auto border-r border-slate-200 dark:border-[#222d42]",
-              )}
-            >
-              {renderNavContent(true)}
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      {/* Mobile Accessible Slide-Over Sheet Drawer */}
+      <Sheet
+        open={isMobileOpen}
+        onOpenChange={(open) => {
+          if (!open) onCloseMobile();
+        }}
+      >
+        <SheetContent
+          id="mobile-navigation-drawer"
+          side={isRtl ? "right" : "left"}
+          hideCloseButton
+          className="md:hidden w-72 max-w-[85vw] bg-sidebar p-0 gap-0"
+        >
+          <SheetTitle className="sr-only">
+            {t("common.a11y.mobileNavigationTitle", "Navigation Menu")}
+          </SheetTitle>
+          <SheetDescription className="sr-only">
+            {t(
+              "common.a11y.mobileNavigationDesc",
+              "Workspace modules and settings navigation",
+            )}
+          </SheetDescription>
+          {renderNavContent(true)}
+        </SheetContent>
+      </Sheet>
     </TooltipProvider>
   );
 }

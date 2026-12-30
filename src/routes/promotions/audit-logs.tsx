@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { PromotionAuditLogsTable } from '@/modules/promotions/components/PromotionAuditLogsTable'
@@ -9,8 +11,8 @@ import { listPromotionAuditLogsServerFn } from '@/modules/promotions/api/reports
 export const Route = createFileRoute('/promotions/audit-logs')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Promotion Audit Logs',
-      description: 'Tamper-proof append-only audit log of all promotion, coupon, and settings events.',
+      title: i18n.t('promotions:meta.auditLogsTitle'),
+      description: i18n.t('promotions:meta.auditLogsDescription'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -20,6 +22,7 @@ export const Route = createFileRoute('/promotions/audit-logs')({
 })
 
 function PromotionAuditLogsRoute() {
+  const { t } = useTranslation('promotions')
   const [items, setItems] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -34,9 +37,9 @@ function PromotionAuditLogsRoute() {
     <ScreenGuard screenKey="promotions.governance.audit_logs">
       <div className="p-6 max-w-7xl mx-auto space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Promotion Audit Logs</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t('auditLogs.routeTitle')}</h1>
           <p className="text-sm text-muted-foreground">
-            Immutable compliance history of approvals, rule publishes, coupon generation, and overrides.
+            {t('auditLogs.routeSubtitle')}
           </p>
         </div>
         <PromotionAuditLogsTable items={items} loading={loading} />

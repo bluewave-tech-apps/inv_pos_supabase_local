@@ -132,7 +132,7 @@ export const PaymentAllocationModal: React.FC<PaymentAllocationModalProps> = ({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase text-slate-500">
+              <span className="text-xs font-semibold uppercase text-muted-foreground">
                 Invoice Allocations
               </span>
               <button
@@ -152,7 +152,7 @@ export const PaymentAllocationModal: React.FC<PaymentAllocationModalProps> = ({
             {allocations.map((alloc, idx) => (
               <div key={idx} className="grid grid-cols-12 gap-2 rounded-lg border p-2.5">
                 <div className="col-span-6">
-                  <label className="block text-[11px] text-slate-500">Sales Invoice ID</label>
+                  <label className="block text-[11px] text-muted-foreground">Sales Invoice ID</label>
                   <input
                     type="text"
                     required
@@ -166,7 +166,7 @@ export const PaymentAllocationModal: React.FC<PaymentAllocationModalProps> = ({
                   />
                 </div>
                 <div className="col-span-5">
-                  <label className="block text-[11px] text-slate-500">Allocated Amount ($)</label>
+                  <label className="block text-[11px] text-muted-foreground">Allocated Amount ($)</label>
                   <input
                     type="number"
                     step="0.01"

@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Layers,
   Plus,
@@ -50,6 +51,7 @@ export function QuantityTiersModal({
   onClose,
   onSave,
 }: QuantityTiersModalProps) {
+  const { t } = useTranslation('pricing')
   const [tiers, setTiers] = useState<QuantityTierInput[]>([])
   const [validationError, setValidationError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -77,8 +79,8 @@ export function QuantityTiersModal({
       return
     }
     const val = validateQuantityTiersContinuity(tiers)
-    setValidationError(val.isValid ? null : val.error ?? 'Invalid tiers')
-  }, [tiers])
+    setValidationError(val.isValid ? null : val.error ?? t('quantityTiers.invalidTiers'))
+  }, [tiers, t])
 
   const handleAddTier = () => {
     let nextMin = '1.0000'
@@ -139,7 +141,7 @@ export function QuantityTiersModal({
       await onSave(tiers)
       onClose()
     } catch (err: any) {
-      setValidationError(err.message || 'Failed to save tiers')
+      setValidationError(err.message || t('quantityTiers.errSaveFailed'))
     } finally {
       setIsSubmitting(false)
     }
@@ -152,17 +154,18 @@ export function QuantityTiersModal({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Layers className="h-5 w-5 text-primary" />
-              Volume Quantity Tiers: {item?.productName}
+              {t('quantityTiers.title', { name: item?.productName ?? '' })}
             </DialogTitle>
             <DialogDescription>
-              Configure tiered unit pricing based on purchase volume. Tiers must be strictly continuous and non-overlapping.
+              {t('quantityTiers.description')}
             </DialogDescription>
           </DialogHeader>
 
           {/* Item Context */}
           <div className="py-2 flex items-center justify-between text-xs text-muted-foreground border-b mb-3">
             <div>
-              Base Price: <span className="font-semibold text-foreground">${item?.unitPrice}</span> ({item?.unitOfMeasureCode})
+              {t('quantityTiers.basePriceLabel')}{' '}
+              <span className="font-semibold text-foreground">${item?.unitPrice}</span> ({item?.unitOfMeasureCode})
             </div>
             {validationError ? (
               <span className="flex items-center gap-1 text-destructive font-medium">
@@ -171,10 +174,10 @@ export function QuantityTiersModal({
               </span>
             ) : tiers.length > 0 ? (
               <span className="flex items-center gap-1 text-emerald-600 font-medium">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Continuous & Non-overlapping
+                <CheckCircle2 className="h-3.5 w-3.5" /> {t('quantityTiers.continuousOk')}
               </span>
             ) : (
-              <span>No volume tiers (Flat base pricing applies)</span>
+              <span>{t('quantityTiers.noTiersFlat')}</span>
             )}
           </div>
 
@@ -182,17 +185,17 @@ export function QuantityTiersModal({
           <div className="space-y-3 max-h-[340px] overflow-y-auto">
             {tiers.length === 0 ? (
               <div className="text-center py-8 text-xs text-muted-foreground">
-                <p>No volume tiers configured for this item.</p>
-                <p className="mt-1">Add tiers to offer volume discounts (e.g. 10+ items @ $45, 50+ items @ $40).</p>
+                <p>{t('quantityTiers.emptyLine1')}</p>
+                <p className="mt-1">{t('quantityTiers.emptyLine2')}</p>
               </div>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-12">#</TableHead>
-                    <TableHead>Min Qty (Inclusive)</TableHead>
-                    <TableHead>Max Qty (Exclusive)</TableHead>
-                    <TableHead>Tier Unit Price</TableHead>
+                    <TableHead className="w-12">{t('quantityTiers.colIndex')}</TableHead>
+                    <TableHead>{t('quantityTiers.colMinQty')}</TableHead>
+                    <TableHead>{t('quantityTiers.colMaxQty')}</TableHead>
+                    <TableHead>{t('quantityTiers.colTierUnitPrice')}</TableHead>
                     <TableHead className="w-10"></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -215,7 +218,7 @@ export function QuantityTiersModal({
                         <Input
                           type="number"
                           step="0.0001"
-                          placeholder="∞ (Unbounded)"
+                          placeholder={t('quantityTiers.unboundedPlaceholder')}
                           value={tier.maxQuantity ?? ''}
                           onChange={(e) => handleTierChange(idx, 'maxQuantity', e.target.value)}
                           className="h-8 text-xs font-mono"
@@ -258,19 +261,19 @@ export function QuantityTiersModal({
               onClick={handleAddTier}
               className="gap-1.5 text-xs h-8"
             >
-              <Plus className="h-3.5 w-3.5" /> Add Quantity Tier
+              <Plus className="h-3.5 w-3.5" /> {t('quantityTiers.addTierBtn')}
             </Button>
           </div>
 
           <DialogFooter className="mt-4">
             <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               disabled={isSubmitting || Boolean(validationError)}
             >
-              {isSubmitting ? 'Saving...' : 'Save Tiers'}
+              {isSubmitting ? t('common.saving') : t('quantityTiers.saveTiersBtn')}
             </Button>
           </DialogFooter>
         </form>

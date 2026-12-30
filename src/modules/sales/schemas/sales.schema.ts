@@ -134,12 +134,14 @@ export const SalesOrderCreateFormLineSchema = z.object({
   basePrice: z.string().optional().nullable(),
   priceSource: z.string().optional().nullable(),
   pricingSnapshot: z.any().optional().nullable(),
+  manualPriceReason: z.string().optional().nullable(),
 });
 
 export const SalesOrderCreateFormSchema = z
   .object({
     customerId: z.string().min(1, 'Customer is required'),
     branchId: z.string().optional().default(''),
+    salesChannelId: z.string().optional().default(''),
     orderDate: z.string().min(1, 'Order date is required'),
     deliveryDate: z.string().optional().default(''),
     notes: z.string().max(2000, 'Notes cannot exceed 2000 characters').optional().default(''),
@@ -177,6 +179,11 @@ export const UpdateSalesOrderRequestSchema = z.object({
   branchId: z.string().optional(),
   deliveryDate: z.string().optional().nullable(),
   salesChannelId: z.string().uuid().optional().nullable(),
+  channel: z
+    .enum(['POS', 'ONLINE_STORE', 'MOBILE_APP', 'DIRECT_SALES', 'B2B_WHOLESALE', 'ALL'])
+    .optional(),
+  couponCodes: z.array(z.string()).optional(),
+  applyPromotions: z.boolean().optional(),
   salesTypeId: z.string().optional().nullable(),
   shippingAddressId: z.string().optional().nullable(),
   deliveryMethodCode: z.string().max(50).optional().nullable(),

@@ -6,7 +6,7 @@
 
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { getTenantContext } from '@/modules/products/api/tenant-context.server';
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server';
 import { PurchasingReportsService } from '../services/purchasing-reports.service';
 
 const getReportsService = () => new PurchasingReportsService();
@@ -23,7 +23,9 @@ export const getPurchasingDashboardKPIsServerFn = createServerFn({ method: 'GET'
       .parse(params || {})
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['purchasing.reports.view', 'purchasing.dashboard.view'],
+    });
     return await getReportsService().getDashboardKPIs(
       ctx.companyId.toString(),
       data.branchId
@@ -35,7 +37,9 @@ export const getPurchasingDashboardKPIsServerFn = createServerFn({ method: 'GET'
  */
 export const getSupplierScorecardsServerFn = createServerFn({ method: 'GET' })
   .handler(async () => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['purchasing.reports.view', 'purchasing.supplier_performance'],
+    });
     return await getReportsService().getSupplierScorecards(ctx.companyId.toString());
   });
 
@@ -44,7 +48,9 @@ export const getSupplierScorecardsServerFn = createServerFn({ method: 'GET' })
  */
 export const getDamagedGoodsBreakdownServerFn = createServerFn({ method: 'GET' })
   .handler(async () => {
-    const ctx = await getTenantContext();
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'purchasing.reports.view',
+    });
     return await getReportsService().getDamagedGoodsBreakdown(ctx.companyId.toString());
   });
 

@@ -32,7 +32,7 @@ export class SalesPaymentAllocationService {
       const paymentId = BigInt(validated.paymentTransactionId);
 
       await tx.$queryRaw`
-        SELECT id FROM public.payment_transactions WHERE id = ${paymentId} FOR UPDATE
+        SELECT id FROM payment_transactions WHERE id = ${paymentId} FOR UPDATE
       `;
 
       const payment = await tx.paymentTransaction.findUnique({
@@ -63,7 +63,7 @@ export class SalesPaymentAllocationService {
       for (const alloc of validated.allocations) {
         const invId = BigInt(alloc.salesInvoiceId);
         await tx.$queryRaw`
-          SELECT id FROM public.sales_invoices WHERE id = ${invId} FOR UPDATE
+          SELECT id FROM sales_invoices WHERE id = ${invId} FOR UPDATE
         `;
 
         const invoice = await tx.salesInvoice.findUnique({

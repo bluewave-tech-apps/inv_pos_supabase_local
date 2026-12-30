@@ -1,12 +1,14 @@
-import React, { useMemo, useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
 import {
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-  type ColumnDef,
-} from '@tanstack/react-table'
-import { Download, Printer, RefreshCw, Users } from 'lucide-react'
+  keepPreviousData,
+  useIsFetching,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
+import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
+import { AlertTriangle, Download, Printer, RefreshCw, RotateCcw, Users } from 'lucide-react'
+import React, { useCallback, useDeferredValue, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -31,64 +33,89 @@ import {
   getPosEmployeePerformanceReportServerFn,
   getPosReportFilterOptionsServerFn,
 } from '../../api/pos-reports.api'
-import type { PosEmployeePerformanceRow } from '../../types/pos.types'
+import type { PosCurrencyInfo, PosEmployeePerformanceRow } from '../../types/pos.types'
 import { formatPosMoney } from '../../utils/pos-format'
 import { printWithPageSize } from '../../utils/pos-print'
 import { PosPrintableReportLayout } from '../reports/PosPrintableReportLayout'
 
-export const PosEmployeePerformancePanel: React.FC = () => {
-  const [branchId, setBranchId] = useState<string>('ALL')
-  const [terminalId, setTerminalId] = useState<string>('ALL')
-  const [fromDate, setFromDate] = useState<string>('')
-  const [toDate, setToDate] = useState<string>('')
+interface EmployeePerformanceFilterInput {
+  branchId?: string
+  terminalId?: string
+  fromDate?: string
+  toDate?: string
+}
 
-  const { data: options } = useQuery({
-    queryKey: ['pos-report-filter-options'],
-    queryFn: () => getPosReportFilterOptionsServerFn(),
-  })
+interface FilterSummaryEntry {
+  label: string
+  value: string
+}
 
-  const filterInput = {
-    branchId: branchId !== 'ALL' ? branchId : undefined,
-    terminalId: terminalId !== 'ALL' ? terminalId : undefined,
-    fromDate: fromDate || undefined,
-    toDate: toDate || undefined,
-  }
+const DEFAULT_CURRENCY: PosCurrencyInfo = { code: 'USD', symbol: '$', decimalPlaces: 2 }
+const EMPTY_PERFORMANCE_ROWS: PosEmployeePerformanceRow[] = []
+const PERFORMANCE_QUERY_KEY = 'pos-employee-performance'
 
-  const { data, isFetching, refetch } = useQuery({
-    queryKey: ['pos-employee-performance', filterInput],
+function PerformanceReportErrorNotice({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const { t } = useTranslation('pos')
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive print:hidden">
+      <div className="flex items-center gap-2">
+        <AlertTriangle className="h-4 w-4 shrink-0" />
+        <span>
+          {error instanceof Error
+            ? error.message
+            : t('errorBoundary.defaultMessage', 'Failed to load report data.')}
+        </span>
+      </div>
+      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        <RotateCcw className="me-1.5 h-3.5 w-3.5" />
+        {t('errorBoundary.retry', 'Retry')}
+      </Button>
+    </div>
+  )
+}
+
+interface EmployeePerformanceReportSectionProps {
+  filterInput: EmployeePerformanceFilterInput
+  filtersSummary: FilterSummaryEntry[]
+  reportTitle: string
+  isAr: boolean
+}
+
+const EmployeePerformanceReportSection = React.memo(function EmployeePerformanceReportSection({
+  filterInput,
+  filtersSummary,
+  reportTitle,
+  isAr,
+}: EmployeePerformanceReportSectionProps) {
+  const { t } = useTranslation('pos')
+
+  const { data, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
+    queryKey: [PERFORMANCE_QUERY_KEY, filterInput],
     queryFn: () => getPosEmployeePerformanceReportServerFn({ data: filterInput }),
+    placeholderData: keepPreviousData,
   })
 
-  const currency = data?.currency ?? { code: 'USD', symbol: '$', decimalPlaces: 2 }
-  const money = (v: number | null | undefined, signed = false) =>
-    formatPosMoney(v, currency, { signed, locale: 'en-US' })
+  const {
+    code: currencyCode,
+    symbol: currencySymbol,
+    decimalPlaces: currencyDecimals,
+  } = data?.currency ?? DEFAULT_CURRENCY
 
-  const exportMutation = useMutation({
-    mutationFn: () =>
-      exportPosReportCsvServerFn({
-        data: {
-          reportType: 'EMPLOYEE_PERFORMANCE',
-          ...filterInput,
-        },
-      }),
-    onSuccess: (res) => {
-      const blob = new Blob([res.content], { type: res.mimeType })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = res.filename
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
-    },
-  })
+  const money = useCallback(
+    (v: number | null | undefined, signed = false) =>
+      formatPosMoney(
+        v,
+        { code: currencyCode, symbol: currencySymbol, decimalPlaces: currencyDecimals },
+        { signed, locale: isAr ? 'ar-EG' : 'en-US' },
+      ),
+    [currencyCode, currencySymbol, currencyDecimals, isAr],
+  )
 
   const columns = useMemo<ColumnDef<PosEmployeePerformanceRow>[]>(
     () => [
       {
         accessorKey: 'employeeName',
-        header: 'Cashier',
+        header: t('adminCore.performance.colCashier'),
         cell: ({ row }) => (
           <div>
             <div className="font-medium">{row.original.employeeName}</div>
@@ -100,38 +127,44 @@ export const PosEmployeePerformancePanel: React.FC = () => {
       },
       {
         accessorKey: 'shiftCount',
-        header: () => <div className="text-end">Shifts</div>,
-        cell: ({ row }) => <div className="text-end font-mono-numbers">{row.original.shiftCount}</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colShifts')}</div>,
+        cell: ({ row }) => (
+          <div className="text-end font-mono-numbers">{row.original.shiftCount}</div>
+        ),
       },
       {
         accessorKey: 'salesCount',
-        header: () => <div className="text-end">Sales</div>,
-        cell: ({ row }) => <div className="text-end font-mono-numbers">{row.original.salesCount}</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colSales')}</div>,
+        cell: ({ row }) => (
+          <div className="text-end font-mono-numbers">{row.original.salesCount}</div>
+        ),
       },
       {
         accessorKey: 'grossSales',
-        header: () => <div className="text-end">Gross Sales</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colGrossSales')}</div>,
         cell: ({ row }) => (
-          <div className="text-end font-mono-numbers font-semibold">{money(row.original.grossSales)}</div>
+          <div className="text-end font-mono-numbers font-semibold">
+            {money(row.original.grossSales)}
+          </div>
         ),
       },
       {
         accessorKey: 'averageTicket',
-        header: () => <div className="text-end">Avg Ticket</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colAvgTicket')}</div>,
         cell: ({ row }) => (
           <div className="text-end font-mono-numbers">{money(row.original.averageTicket)}</div>
         ),
       },
       {
         accessorKey: 'discountsGranted',
-        header: () => <div className="text-end">Discounts</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colDiscounts')}</div>,
         cell: ({ row }) => (
           <div className="text-end font-mono-numbers">{money(row.original.discountsGranted)}</div>
         ),
       },
       {
         accessorKey: 'returnsProcessed',
-        header: () => <div className="text-end">Returns (# / Amt)</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colReturns')}</div>,
         cell: ({ row }) => (
           <div className="text-end font-mono-numbers text-destructive print:text-rose-700">
             {row.original.returnsProcessed} ({money(row.original.returnsTotal ?? 0)})
@@ -140,7 +173,7 @@ export const PosEmployeePerformancePanel: React.FC = () => {
       },
       {
         accessorKey: 'netSales',
-        header: () => <div className="text-end">Net Sales</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colNetSales')}</div>,
         cell: ({ row }) => (
           <div className="text-end font-mono-numbers font-bold">
             {money(row.original.netSales ?? row.original.grossSales)}
@@ -149,12 +182,14 @@ export const PosEmployeePerformancePanel: React.FC = () => {
       },
       {
         accessorKey: 'voidsCount',
-        header: () => <div className="text-end">Voids</div>,
-        cell: ({ row }) => <div className="text-end font-mono-numbers">{row.original.voidsCount}</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colVoids')}</div>,
+        cell: ({ row }) => (
+          <div className="text-end font-mono-numbers">{row.original.voidsCount}</div>
+        ),
       },
       {
         accessorKey: 'cashVarianceTotal',
-        header: () => <div className="text-end">Cash Variance</div>,
+        header: () => <div className="text-end">{t('adminCore.performance.colCashVariance')}</div>,
         cell: ({ row }) => {
           const v = row.original.cashVarianceTotal
           return (
@@ -169,130 +204,72 @@ export const PosEmployeePerformancePanel: React.FC = () => {
         },
       },
     ],
-    [currency]
+    [money, t],
   )
 
   const table = useReactTable({
-    data: data?.rows ?? [],
+    data: data?.rows ?? EMPTY_PERFORMANCE_ROWS,
     columns,
     getCoreRowModel: getCoreRowModel(),
   })
 
-  const activeBranchName =
-    branchId === 'ALL'
-      ? 'All Authorized Branches'
-      : options?.branches.find((b) => b.id === branchId)?.name ?? branchId
-  const activeTerminalName =
-    terminalId === 'ALL'
-      ? 'All Terminals'
-      : options?.terminals.find((t) => t.id === terminalId)?.code ?? terminalId
-
   return (
-    <div className="space-y-6">
-      <Card className="print:hidden">
-        <CardContent className="flex flex-wrap items-end justify-between gap-4 pt-6">
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="w-52 space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">Branch Scope</span>
-              <Select value={branchId} onValueChange={setBranchId}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All Authorized Branches</SelectItem>
-                  {(options?.branches ?? []).map((b) => (
-                    <SelectItem key={b.id} value={b.id}>
-                      {b.code} — {b.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="w-48 space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">Terminal</span>
-              <Select value={terminalId} onValueChange={setTerminalId}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All Terminals</SelectItem>
-                  {(options?.terminals ?? []).map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.code} — {t.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="w-40" />
-            <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="w-40" />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => void refetch()}>
-              <RefreshCw className={`mr-1.5 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                printWithPageSize(
-                  'A4_LANDSCAPE',
-                  `POS-Employee-Performance-${new Date().toISOString().slice(0, 10)}`
-                )
-              }
-            >
-              <Printer className="mr-1.5 h-4 w-4" /> Print / Save PDF
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => exportMutation.mutate()}
-              disabled={exportMutation.isPending}
-            >
-              <Download className="mr-1.5 h-4 w-4" /> Export CSV
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      <PosPrintableReportLayout
-        reportTitle="Cashier Performance & Shift Leaderboard"
-        reportContext={data?.reportContext}
-        filtersSummary={[
-          { label: 'Branch', value: activeBranchName },
-          { label: 'Terminal', value: activeTerminalName },
-          ...(fromDate ? [{ label: 'From', value: fromDate }] : []),
-          ...(toDate ? [{ label: 'To', value: toDate }] : []),
-        ]}
+    <PosPrintableReportLayout
+      reportTitle={reportTitle}
+      reportContext={data?.reportContext}
+      filtersSummary={filtersSummary}
+    >
+      <div
+        className={`space-y-6 transition-opacity ${
+          isPlaceholderData || isFetching ? 'opacity-65' : 'opacity-100'
+        }`}
       >
+        {isError && <PerformanceReportErrorNotice error={error} onRetry={() => void refetch()} />}
+
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 print-break-inside-avoid">
           <Card>
             <CardContent className="p-3.5">
-              <div className="text-[11px] text-muted-foreground">Active Cashiers</div>
+              <div className="text-[11px] text-muted-foreground">
+                {t('adminCore.performance.kpiActiveCashiers')}
+              </div>
               <div className="font-mono-numbers text-lg font-bold">{data?.rows.length ?? 0}</div>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-3.5">
-              <div className="text-[11px] text-muted-foreground">Gross Sales</div>
-              <div className="font-mono-numbers text-lg font-bold">{money(data?.totals.grossSales)}</div>
+              <div className="text-[11px] text-muted-foreground">
+                {t('adminCore.performance.kpiGrossSales')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {money(data?.totals.grossSales)}
+              </div>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-3.5">
-              <div className="text-[11px] text-muted-foreground">Net Sales</div>
-              <div className="font-mono-numbers text-lg font-bold">{money(data?.totals.netSales)}</div>
+              <div className="text-[11px] text-muted-foreground">
+                {t('adminCore.performance.kpiNetSales')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {money(data?.totals.netSales)}
+              </div>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-3.5">
-              <div className="text-[11px] text-muted-foreground">Avg Ticket</div>
-              <div className="font-mono-numbers text-lg font-bold">{money(data?.totals.averageTicket)}</div>
+              <div className="text-[11px] text-muted-foreground">
+                {t('adminCore.performance.kpiAvgTicket')}
+              </div>
+              <div className="font-mono-numbers text-lg font-bold">
+                {money(data?.totals.averageTicket)}
+              </div>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-3.5">
-              <div className="text-[11px] text-muted-foreground">Total Variance</div>
+              <div className="text-[11px] text-muted-foreground">
+                {t('adminCore.performance.kpiTotalVariance')}
+              </div>
               <div className="font-mono-numbers text-lg font-bold">
                 {money(data?.totals.cashVarianceTotal, true)}
               </div>
@@ -304,11 +281,9 @@ export const PosEmployeePerformancePanel: React.FC = () => {
           <CardHeader className="print:hidden">
             <CardTitle className="flex items-center gap-2 text-base">
               <Users className="h-4 w-4 text-primary" />
-              Cashier Shift, Average Ticket & Variance Leaderboard
+              {t('adminCore.performance.leaderboardTitle')}
             </CardTitle>
-            <CardDescription>
-              Aggregated across closed register counts, POS invoices, returns, and shifts.
-            </CardDescription>
+            <CardDescription>{t('adminCore.performance.leaderboardDesc')}</CardDescription>
           </CardHeader>
           <CardContent className="print:p-0">
             <Table>
@@ -326,8 +301,11 @@ export const PosEmployeePerformancePanel: React.FC = () => {
               <TableBody>
                 {table.getRowModel().rows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={columns.length} className="text-center text-muted-foreground">
-                      No cashier performance metrics in selected range.
+                    <TableCell
+                      colSpan={columns.length}
+                      className="text-center text-muted-foreground"
+                    >
+                      {t('adminCore.performance.empty')}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -345,7 +323,9 @@ export const PosEmployeePerformancePanel: React.FC = () => {
               {data && data.rows.length > 0 && (
                 <TableFooter>
                   <TableRow>
-                    <TableCell className="font-bold">TOTAL ({data.rows.length})</TableCell>
+                    <TableCell className="font-bold">
+                      {t('adminCore.performance.totalRow', { count: data.rows.length })}
+                    </TableCell>
                     <TableCell className="text-end font-mono-numbers font-bold">
                       {data.totals.shiftCount}
                     </TableCell>
@@ -379,7 +359,217 @@ export const PosEmployeePerformancePanel: React.FC = () => {
             </Table>
           </CardContent>
         </Card>
-      </PosPrintableReportLayout>
+      </div>
+    </PosPrintableReportLayout>
+  )
+})
+
+export const PosEmployeePerformancePanel: React.FC = () => {
+  const { t, i18n } = useTranslation('pos')
+  const queryClient = useQueryClient()
+  const isAr = i18n.language.startsWith('ar')
+  const [branchId, setBranchId] = useState<string>('ALL')
+  const [terminalId, setTerminalId] = useState<string>('ALL')
+  const [fromDate, setFromDate] = useState<string>('')
+  const [toDate, setToDate] = useState<string>('')
+  const [exportErr, setExportErr] = useState<string | null>(null)
+
+  const { data: options } = useQuery({
+    queryKey: ['pos-report-filter-options'],
+    queryFn: () => getPosReportFilterOptionsServerFn(),
+    staleTime: 60_000,
+  })
+
+  const filteredTerminals = useMemo(() => {
+    const allTerminals = options?.terminals ?? []
+    if (branchId === 'ALL') return allTerminals
+    return allTerminals.filter((term) => term.branchId === branchId)
+  }, [options?.terminals, branchId])
+
+  const handleBranchChange = useCallback(
+    (nextBranchId: string) => {
+      setBranchId(nextBranchId)
+      if (nextBranchId !== 'ALL' && terminalId !== 'ALL') {
+        const selectedTerm = options?.terminals.find((term) => term.id === terminalId)
+        if (selectedTerm && selectedTerm.branchId !== nextBranchId) {
+          setTerminalId('ALL')
+        }
+      }
+    },
+    [options?.terminals, terminalId],
+  )
+
+  const filterInput = useMemo<EmployeePerformanceFilterInput>(
+    () => ({
+      branchId: branchId !== 'ALL' ? branchId : undefined,
+      terminalId: terminalId !== 'ALL' ? terminalId : undefined,
+      fromDate: fromDate || undefined,
+      toDate: toDate || undefined,
+    }),
+    [branchId, terminalId, fromDate, toDate],
+  )
+
+  const deferredFilterInput = useDeferredValue(filterInput)
+
+  const activeFetchingCount = useIsFetching({
+    queryKey: [PERFORMANCE_QUERY_KEY],
+  })
+  const isFetching = activeFetchingCount > 0
+
+  const handleRefresh = useCallback(() => {
+    void queryClient.invalidateQueries({
+      queryKey: [PERFORMANCE_QUERY_KEY],
+    })
+  }, [queryClient])
+
+  const exportMutation = useMutation({
+    mutationFn: () =>
+      exportPosReportCsvServerFn({
+        data: {
+          reportType: 'EMPLOYEE_PERFORMANCE',
+          ...filterInput,
+        },
+      }),
+    onSuccess: (res) => {
+      setExportErr(null)
+      const blob = new Blob([res.content], { type: res.mimeType })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = res.filename
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    },
+    onError: (err) =>
+      setExportErr(err instanceof Error ? err.message : t('existingAudit.reports.exportFailed')),
+  })
+
+  const activeBranchName = useMemo(
+    () =>
+      branchId === 'ALL'
+        ? t('adminCore.performance.allAuthorizedBranches')
+        : (options?.branches.find((b) => b.id === branchId)?.name ?? branchId),
+    [branchId, options?.branches, t],
+  )
+
+  const activeTerminalName = useMemo(
+    () =>
+      terminalId === 'ALL'
+        ? t('adminCore.performance.allTerminals')
+        : (options?.terminals.find((term) => term.id === terminalId)?.code ?? terminalId),
+    [terminalId, options?.terminals, t],
+  )
+
+  const filtersSummary = useMemo<FilterSummaryEntry[]>(
+    () => [
+      { label: t('adminCore.performance.filterBranch'), value: activeBranchName },
+      { label: t('adminCore.performance.filterTerminal'), value: activeTerminalName },
+      ...(fromDate ? [{ label: t('adminCore.performance.filterFrom'), value: fromDate }] : []),
+      ...(toDate ? [{ label: t('adminCore.performance.filterTo'), value: toDate }] : []),
+    ],
+    [activeBranchName, activeTerminalName, fromDate, toDate, t],
+  )
+
+  return (
+    <div className="space-y-6">
+      {exportErr && (
+        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive print:hidden">
+          {exportErr}
+        </div>
+      )}
+
+      <Card className="print:hidden">
+        <CardContent className="flex flex-wrap items-end justify-between gap-4 pt-6">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="w-52 space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                {t('adminCore.performance.branchScope')}
+              </span>
+              <Select value={branchId} onValueChange={handleBranchChange}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">
+                    {t('adminCore.performance.allAuthorizedBranches')}
+                  </SelectItem>
+                  {(options?.branches ?? []).map((b) => (
+                    <SelectItem key={b.id} value={b.id}>
+                      {b.code} — {b.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="w-48 space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                {t('adminCore.performance.terminalLabel')}
+              </span>
+              <Select value={terminalId} onValueChange={setTerminalId}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">{t('adminCore.performance.allTerminals')}</SelectItem>
+                  {filteredTerminals.map((term) => (
+                    <SelectItem key={term.id} value={term.id}>
+                      {term.code} — {term.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="w-40"
+            />
+            <Input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="w-40"
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={handleRefresh}>
+              <RefreshCw className={`me-1.5 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+              {t('adminCore.performance.refresh')}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                printWithPageSize(
+                  'A4_LANDSCAPE',
+                  `POS-Employee-Performance-${new Date().toISOString().slice(0, 10)}`,
+                )
+              }
+            >
+              <Printer className="me-1.5 h-4 w-4" /> {t('adminCore.performance.printPdf')}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => exportMutation.mutate()}
+              disabled={exportMutation.isPending}
+            >
+              <Download className="me-1.5 h-4 w-4" /> {t('adminCore.performance.exportCsv')}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <EmployeePerformanceReportSection
+        filterInput={deferredFilterInput}
+        filtersSummary={filtersSummary}
+        reportTitle={t('adminCore.performance.printableTitle')}
+        isAr={isAr}
+      />
     </div>
   )
 }

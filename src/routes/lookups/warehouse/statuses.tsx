@@ -190,13 +190,13 @@ function WarehouseStatusesPage() {
 
         <div className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t("lookups.pages.warehouseStatuses.statusCode", "Status Code")}{" "}
               <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
-              placeholder="e.g. UNDER_MAINTENANCE"
+              placeholder={t("lookups.pages.warehouseStatuses.placeholderCode")}
               value={formData.code}
               onChange={(e) =>
                 setFormData({ ...formData, code: e.target.value.toUpperCase() })
@@ -207,13 +207,13 @@ function WarehouseStatusesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
               {t("lookups.pages.warehouseStatuses.displayName", "Display Name")}{" "}
               <span className="text-rose-500">*</span>
             </label>
             <Input
               type="text"
-              placeholder="e.g. Under Maintenance"
+              placeholder={t("lookups.pages.warehouseStatuses.placeholderName")}
               value={formData.name}
               onChange={(e) =>
                 setFormData({ ...formData, name: e.target.value })
@@ -231,11 +231,11 @@ function WarehouseStatusesPage() {
               onChange={(e) =>
                 setFormData({ ...formData, isActive: e.target.checked })
               }
-              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              className="rounded border-slate-300 text-amber-500 focus:ring-ring"
             />
             <label
               htmlFor="ws-active"
-              className="text-xs text-slate-700 dark:text-slate-300"
+              className="text-xs text-muted-foreground"
             >
               {t(
                 "lookups.pages.warehouseStatuses.activeStatus",

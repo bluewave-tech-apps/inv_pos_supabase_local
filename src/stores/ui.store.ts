@@ -32,7 +32,7 @@ export interface UIState {
 }
 
 export function getSystemTheme(): 'light' | 'dark' {
-  if (typeof window === 'undefined') return 'dark'
+  if (typeof window === 'undefined') return 'light'
   return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
     ? 'dark'
     : 'light'
@@ -46,13 +46,28 @@ export function applyThemeToDocument(theme: ThemeMode): 'light' | 'dark' {
     if (resolved === 'dark') {
       root.classList.add('dark')
       root.setAttribute('data-theme', 'dark')
+      root.style.colorScheme = 'dark'
     } else {
       root.classList.remove('dark')
       root.setAttribute('data-theme', 'light')
+      root.style.colorScheme = 'light'
+    }
+
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]')
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute('content', resolved === 'dark' ? '#000000' : '#f5f5f7')
     }
   }
 
   return resolved
+}
+
+export function applyDensityToDocument(density: LayoutDensity): LayoutDensity {
+  const normalized: LayoutDensity = density === 'compact' ? 'compact' : 'comfortable'
+  if (typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.setAttribute('data-density', normalized)
+  }
+  return normalized
 }
 
 let mediaQueryListenerAttached = false
@@ -61,9 +76,9 @@ export const useUIStore = create<UIState>()(
   devtools(
     persist(
       (set, get) => ({
-        // Theme State
-        theme: 'dark',
-        resolvedTheme: 'dark',
+        // Theme State (SSR-safe default; initializeTheme() applies OS/persisted preference after mount)
+        theme: 'system',
+        resolvedTheme: 'light',
 
         setTheme: (theme: ThemeMode) => {
           const resolved = applyThemeToDocument(theme)
@@ -71,8 +86,9 @@ export const useUIStore = create<UIState>()(
         },
 
         initializeTheme: () => {
-          const currentTheme = get().theme || 'dark'
+          const currentTheme = get().theme || 'system'
           const resolved = applyThemeToDocument(currentTheme)
+          applyDensityToDocument(get().layoutDensity || 'comfortable')
           set({ resolvedTheme: resolved }, false, 'ui/initializeTheme')
 
           if (
@@ -129,15 +145,18 @@ export const useUIStore = create<UIState>()(
         setCommandSearchOpen: (open: boolean) =>
           set({ isCommandSearchOpen: open }, false, 'ui/setCommandSearchOpen'),
 
-        setLayoutDensity: (density: LayoutDensity) =>
-          set({ layoutDensity: density }, false, 'ui/setLayoutDensity'),
+        setLayoutDensity: (density: LayoutDensity) => {
+          const applied = applyDensityToDocument(density)
+          set({ layoutDensity: applied }, false, 'ui/setLayoutDensity')
+        },
 
         setContentWidth: (width: ContentWidth) =>
           set({ contentWidth: width }, false, 'ui/setContentWidth'),
 
         resetLayoutConfig: () => {
-          const defaultTheme: ThemeMode = 'dark'
+          const defaultTheme: ThemeMode = 'system'
           const resolved = applyThemeToDocument(defaultTheme)
+          applyDensityToDocument('comfortable')
           set(
             {
               theme: defaultTheme,
@@ -164,9 +183,12 @@ export const useUIStore = create<UIState>()(
           if (state?.theme) {
             state.resolvedTheme = applyThemeToDocument(state.theme)
           }
+          if (state?.layoutDensity) {
+            applyDensityToDocument(state.layoutDensity)
+          }
         },
       },
     ),
-    { name: 'UIStore' },
+    { name: 'UIStore', enabled: import.meta.env.DEV },
   ),
 )

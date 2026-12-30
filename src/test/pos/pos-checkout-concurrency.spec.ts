@@ -462,7 +462,28 @@ describe('T035: Operational POS Checkout, Server Pricing, Concurrency & Gift Car
       )
     ).rejects.toThrow(/Authoritative price mismatch/i);
 
-    // Authorized override with supervisor approval succeeds & records originalUnitPrice = 100.0000
+    // Authorized override with verified supervisor PosActionApproval succeeds & records originalUnitPrice = 100.0000
+    const approvalRecord = await prisma.posActionApproval.create({
+      data: {
+        companyId,
+        branchId,
+        storeId,
+        posTerminalId: terminalId,
+        posSessionId: BigInt(operatingSessionId),
+        registerSessionId: BigInt(registerSessionId),
+        operationType: 'PRICE_OVERRIDE',
+        referenceEntityType: 'POS_OVERRIDE',
+        referenceEntityId: terminalId,
+        requestedByEmployeeId: cashierId,
+        approverEmployeeId: supervisorId,
+        inventoryItemId: itemPricedId,
+        status: 'APPROVED',
+        reason: 'Display damage courtesy price',
+        decidedAt: new Date(),
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+      },
+    });
+
     const overrideRes = await posSalesService.executeCheckout(
       {
         posTerminalId: terminalId,
@@ -470,6 +491,7 @@ describe('T035: Operational POS Checkout, Server Pricing, Concurrency & Gift Car
         registerSessionId,
         employeeShiftId: shiftId,
         approvedByEmployeeId: supervisorId.toString(),
+        approvalId: approvalRecord.id,
         overrideReason: 'Display damage courtesy price',
         exchangeRate: '1.000000',
         allowPartialPayment: false,

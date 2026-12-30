@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 
 const STATUS_STYLE: Record<string, string> = {
@@ -14,12 +15,13 @@ const STATUS_STYLE: Record<string, string> = {
 }
 
 export function PromotionStatusBadge({ status }: { status: string }) {
+  const { t } = useTranslation('promotions')
   return (
     <Badge
       variant="outline"
       className={STATUS_STYLE[status] ?? 'bg-muted text-muted-foreground'}
     >
-      {status.replace(/_/g, ' ')}
+      {t(`status.${status}`, { defaultValue: status.replace(/_/g, ' ') })}
     </Badge>
   )
 }

@@ -5,9 +5,9 @@
 
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { getTenantContext } from '@/modules/products/api/tenant-context.server'
 import {
   ClosePOSSessionRequestSchema,
+  GetPreviousClosedSessionInputSchema,
   OpenPOSSessionRequestSchema,
   POSCashMovementRequestSchema,
   ReconcilePOSSessionInputSchema,
@@ -25,42 +25,65 @@ import { requireAuthorizedPosContext } from '../utils/pos-request-guard.server'
 // Legacy compatibility Server Functions (used by /pos/sessions & Feature 010)
 // ---------------------------------------------------------------------------
 
+export const getPreviousClosedPOSSessionServerFn = createServerFn({ method: 'GET' })
+  .validator((data: unknown) => GetPreviousClosedSessionInputSchema.parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.session.view',
+      terminalId: data.terminalId,
+    })
+    return posSessionService.getLastClosedSessionForTerminal({
+      companyId: ctx.companyId.toString(),
+      terminalId: data.terminalId,
+    })
+  })
+
 export const openPOSSessionServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => OpenPOSSessionRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext()
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.session.open',
+      terminalId: data.posTerminalId,
+      requireActiveTerminal: true,
+    })
     return posSessionService.openSession(
       {
         ...data,
-        companyId: data.companyId || ctx.companyId.toString(),
+        companyId: ctx.companyId.toString(),
       },
-      ctx.employeeId?.toString()
+      ctx.employeeId.toString()
     )
   })
 
 export const recordPOSCashMovementServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => POSCashMovementRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext()
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.session.cash_movement',
+      posSessionId: data.posSessionId,
+    })
     return posSessionService.recordCashMovement(
       {
         ...data,
-        companyId: data.companyId || ctx.companyId.toString(),
+        companyId: ctx.companyId.toString(),
       },
-      ctx.employeeId?.toString()
+      ctx.employeeId.toString()
     )
   })
 
 export const closePOSSessionServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ClosePOSSessionRequestSchema.parse(data))
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext()
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.session.close',
+      posSessionId: data.posSessionId,
+    })
     return posSessionService.closeSession(
       {
         ...data,
-        companyId: data.companyId || ctx.companyId.toString(),
+        companyId: ctx.companyId.toString(),
       },
-      ctx.employeeId?.toString()
+      ctx.employeeId.toString()
     )
   })
 
@@ -92,9 +115,12 @@ export const listPOSSessionsServerFn = createServerFn({ method: 'GET' })
       .parse(data)
   )
   .handler(async ({ data }) => {
-    const ctx = await getTenantContext()
+    const ctx = await requireAuthorizedPosContext({
+      requiredPermission: 'pos.session.view',
+      terminalId: data?.terminalId,
+    })
     return posSessionService.listSessions({
-      companyId: data?.companyId || ctx.companyId.toString(),
+      companyId: ctx.companyId.toString(),
       terminalId: data?.terminalId,
       status: data?.status,
       limit: data?.limit,

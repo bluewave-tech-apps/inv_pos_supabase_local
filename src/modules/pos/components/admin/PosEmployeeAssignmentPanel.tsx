@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { KeyRound, LockOpen, ShieldAlert, UserMinus, UserPlus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -50,6 +51,8 @@ export function PosEmployeeAssignmentPanel({
   canResetPins = true,
   canUnlockPins = true,
 }: PosEmployeeAssignmentPanelProps) {
+  const { t, i18n } = useTranslation('pos')
+  const isAr = i18n.language.startsWith('ar')
   const queryClient = useQueryClient()
   const [includeInactive, setIncludeInactive] = useState(false)
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('')
@@ -100,7 +103,7 @@ export function PosEmployeeAssignmentPanel({
       }),
     onSuccess: async () => {
       setErrorMessage(null)
-      setSuccessMessage('Employee assigned to terminal.')
+      setSuccessMessage(t('adminCore.employees.assignedSuccess'))
       setSelectedEmployeeId('')
       setIsPrimary(false)
       setValidFrom('')
@@ -110,23 +113,23 @@ export function PosEmployeeAssignmentPanel({
     },
     onError: (err) => {
       setSuccessMessage(null)
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to assign employee.')
+      setErrorMessage(err instanceof Error ? err.message : t('adminCore.employees.assignFailed'))
     },
   })
 
   const revokeMutation = useMutation({
     mutationFn: (assignmentId: string) =>
       revokeTerminalEmployeeServerFn({
-        data: { assignmentId, reason: 'Revoked from POS Terminal Administration' },
+        data: { assignmentId, reason: t('adminCore.employees.revokedReason') },
       }),
     onSuccess: async () => {
       setErrorMessage(null)
-      setSuccessMessage('Assignment revoked; audit history preserved.')
+      setSuccessMessage(t('adminCore.employees.revokedSuccess'))
       await refreshQueries()
     },
     onError: (err) => {
       setSuccessMessage(null)
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to revoke assignment.')
+      setErrorMessage(err instanceof Error ? err.message : t('adminCore.employees.revokeFailed'))
     },
   })
 
@@ -135,14 +138,14 @@ export function PosEmployeeAssignmentPanel({
       setEmployeePinServerFn({ data: { employeeId, pin } }),
     onSuccess: async () => {
       setErrorMessage(null)
-      setSuccessMessage('Operator PIN updated securely.')
+      setSuccessMessage(t('adminCore.employees.pinUpdatedSuccess'))
       setPinModalTarget(null)
       setNewPinValue('')
       await refreshQueries()
     },
     onError: (err) => {
       setSuccessMessage(null)
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to set PIN.')
+      setErrorMessage(err instanceof Error ? err.message : t('adminCore.employees.setPinFailed'))
     },
   })
 
@@ -150,12 +153,12 @@ export function PosEmployeeAssignmentPanel({
     mutationFn: (employeeId: string) => unlockEmployeePinServerFn({ data: { employeeId } }),
     onSuccess: async () => {
       setErrorMessage(null)
-      setSuccessMessage('Operator PIN unlocked.')
+      setSuccessMessage(t('adminCore.employees.pinUnlockedSuccess'))
       await refreshQueries()
     },
     onError: (err) => {
       setSuccessMessage(null)
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to unlock PIN.')
+      setErrorMessage(err instanceof Error ? err.message : t('adminCore.employees.unlockPinFailed'))
     },
   })
 
@@ -177,20 +180,20 @@ export function PosEmployeeAssignmentPanel({
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <UserPlus className="h-4 w-4 text-amber-400" />
-              Assign Operator to {terminalCode} ({terminalName})
+              {t('adminCore.employees.assignHeading', { code: terminalCode, name: terminalName })}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1.5 md:col-span-2">
-                <Label htmlFor="assign-emp-select">Eligible Active Employee</Label>
+                <Label htmlFor="assign-emp-select">{t('adminCore.employees.eligibleEmployeeLabel')}</Label>
                 <select
                   id="assign-emp-select"
                   value={selectedEmployeeId}
                   onChange={(e) => setSelectedEmployeeId(e.target.value)}
                   className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
                 >
-                  <option value="">Select an employee...</option>
+                  <option value="">{t('adminCore.employees.selectEmployeePlaceholder')}</option>
                   {eligibleEmployees.map((emp) => (
                     <option
                       key={emp.employeeId}
@@ -198,15 +201,17 @@ export function PosEmployeeAssignmentPanel({
                       disabled={activeAssignedIds.has(emp.employeeId)}
                     >
                       {emp.fullName} ({emp.employeeNumber}) —{' '}
-                      {emp.jobTitle || emp.branchName || 'Staff'}
-                      {activeAssignedIds.has(emp.employeeId) ? ' [Already Assigned]' : ''}
+                      {emp.jobTitle || emp.branchName || t('adminCore.employees.staffFallback')}
+                      {activeAssignedIds.has(emp.employeeId)
+                        ? ` ${t('adminCore.employees.alreadyAssignedSuffix')}`
+                        : ''}
                     </option>
                   ))}
                 </select>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="assign-valid-from">Valid From (Optional)</Label>
+                <Label htmlFor="assign-valid-from">{t('adminCore.employees.validFromLabel')}</Label>
                 <Input
                   id="assign-valid-from"
                   type="datetime-local"
@@ -216,7 +221,7 @@ export function PosEmployeeAssignmentPanel({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="assign-valid-until">Valid Until (Time-Bounded)</Label>
+                <Label htmlFor="assign-valid-until">{t('adminCore.employees.validUntilLabel')}</Label>
                 <Input
                   id="assign-valid-until"
                   type="datetime-local"
@@ -230,12 +235,12 @@ export function PosEmployeeAssignmentPanel({
               <div className="flex flex-1 items-center gap-4">
                 <div className="flex items-center gap-2">
                   <Switch checked={isPrimary} onCheckedChange={setIsPrimary} />
-                  <Label className="text-xs">Set as Primary Terminal for Operator</Label>
+                  <Label className="text-xs">{t('adminCore.employees.primaryToggleLabel')}</Label>
                 </div>
                 <Input
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Assignment note (optional)..."
+                  placeholder={t('adminCore.employees.notePlaceholder')}
                   className="max-w-sm"
                 />
               </div>
@@ -244,7 +249,9 @@ export function PosEmployeeAssignmentPanel({
                 onClick={() => assignMutation.mutate()}
                 disabled={!selectedEmployeeId || assignMutation.isPending}
               >
-                {assignMutation.isPending ? 'Assigning...' : 'Assign Employee'}
+                {assignMutation.isPending
+                  ? t('adminCore.employees.assigning')
+                  : t('adminCore.employees.assignButton')}
               </Button>
             </div>
           </CardContent>
@@ -254,34 +261,36 @@ export function PosEmployeeAssignmentPanel({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">
-            Terminal Operators ({assignments.length})
+            {t('adminCore.employees.operatorsCount', { count: assignments.length })}
           </CardTitle>
           <div className="flex items-center gap-2">
             <Switch checked={includeInactive} onCheckedChange={setIncludeInactive} />
-            <Label className="text-xs text-muted-foreground">Show revoked history</Label>
+            <Label className="text-xs text-muted-foreground">
+              {t('adminCore.employees.showRevokedHistory')}
+            </Label>
           </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <div className="py-8 text-center text-sm text-muted-foreground">
-              Loading terminal assignments...
+              {t('adminCore.employees.loading')}
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Employee</TableHead>
-                  <TableHead>Assignment</TableHead>
-                  <TableHead>Validity Window</TableHead>
-                  <TableHead>Operator PIN Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>{t('adminCore.employees.colEmployee')}</TableHead>
+                  <TableHead>{t('adminCore.employees.colAssignment')}</TableHead>
+                  <TableHead>{t('adminCore.employees.colValidityWindow')}</TableHead>
+                  <TableHead>{t('adminCore.employees.colPinStatus')}</TableHead>
+                  <TableHead className="text-end">{t('adminCore.employees.colActions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {assignments.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
-                      No operators assigned to this terminal yet.
+                      {t('adminCore.employees.empty')}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -304,11 +313,13 @@ export function PosEmployeeAssignmentPanel({
                         <TableCell>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Badge variant={row.isActive ? 'default' : 'secondary'}>
-                              {row.isActive ? 'ACTIVE' : 'REVOKED'}
+                              {row.isActive
+                                ? t('adminCore.employees.activeBadge')
+                                : t('adminCore.employees.revokedBadge')}
                             </Badge>
                             {row.isPrimary && (
                               <Badge variant="outline" className="border-amber-500/40 text-amber-300">
-                                PRIMARY
+                                {t('adminCore.employees.primaryBadge')}
                               </Badge>
                             )}
                             {row.employeeStatus !== 'ACTIVE' && (
@@ -317,10 +328,15 @@ export function PosEmployeeAssignmentPanel({
                           </div>
                         </TableCell>
                         <TableCell className="text-[11px] text-muted-foreground">
-                          <div>From: {new Date(row.validFrom).toLocaleString()}</div>
                           <div>
-                            Until:{' '}
-                            {row.validUntil ? new Date(row.validUntil).toLocaleString() : 'Indefinite'}
+                            {t('adminCore.employees.fromLabel')}{' '}
+                            {new Date(row.validFrom).toLocaleString(isAr ? 'ar-EG' : 'en-US')}
+                          </div>
+                          <div>
+                            {t('adminCore.employees.untilLabel')}{' '}
+                            {row.validUntil
+                              ? new Date(row.validUntil).toLocaleString(isAr ? 'ar-EG' : 'en-US')
+                              : t('adminCore.employees.indefinite')}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -330,30 +346,34 @@ export function PosEmployeeAssignmentPanel({
                                 {isLocked ? (
                                   <Badge variant="destructive" className="gap-1">
                                     <ShieldAlert className="h-3 w-3" />
-                                    PIN LOCKED
+                                    {t('adminCore.employees.pinLockedBadge')}
                                   </Badge>
                                 ) : (
                                   <Badge
                                     variant="outline"
                                     className="border-emerald-500/40 text-emerald-300"
                                   >
-                                    Configured ({row.pinSummary.pinLength ?? 4}+ digits)
+                                    {t('adminCore.employees.pinConfigured', {
+                                      digits: row.pinSummary.pinLength ?? 4,
+                                    })}
                                   </Badge>
                                 )}
                               </div>
                               {row.pinSummary.failedAttempts > 0 && (
                                 <div className="text-[11px] text-amber-300">
-                                  Failed attempts: {row.pinSummary.failedAttempts}/5
+                                  {t('adminCore.employees.failedAttempts', {
+                                    count: row.pinSummary.failedAttempts,
+                                  })}
                                 </div>
                               )}
                             </div>
                           ) : (
                             <Badge variant="outline" className="text-muted-foreground">
-                              Not Configured
+                              {t('adminCore.employees.notConfigured')}
                             </Badge>
                           )}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end">
                           <div className="flex justify-end gap-1.5">
                             {canResetPins && row.isActive && (
                               <Button
@@ -365,8 +385,10 @@ export function PosEmployeeAssignmentPanel({
                                   setNewPinValue('')
                                 }}
                               >
-                                <KeyRound className="mr-1 h-3.5 w-3.5" />
-                                {row.pinSummary.isConfigured ? 'Reset PIN' : 'Set PIN'}
+                                <KeyRound className="me-1 h-3.5 w-3.5" />
+                                {row.pinSummary.isConfigured
+                                  ? t('adminCore.employees.resetPin')
+                                  : t('adminCore.employees.setPin')}
                               </Button>
                             )}
                             {canUnlockPins && isLocked && (
@@ -377,8 +399,8 @@ export function PosEmployeeAssignmentPanel({
                                 onClick={() => unlockMutation.mutate(row.employeeId)}
                                 disabled={unlockMutation.isPending}
                               >
-                                <LockOpen className="mr-1 h-3.5 w-3.5" />
-                                Unlock
+                                <LockOpen className="me-1 h-3.5 w-3.5" />
+                                {t('adminCore.employees.unlock')}
                               </Button>
                             )}
                             {canManageAssignments && row.isActive && (
@@ -389,8 +411,8 @@ export function PosEmployeeAssignmentPanel({
                                 onClick={() => revokeMutation.mutate(row.id)}
                                 disabled={revokeMutation.isPending}
                               >
-                                <UserMinus className="mr-1 h-3.5 w-3.5" />
-                                Revoke
+                                <UserMinus className="me-1 h-3.5 w-3.5" />
+                                {t('adminCore.employees.revoke')}
                               </Button>
                             )}
                           </div>
@@ -414,16 +436,18 @@ export function PosEmployeeAssignmentPanel({
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>
-              {pinModalTarget?.pinSummary.isConfigured ? 'Reset Operator PIN' : 'Set Operator PIN'}
+              {pinModalTarget?.pinSummary.isConfigured
+                ? t('adminCore.employees.modalResetPinTitle')
+                : t('adminCore.employees.modalSetPinTitle')}
             </DialogTitle>
             <DialogDescription>
-              Assign a non-trivial 4–12 digit numeric PIN for{' '}
-              {pinModalTarget?.employeeName ?? pinModalTarget?.employeeId}. Sequences like 1234 or
-              1111 are blocked.
+              {t('adminCore.employees.modalPinDesc', {
+                name: pinModalTarget?.employeeName ?? pinModalTarget?.employeeId ?? '',
+              })}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
-            <Label htmlFor="admin-set-pin">New Numeric PIN</Label>
+            <Label htmlFor="admin-set-pin">{t('adminCore.employees.newNumericPinLabel')}</Label>
             <Input
               id="admin-set-pin"
               type="password"
@@ -431,12 +455,12 @@ export function PosEmployeeAssignmentPanel({
               maxLength={12}
               value={newPinValue}
               onChange={(e) => setNewPinValue(e.target.value.replace(/\D/g, '').slice(0, 12))}
-              placeholder="e.g. 4829"
+              placeholder={t('adminCore.employees.pinPlaceholder')}
             />
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setPinModalTarget(null)}>
-              Cancel
+              {t('adminCore.employees.cancel')}
             </Button>
             <Button
               type="button"
@@ -450,7 +474,9 @@ export function PosEmployeeAssignmentPanel({
                 }
               }}
             >
-              {setPinMutation.isPending ? 'Saving...' : 'Save PIN'}
+              {setPinMutation.isPending
+                ? t('adminCore.employees.saving')
+                : t('adminCore.employees.savePin')}
             </Button>
           </DialogFooter>
         </DialogContent>

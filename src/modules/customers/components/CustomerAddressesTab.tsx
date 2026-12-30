@@ -71,7 +71,7 @@ export function CustomerAddressesTab({ customerId }: { customerId: string }) {
               setDialogOpen(true);
             }}
           >
-            <Plus className="h-4 w-4 mr-1" />
+            <Plus className="h-4 w-4 me-1" aria-hidden="true" />
             Add Address
           </Button>
         </PermissionGate>
@@ -145,7 +145,7 @@ export function CustomerAddressesTab({ customerId }: { customerId: string }) {
                           defaultMutation.mutate({ addressId: addr.id, defaultType: 'BILLING' })
                         }
                       >
-                        <Star className="h-3 w-3 mr-1" /> Billing
+                        <Star className="h-3 w-3 me-1" aria-hidden="true" /> Billing
                       </Button>
                     )}
                     {!addr.isDefaultShipping && (
@@ -157,19 +157,19 @@ export function CustomerAddressesTab({ customerId }: { customerId: string }) {
                           defaultMutation.mutate({ addressId: addr.id, defaultType: 'SHIPPING' })
                         }
                       >
-                        <Star className="h-3 w-3 mr-1" /> Shipping
+                        <Star className="h-3 w-3 me-1" aria-hidden="true" /> Shipping
                       </Button>
                     )}
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-7 text-xs ml-auto"
+                      className="h-7 text-xs ms-auto"
                       onClick={() => {
                         setEditing(addr);
                         setDialogOpen(true);
                       }}
                     >
-                      <Pencil className="h-3 w-3 mr-1" /> Edit
+                      <Pencil className="h-3 w-3 me-1" aria-hidden="true" /> Edit
                     </Button>
                     <Button
                       size="sm"
@@ -177,7 +177,7 @@ export function CustomerAddressesTab({ customerId }: { customerId: string }) {
                       className="h-7 text-xs text-destructive"
                       onClick={() => archiveMutation.mutate(addr.id)}
                     >
-                      <Archive className="h-3 w-3 mr-1" /> Archive
+                      <Archive className="h-3 w-3 me-1" aria-hidden="true" /> Archive
                     </Button>
                   </div>
                 </PermissionGate>

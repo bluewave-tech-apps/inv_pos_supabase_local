@@ -16,16 +16,27 @@ const ReportTypeEnum = z.enum([
 ])
 
 export const getPromotionDashboardKpisServerFn = createServerFn({ method: 'GET' })
-  .validator(z.object({ companyId: z.string().default('1') }))
+  .validator(z.object({ companyId: z.string().optional().default('1') }))
   .handler(async ({ data }) => {
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['promotions.dashboard.view', 'promotions.reports.view'],
+    })
     const { promotionReportsService } = await import('../services/promotion-reports.service')
-    return serializeBigInts(await promotionReportsService.getDashboardKpis(data))
+    return serializeBigInts(
+      await promotionReportsService.getDashboardKpis({
+        ...data,
+        companyId: ctx.companyId.toString(),
+      })
+    )
   })
 
 export const getPromotionReportServerFn = createServerFn({ method: 'GET' })
   .validator(
     z.object({
-      companyId: z.string().default('1'),
+      companyId: z.string().optional().default('1'),
       reportType: ReportTypeEnum,
       fromDate: z.string().optional(),
       toDate: z.string().optional(),
@@ -34,21 +45,43 @@ export const getPromotionReportServerFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data }) => {
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['promotions.reports.view', 'promotions.report.view'],
+    })
     const { promotionReportsService } = await import('../services/promotion-reports.service')
-    return serializeBigInts(await promotionReportsService.runReport(data))
+    return serializeBigInts(
+      await promotionReportsService.runReport({
+        ...data,
+        companyId: ctx.companyId.toString(),
+      })
+    )
   })
 
 export const getPromotionPerformanceServerFn = createServerFn({ method: 'GET' })
-  .validator(z.object({ companyId: z.string().default('1'), promotionId: z.string().min(1) }))
+  .validator(z.object({ companyId: z.string().optional().default('1'), promotionId: z.string().min(1) }))
   .handler(async ({ data }) => {
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['promotions.reports.view', 'promotions.promotion.view'],
+    })
     const { promotionReportsService } = await import('../services/promotion-reports.service')
-    return serializeBigInts(await promotionReportsService.getPromotionPerformance(data))
+    return serializeBigInts(
+      await promotionReportsService.getPromotionPerformance({
+        ...data,
+        companyId: ctx.companyId.toString(),
+      })
+    )
   })
 
 export const listPromotionAuditLogsServerFn = createServerFn({ method: 'GET' })
   .validator(
     z.object({
-      companyId: z.string().default('1'),
+      companyId: z.string().optional().default('1'),
       promotionId: z.string().optional(),
       entityType: z.string().optional(),
       action: z.string().optional(),
@@ -59,9 +92,18 @@ export const listPromotionAuditLogsServerFn = createServerFn({ method: 'GET' })
     })
   )
   .handler(async ({ data }) => {
-    const { authorizePromotionOperation } = await import('../services/promotion-auth.service')
+    const { requireAuthenticatedContext } = await import(
+      '@/modules/auth/services/request-guard.server'
+    )
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['promotions.audit.view', 'promotions.audit_log.view'],
+    })
     const { promotionAuditService } = await import('../services/promotion-audit.service')
-    await authorizePromotionOperation({ permission: 'promotions.audit.view' })
-    return serializeBigInts(await promotionAuditService.listAuditLogs(data))
+    return serializeBigInts(
+      await promotionAuditService.listAuditLogs({
+        ...data,
+        companyId: ctx.companyId.toString(),
+      })
+    )
   })
 

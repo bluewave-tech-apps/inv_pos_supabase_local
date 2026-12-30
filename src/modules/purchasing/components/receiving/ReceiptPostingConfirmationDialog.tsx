@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -37,6 +38,7 @@ interface ReceiptPostingConfirmationDialogProps {
 export const ReceiptPostingConfirmationDialog: React.FC<
   ReceiptPostingConfirmationDialogProps
 > = ({ isOpen, onClose, receipt, onConfirm, isPosting = false }) => {
+  const { t } = useTranslation('purchasing');
   const [idempotencyKey] = useState<string>(
     () => `idemp-post-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
   );
@@ -73,12 +75,10 @@ export const ReceiptPostingConfirmationDialog: React.FC<
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             <Lock className="h-5 w-5 text-emerald-600" />
-            Confirm Inventory Ledger Posting
+            {t('receipts.postDialogTitle')}
           </DialogTitle>
           <DialogDescription>
-            Posting this Goods Receipt will execute an ACID transaction via the Central Stock
-            Posting Engine, creating immutable perpetual ledger records and updating live stock
-            balances.
+            {t('receipts.postDialogDesc')}
           </DialogDescription>
         </DialogHeader>
 
@@ -86,22 +86,21 @@ export const ReceiptPostingConfirmationDialog: React.FC<
         <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-md text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
           <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
           <div>
-            <span className="font-semibold">Write-Once Immutability:</span> Posted receipts cannot
-            be edited or deleted. Corrections must be handled through a formal Goods Receipt
-            Reversal document.
+            <span className="font-semibold">{t('receipts.immutabilityLabel')}</span>{' '}
+            {t('receipts.immutabilityDesc')}
           </div>
         </div>
 
         {/* Ledger Movement Preview */}
         <div className="space-y-3 py-2">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-            <Database className="h-3.5 w-3.5" /> Perpetual Ledger Movement Preview
+            <Database className="h-3.5 w-3.5" /> {t('receipts.ledgerPreviewTitle')}
           </h4>
 
           <div className="space-y-2 text-sm bg-muted/40 p-3 rounded-lg border">
             <div className="flex justify-between items-center pb-2 border-b">
               <span className="text-xs text-muted-foreground flex items-center gap-1">
-                <Warehouse className="h-3.5 w-3.5" /> Destination Warehouse:
+                <Warehouse className="h-3.5 w-3.5" /> {t('receipts.destinationWarehouseLabel')}
               </span>
               <span className="font-semibold text-foreground">{receipt.warehouseName}</span>
             </div>
@@ -114,12 +113,12 @@ export const ReceiptPostingConfirmationDialog: React.FC<
                     variant="outline"
                     className="bg-emerald-500/10 text-emerald-600 border-emerald-300 text-xs"
                   >
-                    + AVAILABLE
+                    {t('receipts.bucketAvailableBadge')}
                   </Badge>
-                  <span className="text-xs text-muted-foreground">Prime Stock</span>
+                  <span className="text-xs text-muted-foreground">{t('receipts.bucketPrimeStock')}</span>
                 </div>
                 <span className="font-mono font-bold text-emerald-600">
-                  +{totalAccepted.toFixed(4)} units
+                  +{totalAccepted.toFixed(4)} {t('common.units')}
                 </span>
               </div>
 
@@ -131,12 +130,12 @@ export const ReceiptPostingConfirmationDialog: React.FC<
                       variant="outline"
                       className="bg-amber-500/10 text-amber-600 border-amber-300 text-xs"
                     >
-                      + DAMAGED
+                      {t('receipts.bucketDamagedBadge')}
                     </Badge>
-                    <span className="text-xs text-muted-foreground">In-Warehouse Quarantine/Salvage</span>
+                    <span className="text-xs text-muted-foreground">{t('receipts.bucketDamagedSalvage')}</span>
                   </div>
                   <span className="font-mono font-bold text-amber-600">
-                    +{totalDamagedStock.toFixed(4)} units
+                    +{totalDamagedStock.toFixed(4)} {t('common.units')}
                   </span>
                 </div>
               )}
@@ -149,12 +148,12 @@ export const ReceiptPostingConfirmationDialog: React.FC<
                       variant="outline"
                       className="bg-purple-500/10 text-purple-600 border-purple-300 text-xs"
                     >
-                      + QUARANTINE
+                      {t('receipts.bucketQuarantineBadge')}
                     </Badge>
-                    <span className="text-xs text-muted-foreground">Pending Lab / QA</span>
+                    <span className="text-xs text-muted-foreground">{t('receipts.bucketPendingLab')}</span>
                   </div>
                   <span className="font-mono font-bold text-purple-600">
-                    +{totalQuarantine.toFixed(4)} units
+                    +{totalQuarantine.toFixed(4)} {t('common.units')}
                   </span>
                 </div>
               )}
@@ -163,9 +162,9 @@ export const ReceiptPostingConfirmationDialog: React.FC<
               {totalRejectedScrap > 0 && (
                 <div className="flex justify-between items-center pt-1 border-t text-muted-foreground">
                   <span className="text-xs flex items-center gap-1">
-                    <Boxes className="h-3 w-3" /> Excluded (Scrap / Return to Vendor):
+                    <Boxes className="h-3 w-3" /> {t('receipts.excludedScrapLabel')}
                   </span>
-                  <span className="font-mono text-xs">{totalRejectedScrap.toFixed(4)} units</span>
+                  <span className="font-mono text-xs">{totalRejectedScrap.toFixed(4)} {t('common.units')}</span>
                 </div>
               )}
             </div>
@@ -174,7 +173,7 @@ export const ReceiptPostingConfirmationDialog: React.FC<
 
         <DialogFooter className="gap-2 sm:gap-0">
           <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={isPosting}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             type="button"
@@ -184,7 +183,7 @@ export const ReceiptPostingConfirmationDialog: React.FC<
             className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
           >
             <CheckCircle2 className="h-4 w-4" />
-            {isPosting ? 'Posting to Perpetual Ledger...' : 'Confirm & Post to Inventory'}
+            {isPosting ? t('receipts.postingButton') : t('receipts.confirmPostButton')}
           </Button>
         </DialogFooter>
       </DialogContent>

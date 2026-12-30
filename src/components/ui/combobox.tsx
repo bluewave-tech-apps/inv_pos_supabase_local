@@ -83,65 +83,62 @@ export function Combobox({
   return (
     <div className={cn('relative w-full', className)}>
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            id={id}
-            type="button"
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            disabled={disabled}
-            className={cn(
-              'w-full justify-between font-normal text-left h-9 px-3 text-sm bg-background border',
-              error
-                ? 'border-destructive focus:ring-destructive'
-                : 'border-input hover:border-slate-400 dark:hover:border-slate-600',
-              !selectedOption && 'text-muted-foreground',
-              triggerClassName,
-            )}
-          >
-            <span className="truncate flex-1 pr-2">
-              {selectedOption ? (
-                <span className="inline-flex items-center gap-1.5 truncate">
-                  <span className="truncate text-foreground font-medium">
-                    {selectedOption.label}
-                  </span>
-                  {selectedOption.badge && (
-                    <span className="shrink-0 px-1.5 py-0.2 bg-primary/10 text-primary dark:bg-primary/20 text-[10px] font-semibold rounded">
-                      {selectedOption.badge}
+        <div className="relative w-full">
+          <PopoverTrigger asChild>
+            <Button
+              id={id}
+              type="button"
+              variant="outline"
+              role="combobox"
+              aria-expanded={open}
+              aria-invalid={error || undefined}
+              disabled={disabled}
+              className={cn(
+                'w-full justify-between font-normal text-start h-(--control-h) px-3 text-base sm:text-sm rounded-[8px] bg-card border',
+                allowClear && selectedOption && !disabled ? 'pe-14' : 'pe-9',
+                error
+                  ? 'border-destructive focus-visible:ring-destructive'
+                  : 'border-input hover:border-border-strong',
+                !selectedOption && 'text-muted-foreground',
+                triggerClassName,
+              )}
+            >
+              <span className="truncate flex-1 pe-2">
+                {selectedOption ? (
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <span className="truncate text-foreground font-medium">
+                      {selectedOption.label}
                     </span>
-                  )}
-                </span>
-              ) : (
-                placeholder
-              )}
-            </span>
+                    {selectedOption.badge && (
+                      <span className="shrink-0 px-1.5 py-0.5 bg-accent text-accent-foreground text-[10px] font-semibold rounded-full">
+                        {selectedOption.badge}
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  placeholder
+                )}
+              </span>
 
-            <div className="flex items-center gap-1 shrink-0 text-muted-foreground">
-              {allowClear && selectedOption && !disabled && (
-                <span
-                  role="button"
-                  tabIndex={0}
-                  onClick={handleClear}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      onChange('')
-                    }
-                  }}
-                  className="p-0.5 rounded-sm hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
-                  title="Clear selection"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </span>
-              )}
-              <ChevronsUpDown className="h-4 w-4 opacity-50" />
-            </div>
-          </Button>
-        </PopoverTrigger>
+              <ChevronsUpDown className="h-4 w-4 opacity-50 shrink-0" aria-hidden="true" />
+            </Button>
+          </PopoverTrigger>
+
+          {allowClear && selectedOption && !disabled && (
+            <button
+              type="button"
+              onClick={handleClear}
+              aria-label={clearLabel}
+              title={clearLabel}
+              className="absolute end-8 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
 
         <PopoverContent
-          className="w-[--radix-popover-trigger-width] min-w-[280px] p-0 shadow-lg border-slate-200 dark:border-[#222d42]"
+          className="w-(--radix-popover-trigger-width) min-w-[min(280px,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] p-0 border-border"
           align="start"
         >
           <Command
@@ -164,9 +161,10 @@ export function Combobox({
                     className="text-muted-foreground italic text-xs py-2"
                   >
                     <Check
+                      aria-hidden="true"
                       className={cn(
-                        'mr-2 h-4 w-4 shrink-0',
-                        !value ? 'opacity-100 text-primary' : 'opacity-0',
+                        'me-2 h-4 w-4 shrink-0',
+                        !value ? 'opacity-100 text-primary-text' : 'opacity-0',
                       )}
                     />
                     <span>{clearLabel}</span>
@@ -194,14 +192,14 @@ export function Combobox({
                         <Check
                           className={cn(
                             'h-4 w-4 shrink-0',
-                            isSelected ? 'opacity-100 text-primary font-bold' : 'opacity-0',
+                            isSelected ? 'opacity-100 text-primary-text font-bold' : 'opacity-0',
                           )}
                         />
                         <div className="flex flex-col min-w-0 flex-1">
                           <span
                             className={cn(
                               'truncate',
-                              isSelected ? 'font-semibold text-foreground' : 'text-slate-800 dark:text-slate-200',
+                              isSelected ? 'font-semibold text-foreground' : 'text-popover-foreground',
                             )}
                           >
                             {option.label}
@@ -215,7 +213,7 @@ export function Combobox({
                       </div>
 
                       {option.badge && (
-                        <span className="ml-2 shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                        <span className="ms-2 shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-secondary text-secondary-foreground border border-border">
                           {option.badge}
                         </span>
                       )}
@@ -228,7 +226,7 @@ export function Combobox({
             {footerAction && (
               <>
                 <CommandSeparator />
-                <div className="p-1 bg-slate-50/50 dark:bg-[#0c1017]/50">
+                <div className="p-1 bg-surface-subtle">
                   <Button
                     type="button"
                     variant="ghost"
@@ -237,7 +235,7 @@ export function Combobox({
                       setOpen(false)
                       footerAction.onClick()
                     }}
-                    className="w-full justify-start gap-2 h-8 text-xs text-primary hover:text-primary hover:bg-primary/10"
+                    className="w-full justify-start gap-2 h-8 text-xs text-primary-text hover:text-primary-text hover:bg-accent"
                   >
                     {footerAction.icon}
                     {footerAction.label}

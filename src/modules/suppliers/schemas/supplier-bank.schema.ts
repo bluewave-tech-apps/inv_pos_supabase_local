@@ -4,7 +4,7 @@
  * @module modules/suppliers/schemas/supplier-bank.schema
  */
 
-import { z } from 'zod';
+import { z } from 'zod'
 
 export const CreateSupplierBankAccountSchema = z.object({
   supplierId: z.string().min(1, 'Supplier ID is required'),
@@ -16,14 +16,13 @@ export const CreateSupplierBankAccountSchema = z.object({
   branchCode: z.string().max(50).nullish(),
   currencyId: z.string().nullish(),
   isPrimary: z.boolean().default(false),
-});
+})
 
 export const VerifySupplierBankAccountSchema = z.object({
   bankAccountId: z.string().min(1, 'Bank account ID is required'),
   decision: z.enum(['VERIFIED', 'REJECTED']),
   rejectionReason: z.string().max(255).optional(),
-});
+})
 
-export type CreateSupplierBankAccountInput = z.infer<typeof CreateSupplierBankAccountSchema>;
-export type VerifySupplierBankAccountInput = z.infer<typeof VerifySupplierBankAccountSchema>;
-
+export type CreateSupplierBankAccountInput = z.infer<typeof CreateSupplierBankAccountSchema>
+export type VerifySupplierBankAccountInput = z.infer<typeof VerifySupplierBankAccountSchema>

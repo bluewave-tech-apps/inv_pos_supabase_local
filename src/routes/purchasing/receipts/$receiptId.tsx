@@ -7,6 +7,8 @@
 import React, { useState } from 'react';
 import { createFileRoute, Link, useParams } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleDateTime } from '@/lib/i18n/format';
 import {
   ArrowLeft,
   Truck,
@@ -70,6 +72,7 @@ export const Route = createFileRoute('/purchasing/receipts/$receiptId')({
 });
 
 function PurchaseReceiptDetailsPage() {
+  const { t, i18n } = useTranslation('purchasing');
   const { receiptId } = useParams({ from: '/purchasing/receipts/$receiptId' });
   const queryClient = useQueryClient();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -132,7 +135,7 @@ function PurchaseReceiptDetailsPage() {
       queryClient.invalidateQueries({ queryKey: ['receipt-inspections', receiptId] });
     },
     onError: (err: unknown) => {
-      setErrorMessage(err instanceof Error ? err.message : 'Inspection recording failed.');
+      setErrorMessage(err instanceof Error ? err.message : t('receipts.errInspectFailed'));
     },
   });
 
@@ -154,7 +157,7 @@ function PurchaseReceiptDetailsPage() {
       queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
     },
     onError: (err: unknown) => {
-      setErrorMessage(err instanceof Error ? err.message : 'Receipt posting failed.');
+      setErrorMessage(err instanceof Error ? err.message : t('receipts.errPostFailed'));
     },
   });
 
@@ -171,7 +174,7 @@ function PurchaseReceiptDetailsPage() {
       queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
     },
     onError: (err: unknown) => {
-      setErrorMessage(err instanceof Error ? err.message : 'Reversal failed.');
+      setErrorMessage(err instanceof Error ? err.message : t('receipts.errReversalFailed'));
     },
   });
 
@@ -196,14 +199,14 @@ function PurchaseReceiptDetailsPage() {
       }
     },
     onError: (err: unknown) => {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to switch warehouse.');
+      setErrorMessage(err instanceof Error ? err.message : t('receipts.errSwitchWarehouseFailed'));
     },
   });
 
   if (isLoading) {
     return (
       <div className="container mx-auto p-6 max-w-7xl">
-        <div className="p-12 text-center text-muted-foreground">Loading receipt details...</div>
+        <div className="p-12 text-center text-muted-foreground">{t('receipts.loadingDetails')}</div>
       </div>
     );
   }
@@ -211,7 +214,7 @@ function PurchaseReceiptDetailsPage() {
   if (!receipt) {
     return (
       <div className="container mx-auto p-6 max-w-7xl">
-        <div className="p-12 text-center text-muted-foreground">Goods Receipt not found.</div>
+        <div className="p-12 text-center text-muted-foreground">{t('receipts.notFound')}</div>
       </div>
     );
   }
@@ -244,23 +247,23 @@ function PurchaseReceiptDetailsPage() {
       case 'DRAFT':
         return (
           <Badge variant="outline" className="bg-slate-500/10 text-slate-600 border-slate-300 gap-1">
-            <Clock className="h-3 w-3" /> Draft
+            <Clock className="h-3 w-3" /> {t('status.DRAFT')}
           </Badge>
         );
       case 'POSTED':
         return (
           <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-300 gap-1">
-            <CheckCircle2 className="h-3 w-3" /> Posted
+            <CheckCircle2 className="h-3 w-3" /> {t('status.POSTED')}
           </Badge>
         );
       case 'REVERSED':
         return (
           <Badge variant="outline" className="bg-purple-500/10 text-purple-600 border-purple-300 gap-1">
-            <RotateCcw className="h-3 w-3" /> Reversed
+            <RotateCcw className="h-3 w-3" /> {t('status.REVERSED')}
           </Badge>
         );
       default:
-        return <Badge variant="secondary">{status}</Badge>;
+        return <Badge variant="secondary">{t(`status.${status}`, { defaultValue: status })}</Badge>;
     }
   };
 
@@ -271,7 +274,7 @@ function PurchaseReceiptDetailsPage() {
         <div className="flex items-center gap-3">
           <Link to="/purchasing/receipts">
             <Button variant="ghost" size="icon" className="h-9 w-9">
-              <ArrowLeft className="h-5 w-5" />
+              <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
             </Button>
           </Link>
           <div>
@@ -288,12 +291,17 @@ function PurchaseReceiptDetailsPage() {
                     : 'bg-muted text-muted-foreground'
                 }
               >
-                QA: {receipt.inspectionStatus}
+                {t('receipts.qaBadge', {
+                  status: t(`status.${receipt.inspectionStatus}`, {
+                    defaultValue: receipt.inspectionStatus,
+                  }),
+                })}
               </Badge>
             </div>
             <p className="text-sm text-muted-foreground">
-              Goods Receipt Note (GRN) • Received on{' '}
-              {new Date(receipt.receivedDate).toLocaleDateString()}
+              {t('receipts.grnSubtitle', {
+                date: formatLocaleDate(receipt.receivedDate, i18n.language),
+              })}
             </p>
           </div>
         </div>
@@ -308,15 +316,15 @@ function PurchaseReceiptDetailsPage() {
               }
               title={
                 receipt.isVirtualTransitWarehouse
-                  ? 'Switch from Virtual Transit Warehouse to a physical warehouse before posting'
+                  ? t('receipts.postDisabledTransit')
                   : missingInventoryLines.length > 0
-                  ? 'Associate or create Inventory Items for all lines before posting'
+                  ? t('receipts.postDisabledMissingInv')
                   : undefined
               }
               onClick={() => setIsPostingModalOpen(true)}
             >
               <Lock className="h-4 w-4" />
-              Post to Inventory
+              {t('receipts.postToInventory')}
             </Button>
           )}
 
@@ -324,7 +332,7 @@ function PurchaseReceiptDetailsPage() {
             <div className="flex items-center gap-2">
               <Badge variant="secondary" className="gap-1.5 py-1 px-3">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                Ledger Tx #{receipt.inventoryTransactionId?.slice(0, 8)}
+                {t('receipts.ledgerTxBadge', { id: receipt.inventoryTransactionId?.slice(0, 8) })}
               </Badge>
               <Button
                 variant="outline"
@@ -333,7 +341,7 @@ function PurchaseReceiptDetailsPage() {
                 onClick={() => setIsReversalModalOpen(true)}
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Initiate Reversal
+                {t('receipts.initiateReversal')}
               </Button>
             </div>
           )}
@@ -352,7 +360,7 @@ function PurchaseReceiptDetailsPage() {
           branchId={receipt.branchId}
           branchName={receipt.branchName}
           currentWarehouseName={receipt.warehouseName}
-          entityLabel="Goods Receipt"
+          entityLabel="RECEIPT"
           onReassignWarehouse={async (newWhId) => {
             await reassignWarehouseMutation.mutateAsync(newWhId);
           }}
@@ -366,13 +374,10 @@ function PurchaseReceiptDetailsPage() {
             <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 mt-0.5" />
             <div>
               <p className="font-semibold">
-                {missingInventoryLines.length}{' '}
-                {missingInventoryLines.length === 1 ? 'line is' : 'lines are'} missing an Inventory
-                Item association
+                {t('receipts.missingInvBannerTitle', { count: missingInventoryLines.length })}
               </p>
               <p className="text-xs opacity-90">
-                Posting to inventory is blocked until every line is associated with an Inventory
-                Item. Link an existing item or create one below.
+                {t('receipts.missingInvDetailDesc')}
               </p>
             </div>
           </div>
@@ -384,7 +389,7 @@ function PurchaseReceiptDetailsPage() {
             onClick={() => openAssociateModalForLine(missingInventoryLines[0])}
           >
             <PackagePlus className="h-4 w-4 text-amber-600" />
-            Fix Line #{missingInventoryLines[0].lineNumber}
+            {t('receipts.fixLineBtn', { lineNumber: missingInventoryLines[0].lineNumber })}
           </Button>
         </div>
       )}
@@ -394,34 +399,34 @@ function PurchaseReceiptDetailsPage() {
         <Card className="shadow-sm">
           <CardContent className="pt-4 space-y-1">
             <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <Users className="h-3.5 w-3.5" /> Supplier
+              <Users className="h-3.5 w-3.5" /> {t('receipts.cardSupplier')}
             </span>
             <div className="font-semibold text-foreground truncate">{receipt.supplierName}</div>
-            <div className="text-xs text-muted-foreground">Code: {receipt.supplierCode}</div>
+            <div className="text-xs text-muted-foreground">{t('receipts.codeMeta', { code: receipt.supplierCode })}</div>
           </CardContent>
         </Card>
 
         <Card className="shadow-sm">
           <CardContent className="pt-4 space-y-1">
             <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <WarehouseIcon className="h-3.5 w-3.5" /> Destination Warehouse
+              <WarehouseIcon className="h-3.5 w-3.5" /> {t('receipts.cardDestinationWarehouse')}
             </span>
             <div className="font-semibold text-foreground truncate flex items-center gap-1.5">
               <span className="truncate">{receipt.warehouseName}</span>
               {receipt.isVirtualTransitWarehouse && (
                 <Badge variant="destructive" className="text-[10px] py-0 px-1.5 shrink-0">
-                  Virtual Transit
+                  {t('orders.virtualTransit')}
                 </Badge>
               )}
             </div>
-            <div className="text-xs text-muted-foreground">Branch: {receipt.branchName}</div>
+            <div className="text-xs text-muted-foreground">{t('receipts.branchMeta', { name: receipt.branchName })}</div>
           </CardContent>
         </Card>
 
         <Card className="shadow-sm">
           <CardContent className="pt-4 space-y-1">
             <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <FileText className="h-3.5 w-3.5" /> Purchase Order
+              <FileText className="h-3.5 w-3.5" /> {t('receipts.cardPurchaseOrder')}
             </span>
             <div className="font-mono font-semibold text-primary">
               <Link
@@ -433,7 +438,7 @@ function PurchaseReceiptDetailsPage() {
               </Link>
             </div>
             {receipt.deliveryNoteNumber && (
-              <div className="text-xs text-muted-foreground">Waybill: {receipt.deliveryNoteNumber}</div>
+              <div className="text-xs text-muted-foreground">{t('receipts.waybillMeta', { num: receipt.deliveryNoteNumber })}</div>
             )}
           </CardContent>
         </Card>
@@ -441,13 +446,15 @@ function PurchaseReceiptDetailsPage() {
         <Card className="shadow-sm">
           <CardContent className="pt-4 space-y-1">
             <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <Database className="h-3.5 w-3.5" /> Receipt Status
+              <Database className="h-3.5 w-3.5" /> {t('receipts.cardReceiptStatus')}
             </span>
-            <div className="font-semibold text-foreground">{receipt.status}</div>
+            <div className="font-semibold text-foreground">
+              {t(`status.${receipt.status}`, { defaultValue: receipt.status })}
+            </div>
             <div className="text-xs text-muted-foreground">
               {receipt.postedAt
-                ? `Posted on ${new Date(receipt.postedAt).toLocaleString()}`
-                : 'Awaiting posting'}
+                ? t('receipts.postedOn', { date: formatLocaleDateTime(receipt.postedAt, i18n.language) })
+                : t('receipts.awaitingPosting')}
             </div>
           </CardContent>
         </Card>
@@ -457,9 +464,9 @@ function PurchaseReceiptDetailsPage() {
       <Card className="shadow-sm">
         <CardHeader className="pb-3 flex flex-row items-center justify-between">
           <div>
-            <CardTitle className="text-base font-semibold">Receipt Line Items ({receipt.lines.length})</CardTitle>
+            <CardTitle className="text-base font-semibold">{t('receipts.receiptLinesTitle', { count: receipt.lines.length })}</CardTitle>
             <p className="text-xs text-muted-foreground">
-              Review received quantities, UOM conversion snapshots, and QA classifications
+              {t('receipts.receiptLinesSubtitle')}
             </p>
           </div>
         </CardHeader>
@@ -469,15 +476,15 @@ function PurchaseReceiptDetailsPage() {
               <TableHeader>
                 <TableRow className="bg-muted/50">
                   <TableHead className="w-12 text-center">#</TableHead>
-                  <TableHead className="min-w-[180px]">Product / Item</TableHead>
-                  <TableHead className="w-32 text-center">UOM / Factor</TableHead>
-                  <TableHead className="w-28 text-right">Received</TableHead>
-                  <TableHead className="w-28 text-right">Base Qty</TableHead>
-                  <TableHead className="w-24 text-right text-emerald-600">Accepted</TableHead>
-                  <TableHead className="w-24 text-right text-amber-600">Damaged</TableHead>
-                  <TableHead className="w-24 text-right text-purple-600">Quarantine</TableHead>
-                  <TableHead className="w-24 text-right text-red-600">Rejected</TableHead>
-                  <TableHead className="w-28 text-center">QA Action</TableHead>
+                  <TableHead className="min-w-[180px]">{t('receipts.colProductItem')}</TableHead>
+                  <TableHead className="w-32 text-center">{t('receipts.colUomFactor')}</TableHead>
+                  <TableHead className="w-28 text-end">{t('receipts.colReceived')}</TableHead>
+                  <TableHead className="w-28 text-end">{t('receipts.colBaseQty')}</TableHead>
+                  <TableHead className="w-24 text-end text-emerald-600">{t('receipts.colAccepted')}</TableHead>
+                  <TableHead className="w-24 text-end text-amber-600">{t('receipts.colDamaged')}</TableHead>
+                  <TableHead className="w-24 text-end text-purple-600">{t('receipts.colQuarantine')}</TableHead>
+                  <TableHead className="w-24 text-end text-red-600">{t('receipts.colRejected')}</TableHead>
+                  <TableHead className="w-28 text-center">{t('receipts.colQaAction')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -489,7 +496,7 @@ function PurchaseReceiptDetailsPage() {
                     <TableCell>
                       <div className="font-semibold text-foreground">{line.productName}</div>
                       <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
-                        <span className="font-mono">SKU: {line.sku}</span>
+                        <span className="font-mono">{t('common.sku')}: {line.sku}</span>
                         {line.inventoryItemId ? (
                           <Badge
                             variant="outline"
@@ -505,7 +512,7 @@ function PurchaseReceiptDetailsPage() {
                               className="bg-amber-500/10 text-amber-600 border-amber-500/40 text-[10px] py-0 px-1.5 gap-1"
                             >
                               <AlertTriangle className="h-2.5 w-2.5" />
-                              Missing Inventory Item
+                              {t('receipts.missingInventoryItem')}
                             </Badge>
                             {isDraft && (
                               <Button
@@ -516,7 +523,7 @@ function PurchaseReceiptDetailsPage() {
                                 onClick={() => openAssociateModalForLine(line)}
                               >
                                 <PackagePlus className="h-2.5 w-2.5" />
-                                Associate / Add Item
+                                {t('receipts.associateAddItem')}
                               </Button>
                             )}
                           </div>
@@ -529,22 +536,22 @@ function PurchaseReceiptDetailsPage() {
                         (×{Number(line.conversionFactorSnapshot).toFixed(2)})
                       </div>
                     </TableCell>
-                    <TableCell className="text-right font-mono font-medium">
+                    <TableCell className="text-end font-mono font-medium">
                       {Number(line.receivedQuantity).toFixed(4)}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-bold">
+                    <TableCell className="text-end font-mono font-bold">
                       {Number(line.receivedBaseQuantity).toFixed(4)}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-emerald-600">
+                    <TableCell className="text-end font-mono text-emerald-600">
                       {Number(line.acceptedBaseQuantity).toFixed(4)}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-amber-600">
+                    <TableCell className="text-end font-mono text-amber-600">
                       {Number(line.damagedStockBaseQuantity).toFixed(4)}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-purple-600">
+                    <TableCell className="text-end font-mono text-purple-600">
                       {Number(line.quarantineBaseQuantity).toFixed(4)}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-red-600">
+                    <TableCell className="text-end font-mono text-red-600">
                       {(
                         Number(line.damagedRejectedBaseQuantity) + Number(line.rejectedBaseQuantity)
                       ).toFixed(4)}
@@ -570,11 +577,11 @@ function PurchaseReceiptDetailsPage() {
                           }
                         >
                           <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
-                          Classify QA
+                          {t('receipts.classifyQa')}
                         </Button>
                       ) : (
                         <Badge variant="outline" className="text-xs">
-                          {line.inspectionStatus}
+                          {t(`status.${line.inspectionStatus}`, { defaultValue: line.inspectionStatus })}
                         </Badge>
                       )}
                     </TableCell>
@@ -592,7 +599,7 @@ function PurchaseReceiptDetailsPage() {
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <History className="h-4 w-4 text-primary" />
-              Inspection Audit Trail ({inspectionHistory.length})
+              {t('receipts.inspectionTrailTitle', { count: inspectionHistory.length })}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -606,7 +613,7 @@ function PurchaseReceiptDetailsPage() {
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-foreground">{ins.productName}</span>
                       <Badge variant="outline" className="text-xs">
-                        {ins.status}
+                        {t(`status.${ins.status}`, { defaultValue: ins.status })}
                       </Badge>
                       {ins.reasonCode && (
                         <span className="text-xs text-muted-foreground font-mono">
@@ -619,9 +626,9 @@ function PurchaseReceiptDetailsPage() {
                     )}
                   </div>
 
-                  <div className="text-right text-xs text-muted-foreground">
-                    <div>Inspector: {ins.inspectorName}</div>
-                    <div>{new Date(ins.createdAt).toLocaleString()}</div>
+                  <div className="text-end text-xs text-muted-foreground">
+                    <div>{t('receipts.inspectorMeta', { name: ins.inspectorName })}</div>
+                    <div>{formatLocaleDateTime(ins.createdAt, i18n.language)}</div>
                   </div>
                 </div>
               ))}
@@ -636,7 +643,7 @@ function PurchaseReceiptDetailsPage() {
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-semibold text-destructive flex items-center gap-2">
               <RotateCcw className="h-4 w-4" />
-              Compensating Goods Reversal Documents ({reversalsHistory.length})
+              {t('receipts.reversalsLogTitle', { count: reversalsHistory.length })}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -651,21 +658,32 @@ function PurchaseReceiptDetailsPage() {
                       <span className="font-mono font-bold text-foreground">
                         {rev.reversalNumber}
                       </span>
-                      <span className="text-xs text-muted-foreground">• Date: {rev.reversalDate}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {t('receipts.reversalDateMeta', {
+                          date: formatLocaleDate(rev.reversalDate, i18n.language),
+                        })}
+                      </span>
                     </div>
                     <p className="text-xs text-muted-foreground italic">"{rev.reversalReason}"</p>
                     <div className="flex items-center gap-2 text-xs">
                       {rev.lines.map((l: any, idx: number) => (
                         <span key={idx} className="font-medium text-destructive">
-                          {l.productName}: -{l.reversedBaseQuantity} Base Units
+                          {t('receipts.reversedLineQty', {
+                            productName: l.productName,
+                            qty: l.reversedBaseQuantity,
+                          })}
                         </span>
                       ))}
                     </div>
                   </div>
 
-                  <div className="text-right text-xs text-muted-foreground">
-                    <div>Reversed By: {rev.reversedByName || 'Authorized User'}</div>
-                    <div>{new Date(rev.createdAt).toLocaleString()}</div>
+                  <div className="text-end text-xs text-muted-foreground">
+                    <div>
+                      {t('receipts.reversedByMeta', {
+                        name: rev.reversedByName || t('common.authorizedUser'),
+                      })}
+                    </div>
+                    <div>{formatLocaleDateTime(rev.createdAt, i18n.language)}</div>
                   </div>
                 </div>
               ))}

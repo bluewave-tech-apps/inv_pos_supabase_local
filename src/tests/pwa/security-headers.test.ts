@@ -30,6 +30,14 @@ describe('PWA Security & Cache Headers', () => {
     expect(headers.get('Cache-Control')).toBe('public, max-age=3600')
   })
 
+  it('allows Google Maps & Places origins in CSP and enables geolocation for self', () => {
+    const csp = defaultSecurityHeaders['Content-Security-Policy']
+    expect(csp).toContain('https://maps.googleapis.com')
+    expect(csp).toContain('https://places.googleapis.com')
+    expect(csp).toContain("worker-src 'self' blob:")
+    expect(defaultSecurityHeaders['Permissions-Policy']).toContain('geolocation=(self)')
+  })
+
   it('sets immutable 1-year cache for hashed /assets/* bundles', () => {
     const headers = new Headers()
     applyPwaCacheHeaders('/assets/main-AbC12345.js', headers)

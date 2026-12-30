@@ -8,7 +8,10 @@ import React, { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { AssignmentsManager } from '@/modules/pricing/components/AssignmentsManager'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
-import { listPriceListsServerFn } from '@/modules/pricing/api/price-lists.api'
+import {
+  getPricingBootstrapServerFn,
+  listPriceListsServerFn,
+} from '@/modules/pricing/api/price-lists.api'
 import {
   listAssignmentsServerFn,
   createAssignmentServerFn,
@@ -34,17 +37,23 @@ function PriceListAssignmentsRouteComponent() {
 }
 
 function PriceListAssignmentsContent() {
-  const [companyId] = useState('1')
+  const [companyId, setCompanyId] = useState('')
   const [assignments, setAssignments] = useState<PriceListAssignmentDTO[]>([])
   const [priceLists, setPriceLists] = useState<PriceListDTO[]>([])
   const [isLoading, setIsLoading] = useState(true)
 
-  const loadData = async () => {
+  const loadData = async (resolvedCompanyId?: string) => {
     setIsLoading(true)
     try {
+      let cid = resolvedCompanyId || companyId
+      if (!cid) {
+        const boot = await getPricingBootstrapServerFn()
+        cid = boot.companyId
+        setCompanyId(cid)
+      }
       const [aList, plList] = await Promise.all([
-        listAssignmentsServerFn({ data: { companyId } }),
-        listPriceListsServerFn({ data: { companyId } }),
+        listAssignmentsServerFn({ data: { companyId: cid } }),
+        listPriceListsServerFn({ data: { companyId: cid, status: 'ACTIVE', pageSize: 100 } }),
       ])
       setAssignments(aList)
       setPriceLists(plList.items)

@@ -7,6 +7,7 @@
 import React, { useState, useEffect } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery, useMutation } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { ChevronLeft, Settings, ShieldAlert, CheckCircle2, Save, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card'
@@ -38,6 +39,7 @@ function PricingSettingsPage() {
 }
 
 function PricingSettingsContent() {
+  const { t } = useTranslation('pricing')
   const { data: currentSettings, isLoading, refetch } = useQuery({
     queryKey: ['pricing-settings'],
     queryFn: () => getPricingSettingsServerFn(),
@@ -91,7 +93,7 @@ function PricingSettingsContent() {
       setTimeout(() => setSavedSuccess(false), 3000)
     },
     onError: (err: any) => {
-      setErrorMsg(err?.message || 'Failed to update pricing settings.')
+      setErrorMsg(err?.message || t('routes.settings.errSave'))
     },
   })
 
@@ -110,12 +112,12 @@ function PricingSettingsContent() {
           to="/products/price-lists"
           className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-1"
         >
-          <ChevronLeft className="h-3.5 w-3.5" /> Back to Price Lists
+          <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" /> {t('routes.settings.backToLists')}
         </Link>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Settings className="h-5 w-5 text-primary" />
-            <h1 className="text-xl font-bold tracking-tight">Pricing Engine Configuration</h1>
+            <h1 className="text-xl font-bold tracking-tight">{t('routes.settings.title')}</h1>
           </div>
           <PermissionGate permission="products.pricing.settings.manage">
             <Button
@@ -125,19 +127,19 @@ function PricingSettingsContent() {
               className="gap-1.5 h-8 text-xs"
             >
               <Save className="h-3.5 w-3.5" />
-              {saveMutation.isPending ? 'Saving...' : 'Save Settings'}
+              {saveMutation.isPending ? t('common.saving') : t('routes.settings.saveBtn')}
             </Button>
           </PermissionGate>
         </div>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Configure centralized fallback policies, cashier override rules, and POS synchronization.
+          {t('routes.settings.subtitle')}
         </p>
       </div>
 
       {savedSuccess && (
         <div className="p-3 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 text-emerald-800 dark:text-emerald-200 rounded-lg text-xs flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          Settings successfully updated and engine cache invalidated.
+          {t('routes.settings.savedBanner')}
         </div>
       )}
 
@@ -152,20 +154,19 @@ function PricingSettingsContent() {
         {/* Fallbacks & Resolution Card */}
         <Card className="shadow-sm">
           <CardHeader className="pb-3 border-b">
-            <CardTitle className="text-sm">Resolution Fallbacks & Missing Price Policy</CardTitle>
+            <CardTitle className="text-sm">{t('routes.settings.fallbackCardTitle')}</CardTitle>
             <CardDescription className="text-xs">
-              Determine how the engine behaves when prices are missing for a variant or scope.
+              {t('routes.settings.fallbackCardDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-4 space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <div className="font-semibold text-foreground">
-                  Fallback Variant Price to Base Product
+                  {t('routes.settings.variantFallbackLabel')}
                 </div>
                 <div className="text-muted-foreground text-[11px]">
-                  When a product variant lacks an explicit price, automatically resolve the base
-                  product price.
+                  {t('routes.settings.variantFallbackDesc')}
                 </div>
               </div>
               <input
@@ -177,9 +178,9 @@ function PricingSettingsContent() {
             </div>
 
             <div className="pt-2 border-t">
-              <Label className="text-xs font-semibold">Missing Price Policy</Label>
+              <Label className="text-xs font-semibold">{t('routes.settings.missingPriceLabel')}</Label>
               <p className="text-[11px] text-muted-foreground mb-2">
-                Action taken when neither variant nor product has an active price.
+                {t('routes.settings.missingPriceDesc')}
               </p>
               <Select
                 value={formState.missingPriceBehavior}
@@ -191,11 +192,11 @@ function PricingSettingsContent() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="BLOCK_SALE">Block Sale (Throw UNRESOLVED Error)</SelectItem>
+                  <SelectItem value="BLOCK_SALE">{t('routes.settings.missingBlockSale')}</SelectItem>
                   <SelectItem value="FALLBACK_TO_DEFAULT">
-                    Fallback to Company Default Price List
+                    {t('routes.settings.missingFallbackDefault')}
                   </SelectItem>
-                  <SelectItem value="ALLOW_ZERO_PRICE">Allow $0.00 Unit Price</SelectItem>
+                  <SelectItem value="ALLOW_ZERO_PRICE">{t('routes.settings.missingAllowZero')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -205,17 +206,17 @@ function PricingSettingsContent() {
         {/* Commercial Rules Card */}
         <Card className="shadow-sm">
           <CardHeader className="pb-3 border-b">
-            <CardTitle className="text-sm">Pricing Logic & Governance</CardTitle>
+            <CardTitle className="text-sm">{t('routes.settings.governanceCardTitle')}</CardTitle>
             <CardDescription className="text-xs">
-              Enable advanced pricing features and override authorizations.
+              {t('routes.settings.governanceCardDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-4 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="font-semibold text-foreground">Customer Group Pricing</div>
+                <div className="font-semibold text-foreground">{t('routes.settings.customerGroupPricingLabel')}</div>
                 <div className="text-muted-foreground text-[11px]">
-                  Evaluate customer group price list assignments (Rank 600) when resolving prices.
+                  {t('routes.settings.customerGroupPricingDesc')}
                 </div>
               </div>
               <input
@@ -228,9 +229,9 @@ function PricingSettingsContent() {
 
             <div className="flex items-center justify-between pt-2 border-t">
               <div>
-                <div className="font-semibold text-foreground">Volume Quantity Tiers</div>
+                <div className="font-semibold text-foreground">{t('routes.settings.quantityTiersLabel')}</div>
                 <div className="text-muted-foreground text-[11px]">
-                  Apply volume discount tier breaks dynamically as transaction quantity increases.
+                  {t('routes.settings.quantityTiersDesc')}
                 </div>
               </div>
               <input
@@ -244,11 +245,10 @@ function PricingSettingsContent() {
             <div className="flex items-center justify-between pt-2 border-t">
               <div>
                 <div className="font-semibold text-foreground">
-                  Require Customer-Change Confirmation in POS
+                  {t('routes.settings.customerChangeConfirmLabel')}
                 </div>
                 <div className="text-muted-foreground text-[11px]">
-                  Prompt cashier with itemized price comparison dialog before recalculating cart on
-                  customer change.
+                  {t('routes.settings.customerChangeConfirmDesc')}
                 </div>
               </div>
               <input
@@ -261,9 +261,9 @@ function PricingSettingsContent() {
 
             <div className="flex items-center justify-between pt-2 border-t">
               <div>
-                <div className="font-semibold text-foreground">Allow Cashier Price Overrides</div>
+                <div className="font-semibold text-foreground">{t('routes.settings.allowOverrideLabel')}</div>
                 <div className="text-muted-foreground text-[11px]">
-                  Permit manual price edits at POS register subject to supervisor thresholds.
+                  {t('routes.settings.allowOverrideDesc')}
                 </div>
               </div>
               <input
@@ -276,9 +276,9 @@ function PricingSettingsContent() {
 
             <div className="flex items-center justify-between pt-2 border-t">
               <div>
-                <div className="font-semibold text-foreground">Require Price Override Reason</div>
+                <div className="font-semibold text-foreground">{t('routes.settings.requireOverrideReasonLabel')}</div>
                 <div className="text-muted-foreground text-[11px]">
-                  Mandate an audited reason code and note for every manual price override.
+                  {t('routes.settings.requireOverrideReasonDesc')}
                 </div>
               </div>
               <input
@@ -294,17 +294,17 @@ function PricingSettingsContent() {
         {/* Offline Cache Card */}
         <Card className="shadow-sm">
           <CardHeader className="pb-3 border-b">
-            <CardTitle className="text-sm">POS Offline Pricing Cache</CardTitle>
+            <CardTitle className="text-sm">{t('routes.settings.offlineCardTitle')}</CardTitle>
             <CardDescription className="text-xs">
-              Control local client caching of active price lists for offline resilience.
+              {t('routes.settings.offlineCardDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-4 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="font-semibold text-foreground">Enable Offline Pricing Cache</div>
+                <div className="font-semibold text-foreground">{t('routes.settings.enableOfflineLabel')}</div>
                 <div className="text-muted-foreground text-[11px]">
-                  Sync active price list items into browser client storage.
+                  {t('routes.settings.enableOfflineDesc')}
                 </div>
               </div>
               <input
@@ -318,10 +318,10 @@ function PricingSettingsContent() {
             <div className="pt-2 border-t flex items-center justify-between">
               <div>
                 <Label htmlFor="ttl-hours" className="text-xs font-semibold">
-                  Offline Cache TTL (Hours)
+                  {t('routes.settings.offlineTtlLabel')}
                 </Label>
                 <div className="text-[11px] text-muted-foreground">
-                  Duration before cached offline prices expire and require online synchronization.
+                  {t('routes.settings.offlineTtlDesc')}
                 </div>
               </div>
               <Input

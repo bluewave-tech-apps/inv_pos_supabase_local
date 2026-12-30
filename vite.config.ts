@@ -59,6 +59,56 @@ function refreshDotenvIntoProcessEnv(rootDir: string, mode: string) {
 function refreshDotenvOnRestartPlugin(): Plugin {
   let rootDir = process.cwd()
   let activeMode = 'development'
+  let bankingKeyMissingWarned = false
+  let supabaseAdminKeyMissingWarned = false
+
+  const checkBankingEncryptionKeyEnv = () => {
+    const configured = Boolean(
+      process.env.BANKING_ENCRYPTION_KEY?.trim() ||
+      process.env.ENCRYPTION_KEY?.trim(),
+    )
+
+    if (!configured) {
+      console.warn(
+        '[env] Warning: BANKING_ENCRYPTION_KEY (or ENCRYPTION_KEY) is not set. Supplier banking encryption/unmasking will fail closed until configured in .env (generate via: node -e "console.log(require(\'node:crypto\').randomBytes(32).toString(\'hex\'))").',
+      )
+      bankingKeyMissingWarned = true
+    } else if (bankingKeyMissingWarned) {
+      console.info(
+        '[env] BANKING_ENCRYPTION_KEY detected; supplier banking encryption is now active.',
+      )
+      bankingKeyMissingWarned = false
+    }
+  }
+
+  const checkSupabaseAdminKeyEnv = () => {
+    const configured = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+    const hasLegacyViteSecret = Boolean(
+      process.env.VITE_SUPABASE_SECRET_KEY?.trim(),
+    )
+
+    if (!configured) {
+      const legacyHint = hasLegacyViteSecret
+        ? ' Detected legacy VITE_SUPABASE_SECRET_KEY — rename it to SUPABASE_SERVICE_ROLE_KEY in .env (never use VITE_ prefix for service secrets).'
+        : ''
+      console.warn(
+        `[env] Warning: SUPABASE_SERVICE_ROLE_KEY is not set. Admin auth/storage operations (including first-login password change) will fail until configured in .env.${legacyHint}`,
+      )
+      supabaseAdminKeyMissingWarned = true
+    } else {
+      if (supabaseAdminKeyMissingWarned) {
+        console.info(
+          '[env] SUPABASE_SERVICE_ROLE_KEY detected; Supabase Admin client is now active.',
+        )
+        supabaseAdminKeyMissingWarned = false
+      }
+      if (hasLegacyViteSecret) {
+        console.warn(
+          '[env] Warning: Legacy VITE_SUPABASE_SECRET_KEY is still present in environment. Remove it from .env so service secrets never carry a VITE_ prefix.',
+        )
+      }
+    }
+  }
 
   return {
     name: 'refresh-dotenv-on-restart',
@@ -67,11 +117,15 @@ function refreshDotenvOnRestartPlugin(): Plugin {
       rootDir = config.root ? path.resolve(config.root) : process.cwd()
       activeMode = env.mode || 'development'
       refreshDotenvIntoProcessEnv(rootDir, activeMode)
+      checkBankingEncryptionKeyEnv()
+      checkSupabaseAdminKeyEnv()
     },
     configureServer(server) {
       const handleEnvChange = (changedFile: string) => {
         if (path.basename(changedFile).startsWith('.env')) {
           refreshDotenvIntoProcessEnv(rootDir, activeMode)
+          checkBankingEncryptionKeyEnv()
+          checkSupabaseAdminKeyEnv()
         }
       }
       server.watcher.on('change', handleEnvChange)
@@ -89,7 +143,14 @@ export default defineConfig({
     tanstackStart({
       importProtection: {
         client: {
-          files: [],
+          files: [
+            '**/lib/db/prisma*',
+            '**/lib/supabase/server*',
+            '**/lib/supabase/admin*',
+            '**/modules/auth/services/request-guard.server*',
+            '**/modules/suppliers/utils/banking-crypto*',
+            '**/lib/security/integration-crypto*',
+          ],
         },
       },
     }),

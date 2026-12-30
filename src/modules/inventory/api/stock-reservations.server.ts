@@ -20,12 +20,13 @@ const reservationService = new StockReservationsService();
 export const createStockReservationServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => CreateReservationRequestSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await reservationService.createReservation(
       {
         ...data,
@@ -38,32 +39,36 @@ export const createStockReservationServerFn = createServerFn({ method: 'POST' })
 export const fulfillStockReservationServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => FulfillReservationRequestSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await reservationService.fulfillReservation(data, ctx.employeeId?.toString());
   });
 
 export const releaseStockReservationServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => ReleaseReservationRequestSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
-    const ctx = await getTenantContext();
     return await reservationService.releaseReservation(data, ctx.employeeId?.toString());
   });
 
 export const expireOverdueReservationsServerFn = createServerFn({ method: 'POST' })
   .handler(async () => {
+    const ctx = await getTenantContext();
     await authorizeOperation({
       requiredPermission: 'inventory.stock.view',
-      throwOnDenied: false,
+      employeeId: ctx.employeeId?.toString(),
+      throwOnDenied: true,
     });
 
     return await reservationService.expireOverdueReservations();

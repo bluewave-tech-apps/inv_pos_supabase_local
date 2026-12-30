@@ -1,6 +1,151 @@
 {
   "title": "Returns & Exchanges (RMA)",
   "subtitle": "Customer returns governance, condition grading, restocking fees, and store credit issuance",
+  "seo": {
+    "indexTitle": "Sales Returns & Inspections | Enterprise POS & Inventory",
+    "indexDesc": "Track returned customer items, multi-condition stock dispositions, and credit notes.",
+    "newTitle": "Create Sales Return | Enterprise POS & Inventory",
+    "newDesc": "Select a posted invoice, inspect returned items, and route stock dispositions.",
+    "exchangesTitle": "Product Exchanges | Enterprise POS & Inventory",
+    "exchangesDesc": "Review linked sales return and replacement invoice pairs with differential settlements."
+  },
+  "pages": {
+    "list": {
+      "heading": "Sales Returns & Merchandise Inspections",
+      "subheading": "Track returned customer items, multi-condition stock dispositions, and credit notes.",
+      "exchangesBtn": "Product Exchanges",
+      "refreshBtn": "Refresh",
+      "newReturnBtn": "New Sales Return",
+      "searchPlaceholder": "Search by return number or original invoice number...",
+      "colReturnNumber": "Return #",
+      "colOriginalInvoice": "Original Invoice",
+      "colCustomer": "Customer",
+      "colDate": "Date",
+      "colStatus": "Status",
+      "colDispositions": "Dispositions",
+      "colTotalRefund": "Total Refund",
+      "loading": "Loading sales returns...",
+      "empty": "No sales returns recorded yet."
+    },
+    "new": {
+      "backBtn": "Back",
+      "heading": "Create Sales Return & Inspection",
+      "subheading": "Select a posted invoice, inspect returned items, and route to sellable or damaged/quarantine stock.",
+      "searchPlaceholder": "Search original invoice number...",
+      "noInvoices": "No Posted Invoices Found",
+      "submitError": "Failed to submit sales return. Please check your quantities and try again.",
+      "submitSuccess": "Sales return created and posted successfully."
+    },
+    "exchanges": {
+      "heading": "Product Exchanges",
+      "subheading": "Linked sales return & replacement invoice pairs with differential settlements",
+      "refreshBtn": "Refresh",
+      "colReturnNumber": "Return #",
+      "colReplacementInvoice": "Replacement Invoice #",
+      "colCustomer": "Customer",
+      "colReturnCredit": "Return Credit",
+      "colReplacementTotal": "Replacement Total",
+      "colNetDifference": "Net Difference",
+      "colSettlement": "Settlement",
+      "loading": "Loading product exchanges...",
+      "empty": "No product exchanges recorded yet.",
+      "loadError": "Failed to load product exchanges. Please try again."
+    }
+  },
+  "conditions": {
+    "GOOD": "Good / Unopened",
+    "DAMAGED": "Damaged",
+    "DEFECTIVE": "Defective",
+    "QUARANTINE": "Quarantine",
+    "EXPIRED": "Expired",
+    "MISSING_PARTS": "Missing Parts"
+  },
+  "dispositions": {
+    "RESTOCK_SELLABLE": "Restock Sellable (AVAILABLE)",
+    "RESTOCK_DAMAGED": "Route to Damaged Stock (DAMAGED)",
+    "MOVE_TO_QUARANTINE": "Move to Quarantine (QUARANTINED)",
+    "RETURN_TO_SUPPLIER": "Block for Supplier Return (BLOCKED)",
+    "WRITE_OFF_PENDING": "Write-Off Pending",
+    "SCRAP_AFTER_APPROVAL": "Scrap After Approval"
+  },
+  "stockStatuses": {
+    "AVAILABLE": "Available",
+    "DAMAGED": "Damaged",
+    "QUARANTINED": "Quarantined",
+    "BLOCKED": "Blocked"
+  },
+  "refundModes": {
+    "STORE_CREDIT": "Issue Customer Store Credit Note",
+    "CASH_REFUND": "Cash Refund",
+    "BANK_REFUND": "Bank Transfer Refund",
+    "REPLACE_EXCHANGE": "Apply to Product Exchange"
+  },
+  "settlementDirections": {
+    "COLLECT_FROM_CUSTOMER": "Collect from Customer",
+    "REFUND_TO_CUSTOMER": "Refund to Customer",
+    "EVEN_EXCHANGE": "Even Exchange"
+  },
+  "wizard": {
+    "title": "Return Merchandise Inspection — Invoice {{invoiceNumber}}",
+    "customerBadge": "Customer: {{customerName}}",
+    "freeGift": "FREE GIFT",
+    "soldMeta": "{{sku}} • Sold: {{sold}} | Returnable:",
+    "returnQtyLabel": "Return Qty (max {{max}})",
+    "conditionLabel": "Condition *",
+    "dispositionLabel": "Warehouse Disposition *",
+    "reasonLabel": "Reason / Notes",
+    "reasonPlaceholder": "Inspection notes...",
+    "settlementModeLabel": "Settlement Mode:",
+    "posting": "Posting Return...",
+    "submit": "Inspect & Post Sales Return",
+    "qtyExceedsError": "Return quantity cannot exceed returnable balance ({{max}})."
+  },
+  "exchangeModal": {
+    "title": "Product Exchange ({{returnNumber}})",
+    "close": "Close",
+    "replacementItems": "Replacement Items",
+    "addItem": "Add Item",
+    "itemIdLabel": "Item ID",
+    "warehouseIdLabel": "Warehouse ID",
+    "uomIdLabel": "UOM ID",
+    "qtyLabel": "Qty",
+    "unitPriceLabel": "Unit Price",
+    "removeItem": "Remove item",
+    "returnCredit": "Return Credit",
+    "replacementTotal": "Replacement Total",
+    "netDifference": "Net Difference",
+    "collectDiff": "Collect {{amount}}",
+    "refundDiff": "Refund {{amount}}",
+    "evenExchange": "Even Exchange ({{amount}})",
+    "surplusMethodLabel": "Surplus Payment Method",
+    "cash": "Cash",
+    "card": "Card",
+    "excessCreditLabel": "Excess Credit Settlement Method",
+    "issueStoreCredit": "Issue Store Credit",
+    "cashRefund": "Cash Refund",
+    "cancel": "Cancel",
+    "processing": "Processing Exchange...",
+    "complete": "Complete Exchange",
+    "submitError": "Failed to complete product exchange. Please verify item details."
+  },
+  "inspectionDrawer": {
+    "title": "Return Item Valuation Inspection",
+    "description": "Audit and verify valuation protection against Invoice #{{invoiceNumber}}.",
+    "skuLabel": "SKU: {{sku}}",
+    "qtyBadge": "Qty: {{qty}}",
+    "snapshotTitle": "Valuation Snapshot Protection",
+    "originalPriceLabel": "Original Purchase Price",
+    "currentPriceLabel": "Current Active Price",
+    "policyTitle": "Historical Snapshot Policy Enforced",
+    "varianceHigher": "Active price is {{diff}} higher than the purchased price. Customer refund credit is strictly calculated at {{orig}} to protect commercial margins.",
+    "varianceLower": "Active price is {{diff}} lower than the purchased price. Customer refund credit is strictly calculated at {{orig}} to honor the original purchase price.",
+    "refundBaseRate": "Refund Base Rate:",
+    "perUnit": "{{price}} / unit",
+    "returnedQuantity": "Returned Quantity:",
+    "totalRefundCredit": "Total Refund Credit:",
+    "close": "Close",
+    "confirm": "Confirm Valuation"
+  },
   "rma": {
     "title": "Customer Returns Directory",
     "createRma": "New Return Request (RMA)",
@@ -36,6 +181,9 @@
     "INSPECTING": "Under Technical Inspection",
     "APPROVED": "Approved & Restocked",
     "REJECTED": "Rejected / Denied",
-    "SETTLED": "Settled & Refunded"
+    "SETTLED": "Settled & Refunded",
+    "DRAFT": "Draft",
+    "POSTED": "Posted",
+    "CANCELLED": "Cancelled"
   }
 }

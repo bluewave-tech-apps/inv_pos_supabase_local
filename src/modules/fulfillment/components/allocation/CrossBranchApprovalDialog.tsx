@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -37,12 +38,13 @@ export const CrossBranchApprovalDialog: React.FC<CrossBranchApprovalDialogProps>
   onClose,
   onApprove,
 }) => {
+  const { t } = useTranslation('fulfillment');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const handleApprove = async () => {
     if (reason.trim().length < 5) {
-      setError('A justification reason of at least 5 characters is required.');
+      setError(t('components.crossBranchDialog.reasonMinError'));
       return;
     }
     setError(null);
@@ -55,24 +57,26 @@ export const CrossBranchApprovalDialog: React.FC<CrossBranchApprovalDialogProps>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-amber-600">
             <AlertTriangle className="h-5 w-5" />
-            Cross-Branch Approval Required
+            {t('components.crossBranchDialog.title')}
           </DialogTitle>
           <DialogDescription>
-            Fulfillment <strong>#{fulfillmentNumber}</strong> originates from branch{' '}
-            <strong>{sourceBranchName || 'Source Branch'}</strong> but requires stock from{' '}
-            <strong>{targetWarehouseName || 'Target Warehouse'}</strong> under a different branch
-            jurisdiction.
+            {t('components.crossBranchDialog.description', {
+              fulfillmentNumber,
+              sourceBranch: sourceBranchName || t('components.crossBranchDialog.defaultSourceBranch'),
+              targetWarehouse:
+                targetWarehouseName || t('components.crossBranchDialog.defaultTargetWarehouse'),
+            })}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3 py-2">
           <div className="space-y-1.5">
             <Label htmlFor="approval-reason">
-              Authorization Justification <span className="text-destructive">*</span>
+              {t('components.crossBranchDialog.reasonLabel')} <span className="text-destructive">*</span>
             </Label>
             <Textarea
               id="approval-reason"
-              placeholder="e.g. Local stock shortage, authorized by regional director..."
+              placeholder={t('components.crossBranchDialog.reasonPlaceholder')}
               rows={3}
               value={reason}
               onChange={(e) => {
@@ -86,10 +90,12 @@ export const CrossBranchApprovalDialog: React.FC<CrossBranchApprovalDialogProps>
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button onClick={handleApprove} disabled={isSubmitting || reason.trim().length < 5}>
-            {isSubmitting ? 'Approving...' : 'Authorize Cross-Branch'}
+            {isSubmitting
+              ? t('components.crossBranchDialog.submitting')
+              : t('components.crossBranchDialog.authorizeBtn')}
           </Button>
         </DialogFooter>
       </DialogContent>

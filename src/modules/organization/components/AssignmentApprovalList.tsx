@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   CheckCircle,
   XCircle,
@@ -32,6 +33,8 @@ export const AssignmentApprovalList: React.FC<AssignmentApprovalListProps> = ({
   onReview,
   isLoading = false,
 }) => {
+  const { t, i18n } = useTranslation('stores')
+  const isAr = i18n.language?.startsWith('ar')
   const [selectedForReject, setSelectedForReject] = useState<StoreWarehouseAssignmentDTO | null>(
     null
   )
@@ -49,9 +52,14 @@ export const AssignmentApprovalList: React.FC<AssignmentApprovalListProps> = ({
         assignmentId: assignment.id,
         action: 'APPROVE',
       })
-      setSuccessMessage(`Approved assignment for ${assignment.storeName || 'Store'} to ${assignment.warehouseName}`)
+      setSuccessMessage(
+        t('approvalsUi.approvedSuccess', {
+          store: assignment.storeName || t('approvalsUi.storeFallback'),
+          warehouse: assignment.warehouseName,
+        })
+      )
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to approve assignment')
+      setErrorMessage(err.message || t('approvalsUi.approveFailed'))
     } finally {
       setIsSubmitting(false)
     }
@@ -61,7 +69,7 @@ export const AssignmentApprovalList: React.FC<AssignmentApprovalListProps> = ({
     e.preventDefault()
     if (!selectedForReject) return
     if (!rejectionReason.trim()) {
-      setErrorMessage('Please provide a formal business reason for rejection')
+      setErrorMessage(t('approvalsUi.rejectReasonRequired'))
       return
     }
 
@@ -75,12 +83,15 @@ export const AssignmentApprovalList: React.FC<AssignmentApprovalListProps> = ({
         rejectionReason: rejectionReason.trim(),
       })
       setSuccessMessage(
-        `Rejected assignment for ${selectedForReject.storeName || 'Store'} to ${selectedForReject.warehouseName}`
+        t('approvalsUi.rejectedSuccess', {
+          store: selectedForReject.storeName || t('approvalsUi.storeFallback'),
+          warehouse: selectedForReject.warehouseName,
+        })
       )
       setSelectedForReject(null)
       setRejectionReason('')
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to reject assignment')
+      setErrorMessage(err.message || t('approvalsUi.rejectFailed'))
     } finally {
       setIsSubmitting(false)
     }
@@ -89,7 +100,7 @@ export const AssignmentApprovalList: React.FC<AssignmentApprovalListProps> = ({
   if (isLoading) {
     return (
       <div className="p-8 text-center text-sm text-zinc-500">
-        Loading pending approval requests...
+        {t('approvalsUi.loading')}
       </div>
     )
   }
@@ -114,24 +125,24 @@ export const AssignmentApprovalList: React.FC<AssignmentApprovalListProps> = ({
         <div className="p-12 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl bg-zinc-50/50 dark:bg-zinc-900/50">
           <Clock className="h-8 w-8 mx-auto text-zinc-400 mb-2" />
           <h4 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
-            Inbox is Clear
+            {t('approvalsUi.emptyTitle')}
           </h4>
           <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
-            There are currently no cross-branch or central warehouse assignments awaiting operational review.
+            {t('approvalsUi.emptySubtitle')}
           </p>
         </div>
       ) : (
         <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-white dark:bg-zinc-900 shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead className="bg-zinc-50 dark:bg-zinc-800/60 border-b border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 font-semibold uppercase tracking-wider">
                 <tr>
-                  <th className="py-3 px-4">Store Outlet</th>
-                  <th className="py-3 px-4">Target Warehouse</th>
-                  <th className="py-3 px-4">Routing Priority</th>
-                  <th className="py-3 px-4">Requested Capabilities</th>
-                  <th className="py-3 px-4">Submitted</th>
-                  <th className="py-3 px-4 text-right">Review Action</th>
+                  <th className="py-3 px-4">{t('approvalsUi.colStore')}</th>
+                  <th className="py-3 px-4">{t('approvalsUi.colTargetWh')}</th>
+                  <th className="py-3 px-4">{t('approvalsUi.colPriority')}</th>
+                  <th className="py-3 px-4">{t('approvalsUi.colCapabilities')}</th>
+                  <th className="py-3 px-4">{t('approvalsUi.colSubmitted')}</th>
+                  <th className="py-3 px-4 text-end">{t('approvalsUi.colReviewAction')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -145,7 +156,7 @@ export const AssignmentApprovalList: React.FC<AssignmentApprovalListProps> = ({
                         <Store className="h-4 w-4 text-purple-600 dark:text-purple-400 shrink-0" />
                         <div>
                           <p className="font-semibold text-zinc-900 dark:text-zinc-100">
-                            {assignment.storeName || 'Store Outlet'}
+                            {assignment.storeName || t('approvalsUi.storeOutletFallback')}
                           </p>
                           <p className="text-[11px] text-zinc-500 font-mono">
                             {assignment.storeCode || assignment.storeId} • {assignment.branchName}
@@ -164,7 +175,7 @@ export const AssignmentApprovalList: React.FC<AssignmentApprovalListProps> = ({
                             </span>
                             {assignment.isCentral && (
                               <span className="text-[10px] font-bold px-1.5 py-0.2 bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 rounded">
-                                Central
+                                {t('approvalsUi.centralBadge')}
                               </span>
                             )}
                           </div>
@@ -177,7 +188,7 @@ export const AssignmentApprovalList: React.FC<AssignmentApprovalListProps> = ({
 
                     <td className="py-3.5 px-4">
                       <span className="inline-flex items-center justify-center font-bold px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200">
-                        Rank #{assignment.priority}
+                        {t('approvalsUi.rankBadge', { priority: assignment.priority })}
                       </span>
                     </td>
 
@@ -185,32 +196,32 @@ export const AssignmentApprovalList: React.FC<AssignmentApprovalListProps> = ({
                       <div className="flex flex-wrap gap-1">
                         {assignment.canSell && (
                           <span className="px-1.5 py-0.5 text-[10px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 font-medium rounded">
-                            Sales
+                            {t('approvalsUi.capSales')}
                           </span>
                         )}
                         {assignment.canFulfill && (
                           <span className="px-1.5 py-0.5 text-[10px] bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 font-medium rounded">
-                            Fulfillment
+                            {t('approvalsUi.capFulfillment')}
                           </span>
                         )}
                         {assignment.canReplenish && (
                           <span className="px-1.5 py-0.5 text-[10px] bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300 font-medium rounded">
-                            Replenishment
+                            {t('approvalsUi.capReplenishment')}
                           </span>
                         )}
                         {assignment.canReceiveReturns && (
                           <span className="px-1.5 py-0.5 text-[10px] bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300 font-medium rounded">
-                            Returns
+                            {t('approvalsUi.capReturns')}
                           </span>
                         )}
                       </div>
                     </td>
 
                     <td className="py-3.5 px-4 text-zinc-500 text-[11px]">
-                      {new Date(assignment.createdAt).toLocaleDateString()}
+                      {new Date(assignment.createdAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US')}
                     </td>
 
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="py-3.5 px-4 text-end">
                       <div className="flex items-center justify-end gap-1.5">
                         <Button
                           size="sm"
@@ -219,8 +230,8 @@ export const AssignmentApprovalList: React.FC<AssignmentApprovalListProps> = ({
                           onClick={() => handleApprove(assignment)}
                           className="h-7 text-xs border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950"
                         >
-                          <Check className="h-3.5 w-3.5 mr-1" />
-                          Approve
+                          <Check className="h-3.5 w-3.5 me-1" />
+                          {t('approvalsUi.approveBtn')}
                         </Button>
                         <Button
                           size="sm"
@@ -233,8 +244,8 @@ export const AssignmentApprovalList: React.FC<AssignmentApprovalListProps> = ({
                           }}
                           className="h-7 text-xs border-red-300 dark:border-red-800 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950"
                         >
-                          <X className="h-3.5 w-3.5 mr-1" />
-                          Reject
+                          <X className="h-3.5 w-3.5 me-1" />
+                          {t('approvalsUi.rejectBtn')}
                         </Button>
                       </div>
                     </td>
@@ -252,32 +263,32 @@ export const AssignmentApprovalList: React.FC<AssignmentApprovalListProps> = ({
           <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
             <div className="flex items-center gap-2 text-red-600">
               <ShieldAlert className="h-5 w-5" />
-              <h3 className="font-semibold text-sm">Deny Assignment Request</h3>
+              <h3 className="font-semibold text-sm">{t('approvalsUi.denyModalTitle')}</h3>
             </div>
 
             <p className="text-xs text-zinc-600 dark:text-zinc-400">
-              You are denying warehouse routing for{' '}
+              {t('approvalsUi.denyModalBodyPrefix')}{' '}
               <strong className="text-zinc-900 dark:text-zinc-100">
-                {selectedForReject.storeName || 'Store Outlet'}
+                {selectedForReject.storeName || t('approvalsUi.storeOutletFallback')}
               </strong>{' '}
-              to{' '}
+              {t('approvalsUi.denyModalBodyMiddle')}{' '}
               <strong className="text-zinc-900 dark:text-zinc-100">
                 {selectedForReject.warehouseName}
               </strong>
-              . A formal business rationale is required.
+              . {t('approvalsUi.denyModalBodySuffix')}
             </p>
 
             <form onSubmit={handleConfirmReject} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                  Rejection Reason *
+                  {t('approvalsUi.rejectionReasonLabel')} *
                 </label>
                 <textarea
                   rows={3}
                   required
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
-                  placeholder="e.g. Cross-branch inventory allocation quota exceeded for this quarter."
+                  placeholder={t('approvalsUi.rejectionPlaceholder')}
                   className="w-full text-xs p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-red-500"
                 />
               </div>
@@ -290,7 +301,7 @@ export const AssignmentApprovalList: React.FC<AssignmentApprovalListProps> = ({
                   disabled={isSubmitting}
                   onClick={() => setSelectedForReject(null)}
                 >
-                  Cancel
+                  {t('approvalsUi.cancel')}
                 </Button>
                 <Button
                   type="submit"
@@ -298,7 +309,7 @@ export const AssignmentApprovalList: React.FC<AssignmentApprovalListProps> = ({
                   disabled={isSubmitting}
                   className="bg-red-600 hover:bg-red-700 text-white"
                 >
-                  {isSubmitting ? 'Denying...' : 'Confirm Rejection'}
+                  {isSubmitting ? t('approvalsUi.denying') : t('approvalsUi.confirmRejection')}
                 </Button>
               </div>
             </form>

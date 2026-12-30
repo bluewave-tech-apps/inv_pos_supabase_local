@@ -4,7 +4,9 @@
  */
 
 import React, { useMemo } from 'react';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleNumber } from '@/lib/i18n/format';
 import {
   useReactTable,
   getCoreRowModel,
@@ -29,6 +31,7 @@ import {
   Eye,
   AlertTriangle,
   RotateCcw,
+  Truck,
 } from 'lucide-react';
 import type { StockBalanceDTO } from '../../types/stock-balance.types';
 import type {
@@ -36,11 +39,14 @@ import type {
   StockBalanceSortOrder,
 } from '../../stores/stock-balances-store';
 
-export function formatStockQuantity(val: string | number | null | undefined): string {
-  if (val === null || val === undefined || val === '') return '0';
+export function formatStockQuantity(
+  val: string | number | null | undefined,
+  language?: string
+): string {
+  if (val === null || val === undefined || val === '') return formatLocaleNumber(0, language);
   const num = typeof val === 'string' ? parseFloat(val) : val;
-  if (Number.isNaN(num)) return '0';
-  return num.toLocaleString(undefined, {
+  if (Number.isNaN(num)) return formatLocaleNumber(0, language);
+  return formatLocaleNumber(num, language, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 4,
   });
@@ -67,7 +73,7 @@ export function StockBalanceTable({
   onResetFilters,
   onInspectDetail,
 }: StockBalanceTableProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const toggleSort = (col: StockBalanceSortBy) => {
     if (!onSortChange) return;
@@ -79,11 +85,11 @@ export function StockBalanceTable({
   };
 
   const renderSortIcon = (col: StockBalanceSortBy) => {
-    if (sortBy !== col) return <ArrowUpDown className="ml-1 h-3 w-3 opacity-50" />;
+    if (sortBy !== col) return <ArrowUpDown className="ms-1 h-3 w-3 opacity-50" />;
     return sortOrder === 'asc' ? (
-      <ArrowUp className="ml-1 h-3 w-3 text-primary" />
+      <ArrowUp className="ms-1 h-3 w-3 text-primary" />
     ) : (
-      <ArrowDown className="ml-1 h-3 w-3 text-primary" />
+      <ArrowDown className="ms-1 h-3 w-3 text-primary" />
     );
   };
 
@@ -128,7 +134,7 @@ export function StockBalanceTable({
             type="button"
             variant="ghost"
             size="sm"
-            className="-ml-3 h-8 text-xs font-semibold"
+            className="-ms-3 h-8 text-xs font-semibold"
             onClick={() => toggleSort('itemName')}
           >
             {t('stockBalance.table.itemAndCode', 'Item & Code')}
@@ -146,7 +152,8 @@ export function StockBalanceTable({
               )}
             </div>
             <span className="text-xs text-muted-foreground font-mono">
-              {row.original.inventoryCode} • SKU: {row.original.sku}
+              {row.original.inventoryCode} •{' '}
+              {t('stockBalance.comboboxes.skuLabel', { sku: row.original.sku })}
             </span>
           </div>
         ),
@@ -158,7 +165,7 @@ export function StockBalanceTable({
             type="button"
             variant="ghost"
             size="sm"
-            className="-ml-3 h-8 text-xs font-semibold"
+            className="-ms-3 h-8 text-xs font-semibold"
             onClick={() => toggleSort('warehouseName')}
           >
             {t('stockBalance.table.warehouseLocation', 'Warehouse / Location')}
@@ -174,7 +181,10 @@ export function StockBalanceTable({
                   variant="outline"
                   className="h-4 px-1 text-[9px] font-mono border-amber-500/40 text-amber-600 dark:text-amber-400"
                 >
-                  {row.original.warehouseStatusCode}
+                  {t(
+                    `stockBalance.warehouseStatuses.${row.original.warehouseStatusCode}`,
+                    row.original.warehouseStatusCode
+                  )}
                 </Badge>
               )}
             </div>
@@ -208,7 +218,7 @@ export function StockBalanceTable({
                 title={
                   row.original.reorderPoint
                     ? t('stockBalance.health.reorderAt', 'ROP: {{qty}}', {
-                        qty: formatStockQuantity(row.original.reorderPoint),
+                        qty: formatStockQuantity(row.original.reorderPoint, i18n.language),
                       })
                     : undefined
                 }
@@ -231,7 +241,7 @@ export function StockBalanceTable({
                 {row.original.expiryDate && (
                   <span className="block text-[10px]">
                     {t('stockBalance.table.expPrefix', 'Exp:')}{' '}
-                    {new Date(row.original.expiryDate).toLocaleDateString()}
+                    {formatLocaleDate(row.original.expiryDate, i18n.language)}
                   </span>
                 )}
               </span>
@@ -249,7 +259,7 @@ export function StockBalanceTable({
               type="button"
               variant="ghost"
               size="sm"
-              className="-mr-3 h-8 text-xs font-semibold"
+              className="-me-3 h-8 text-xs font-semibold"
               onClick={() => toggleSort('onHand')}
             >
               {t('stockBalance.table.onHand', 'On Hand')}
@@ -258,9 +268,9 @@ export function StockBalanceTable({
           </div>
         ),
         cell: ({ row }) => (
-          <div className="text-right font-mono font-medium text-sm whitespace-nowrap">
-            <span>{formatStockQuantity(row.original.quantityOnHand)}</span>
-            <span className="ml-1 text-[10px] text-muted-foreground font-normal">
+          <div className="text-end font-mono font-medium text-sm whitespace-nowrap">
+            <span>{formatStockQuantity(row.original.quantityOnHand, i18n.language)}</span>
+            <span className="ms-1 text-[10px] text-muted-foreground font-normal">
               {row.original.stockUomName}
             </span>
           </div>
@@ -274,7 +284,7 @@ export function StockBalanceTable({
               type="button"
               variant="ghost"
               size="sm"
-              className="-mr-3 h-8 text-xs font-semibold"
+              className="-me-3 h-8 text-xs font-semibold"
               onClick={() => toggleSort('reserved')}
             >
               {t('stockBalance.table.reserved', 'Reserved')}
@@ -283,8 +293,8 @@ export function StockBalanceTable({
           </div>
         ),
         cell: ({ row }) => (
-          <div className="text-right font-mono text-xs text-amber-600 dark:text-amber-400 whitespace-nowrap">
-            {formatStockQuantity(row.original.quantityReserved)}
+          <div className="text-end font-mono text-xs text-amber-600 dark:text-amber-400 whitespace-nowrap">
+            {formatStockQuantity(row.original.quantityReserved, i18n.language)}
           </div>
         ),
       },
@@ -296,7 +306,7 @@ export function StockBalanceTable({
               type="button"
               variant="ghost"
               size="sm"
-              className="-mr-3 h-8 text-xs font-bold"
+              className="-me-3 h-8 text-xs font-bold"
               onClick={() => toggleSort('available')}
             >
               {t('stockBalance.table.available', 'Sellable Available')}
@@ -305,7 +315,23 @@ export function StockBalanceTable({
           </div>
         ),
         cell: ({ row }) => {
+          const isSellable = row.original.stockStatus === 'AVAILABLE';
           const avail = parseFloat(row.original.quantityAvailable);
+          if (!isSellable) {
+            return (
+              <div className="flex flex-col items-end whitespace-nowrap">
+                <div className="font-mono font-medium text-sm text-muted-foreground">
+                  {formatLocaleNumber(0, i18n.language)}
+                  <span className="ms-1 text-[10px] font-normal">
+                    {row.original.stockUomName}
+                  </span>
+                </div>
+                <span className="text-[10px] text-muted-foreground">
+                  {t('stockBalance.table.notSellable', 'Not sellable')}
+                </span>
+              </div>
+            );
+          }
           return (
             <div className="flex flex-col items-end whitespace-nowrap">
               <div
@@ -319,15 +345,15 @@ export function StockBalanceTable({
                         : 'text-muted-foreground'
                 }`}
               >
-                {formatStockQuantity(avail)}
-                <span className="ml-1 text-[10px] text-muted-foreground font-normal">
+                {formatStockQuantity(avail, i18n.language)}
+                <span className="ms-1 text-[10px] text-muted-foreground font-normal">
                   {row.original.stockUomName}
                 </span>
               </div>
               {row.original.reorderPoint && parseFloat(row.original.reorderPoint) > 0 && (
                 <span className="text-[10px] font-mono text-muted-foreground">
                   {t('stockBalance.health.reorderAt', 'ROP: {{qty}}', {
-                    qty: formatStockQuantity(row.original.reorderPoint),
+                    qty: formatStockQuantity(row.original.reorderPoint, i18n.language),
                   })}
                 </span>
               )}
@@ -343,7 +369,7 @@ export function StockBalanceTable({
               type="button"
               variant="ghost"
               size="sm"
-              className="-mr-3 h-8 text-xs font-semibold"
+              className="-me-3 h-8 text-xs font-semibold"
               onClick={() => toggleSort('updatedAt')}
             >
               {t('stockBalance.table.updated', 'Updated')}
@@ -352,8 +378,8 @@ export function StockBalanceTable({
           </div>
         ),
         cell: ({ row }) => (
-          <div className="text-right text-[11px] text-muted-foreground whitespace-nowrap">
-            {new Date(row.original.updatedAt).toLocaleDateString()}
+          <div className="text-end text-[11px] text-muted-foreground whitespace-nowrap">
+            {formatLocaleDate(row.original.updatedAt, i18n.language)}
           </div>
         ),
       },
@@ -365,25 +391,47 @@ export function StockBalanceTable({
           </div>
         ),
         cell: ({ row }) => (
-          <div className="flex items-center justify-center">
+          <div className="flex items-center justify-center gap-1">
+            {row.original.stockStatus === 'IN_TRANSIT' && (
+              <Button
+                asChild
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950"
+                title={t('stockBalance.table.trackInTransit', 'Track & Receive in Transit')}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Link
+                  to="/stock-balance/in-transit"
+                  search={{
+                    destinationWarehouseId: row.original.warehouseId,
+                    search: row.original.inventoryCode,
+                  }}
+                  aria-label={t('stockBalance.table.trackInTransit', 'Track & Receive in Transit')}
+                >
+                  <Truck className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </Button>
+            )}
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-primary hover:bg-primary/10"
+              className="h-8 w-8 text-primary hover:bg-primary/10"
+              aria-label={t('stockBalance.table.inspectTooltip', 'Inspect Location & Batch Dimensions')}
               title={t('stockBalance.table.inspectTooltip', 'Inspect Location & Batch Dimensions')}
               onClick={(e) => {
                 e.stopPropagation();
                 onInspectDetail?.(row.original);
               }}
             >
-              <Eye className="h-3.5 w-3.5" />
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </div>
         ),
       },
     ],
-    [onInspectDetail, sortBy, sortOrder, t]
+    [i18n.language, onInspectDetail, sortBy, sortOrder, t]
   );
 
   const table = useReactTable({
@@ -414,7 +462,7 @@ export function StockBalanceTable({
               <TableRow key={`skeleton-${idx}`}>
                 {columns.map((_, colIdx) => (
                   <TableCell key={`skeleton-cell-${idx}-${colIdx}`}>
-                    <div className="h-4 rounded bg-muted/50 animate-pulse w-full max-w-[140px]" />
+                    <div className="h-4 rounded bg-muted/50 animate-pulse motion-reduce:animate-none w-full max-w-[140px]" />
                   </TableCell>
                 ))}
               </TableRow>
@@ -454,8 +502,19 @@ export function StockBalanceTable({
             table.getRowModel().rows.map((row) => (
               <TableRow
                 key={row.id}
-                className="hover:bg-muted/30 cursor-pointer"
+                tabIndex={onInspectDetail ? 0 : undefined}
+                className="hover:bg-muted/30 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 onClick={() => onInspectDetail?.(row.original)}
+                onKeyDown={
+                  onInspectDetail
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onInspectDetail(row.original);
+                        }
+                      }
+                    : undefined
+                }
               >
                 {row.getVisibleCells().map((cell) => (
                   <TableCell key={cell.id}>

@@ -44,6 +44,16 @@ export interface ReviewAssignmentInput {
   rejectionReason?: string
 }
 
+export interface AssignableWarehouseOptionDTO {
+  id: string
+  warehouseCode: string
+  name: string
+  isCentral: boolean
+  branchId: string
+  branchCode: string
+  branchName: string
+}
+
 export interface StoreWarehouseAssignmentDTO {
   id: string
   storeId: string

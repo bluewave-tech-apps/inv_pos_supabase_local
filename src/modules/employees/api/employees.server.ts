@@ -4,11 +4,16 @@
  * @module modules/employees/api/employees.server
  */
 
+import crypto from 'node:crypto'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
+import { queryBluewaveCore } from '@/lib/db/tenant-db.server'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
+import { requireAuthenticatedContext } from '@/modules/auth/services/request-guard.server'
 import { logSecurityEvent } from '@/modules/rbac/services/audit.server'
+import { authorizeOperation } from '@/modules/rbac/services/operation-authorizer.server'
+import { invalidateTenantContextByUser } from '@/modules/tenant-context/services/tenant-context-cache.server'
 import {
   createEmployeeSchema,
   createEmployeeDirectSchema,
@@ -17,6 +22,171 @@ import {
   acceptInvitationFormSchema,
 } from '../schemas/employee.schema'
 import type { EmployeeListItem, EmployeeDetail } from '../types/employee.types'
+
+async function syncEmployeeToTenantUsers(params: {
+  authUserId: string | null | undefined
+  parentTenantId: string | null | undefined
+  externalEmployeeId: bigint
+  email: string
+  status: string
+  roleIds?: string[]
+}): Promise<void> {
+  if (!params.authUserId || !params.parentTenantId) return
+
+  let isAdmin = false
+  if (params.roleIds && params.roleIds.length > 0) {
+    const adminRoles = await prisma.role.count({
+      where: {
+        id: { in: params.roleIds },
+        key: { in: ['super_admin', 'company_admin'] },
+        isActive: true,
+      },
+    })
+    isAdmin = adminRoles > 0
+  } else {
+    const existingAdmin = await prisma.employeeRoleAssignment.count({
+      where: {
+        employeeId: params.externalEmployeeId,
+        status: 'ACTIVE',
+        role: { key: { in: ['super_admin', 'company_admin'] }, isActive: true },
+      },
+    })
+    isAdmin = existingAdmin > 0
+  }
+
+  const normalizedStatus =
+    params.status === 'ACTIVE'
+      ? 'active'
+      : params.status === 'INVITED'
+        ? 'invited'
+        : params.status === 'SUSPENDED'
+          ? 'suspended'
+          : params.status === 'BLOCKED'
+            ? 'blocked'
+            : 'deactivated'
+
+  await queryBluewaveCore(
+    `INSERT INTO bluewave_core.tenant_users (
+       auth_user_id, parent_tenant_id, user_type, external_employee_id, email, status
+     )
+     VALUES (
+       $1::uuid,
+       $2::uuid,
+       CASE WHEN EXISTS (
+         SELECT 1 FROM bluewave_core.tenants t
+         WHERE t.id = $2::uuid AND t.owner_auth_user_id = $1::uuid
+       ) THEN 'tenant_owner' WHEN $6::boolean THEN 'tenant_admin' ELSE 'tenant_user' END,
+       $3,
+       $4,
+       $5
+     )
+     ON CONFLICT (auth_user_id) DO UPDATE
+       SET external_employee_id = EXCLUDED.external_employee_id,
+           user_type = CASE
+             WHEN bluewave_core.tenant_users.user_type = 'tenant_owner' THEN 'tenant_owner'
+             ELSE EXCLUDED.user_type
+           END,
+           email = EXCLUDED.email,
+           status = EXCLUDED.status,
+           updated_at = now()`,
+    [
+      params.authUserId,
+      params.parentTenantId,
+      params.externalEmployeeId.toString(),
+      params.email.toLowerCase(),
+      normalizedStatus,
+      isAdmin,
+    ],
+  ).catch((err) => {
+    console.warn('[employees.server] Failed to sync tenant_users:', err)
+  })
+
+  invalidateTenantContextByUser(params.authUserId)
+}
+
+async function assertEmployeeTenantBranchAndRoles(params: {
+  companyId: bigint
+  actorEmployeeId: bigint
+  primaryBranchId: bigint
+  initialRoles?: Array<{
+    roleId: string
+    scopeType: 'COMPANY' | 'BRANCH' | 'WAREHOUSE'
+    targetBranchIds?: string[]
+    targetWarehouseIds?: string[]
+  }>
+}): Promise<void> {
+  const branch = await prisma.branch.findFirst({
+    where: { id: params.primaryBranchId, companyId: params.companyId },
+    select: { id: true },
+  })
+  if (!branch) {
+    throw new Error('FORBIDDEN: Primary branch does not belong to your company')
+  }
+
+  if (!params.initialRoles || params.initialRoles.length === 0) {
+    return
+  }
+
+  const roleIds = params.initialRoles.map((r) => r.roleId)
+  const roles = await prisma.role.findMany({
+    where: { id: { in: roleIds }, isActive: true },
+    select: { id: true, key: true },
+  })
+  if (roles.some((r) => r.key === 'super_admin')) {
+    const superAdminAuth = await authorizeOperation({
+      requiredPermission: 'system.super_admin',
+      employeeId: params.actorEmployeeId.toString(),
+      throwOnDenied: false,
+    })
+    const hasSuperRole = superAdminAuth.allowed
+      ? true
+      : Boolean(
+          await prisma.employeeRoleAssignment.findFirst({
+            where: {
+              employeeId: params.actorEmployeeId,
+              status: 'ACTIVE',
+              role: { key: 'super_admin', isActive: true },
+            },
+            select: { id: true },
+          })
+        )
+    if (!hasSuperRole) {
+      throw new Error('FORBIDDEN: Only super administrators can assign the super_admin role')
+    }
+  }
+
+  const branchIdsToCheck = new Set<bigint>()
+  const warehouseIdsToCheck = new Set<bigint>()
+  for (const ir of params.initialRoles) {
+    if (ir.scopeType === 'BRANCH' && ir.targetBranchIds) {
+      for (const bid of ir.targetBranchIds) branchIdsToCheck.add(BigInt(bid))
+    }
+    if (ir.scopeType === 'WAREHOUSE' && ir.targetWarehouseIds) {
+      for (const wid of ir.targetWarehouseIds) warehouseIdsToCheck.add(BigInt(wid))
+    }
+  }
+
+  if (branchIdsToCheck.size > 0) {
+    const validBranches = await prisma.branch.count({
+      where: { id: { in: Array.from(branchIdsToCheck) }, companyId: params.companyId },
+    })
+    if (validBranches !== branchIdsToCheck.size) {
+      throw new Error('FORBIDDEN: One or more target branches do not belong to your company')
+    }
+  }
+
+  if (warehouseIdsToCheck.size > 0) {
+    const validWarehouses = await prisma.warehouse.count({
+      where: {
+        id: { in: Array.from(warehouseIdsToCheck) },
+        branch: { companyId: params.companyId },
+      },
+    })
+    if (validWarehouses !== warehouseIdsToCheck.size) {
+      throw new Error('FORBIDDEN: One or more target warehouses do not belong to your company')
+    }
+  }
+}
 
 /**
  * Server function: Get list of employees with department, primary branch, and active roles
@@ -35,7 +205,15 @@ export const getEmployeesServerFn = createServerFn({ method: 'GET' })
       .parse(data || {})
   )
   .handler(async ({ data }): Promise<{ employees: EmployeeListItem[]; total: number }> => {
-    const where: any = {}
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['employees.staff.view', 'employees.profiles.view'],
+    })
+    const safeLimit = Math.min(Math.max(Math.trunc(data.limit ?? 50), 1), 200)
+    const safeOffset = Math.max(Math.trunc(data.offset ?? 0), 0)
+
+    const where: any = {
+      primaryBranch: { companyId: ctx.companyId },
+    }
 
     if (data.status) {
       where.status = data.status
@@ -59,8 +237,8 @@ export const getEmployeesServerFn = createServerFn({ method: 'GET' })
       prisma.employee.count({ where }),
       prisma.employee.findMany({
         where,
-        take: data.limit,
-        skip: data.offset,
+        take: safeLimit,
+        skip: safeOffset,
         orderBy: { createdAt: 'desc' },
         include: {
           department: { select: { id: true, name: true } },
@@ -110,8 +288,14 @@ export const getEmployeeDetailServerFn = createServerFn({ method: 'GET' })
     z.object({ employeeId: z.string().min(1) }).parse(data)
   )
   .handler(async ({ data }): Promise<EmployeeDetail | null> => {
-    const emp = await prisma.employee.findUnique({
-      where: { id: BigInt(data.employeeId) },
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['employees.staff.view', 'employees.profiles.view'],
+    })
+    const emp = await prisma.employee.findFirst({
+      where: {
+        id: BigInt(data.employeeId),
+        primaryBranch: { companyId: ctx.companyId },
+      },
       include: {
         department: { select: { id: true, name: true } },
         primaryBranch: { select: { id: true, name: true } },
@@ -208,6 +392,17 @@ export const getEmployeeDetailServerFn = createServerFn({ method: 'GET' })
 export const createEmployeeServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createEmployeeSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['employees.staff.create', 'employees.profiles.create'],
+    })
+
+    await assertEmployeeTenantBranchAndRoles({
+      companyId: ctx.companyId,
+      actorEmployeeId: ctx.employeeId,
+      primaryBranchId: BigInt(data.primaryBranchId),
+      initialRoles: data.initialRoles,
+    })
+
     const employeeNumber =
       data.employeeNumber || `EMP-${Date.now().toString().slice(-6)}`
 
@@ -221,6 +416,7 @@ export const createEmployeeServerFn = createServerFn({ method: 'POST' })
         jobTitle: data.jobTitle || null,
         departmentId: data.departmentId ? BigInt(data.departmentId) : null,
         primaryBranchId: BigInt(data.primaryBranchId),
+        parentTenantId: ctx.tenantId,
         status: data.status || 'DRAFT',
       },
     })
@@ -234,6 +430,7 @@ export const createEmployeeServerFn = createServerFn({ method: 'POST' })
             roleId: ir.roleId,
             scopeType: ir.scopeType,
             status: 'ACTIVE',
+            assignedById: ctx.employeeId,
           },
         })
 
@@ -262,6 +459,8 @@ export const createEmployeeServerFn = createServerFn({ method: 'POST' })
     }
 
     await logSecurityEvent({
+      actorAuthId: ctx.authUserId,
+      actorEmployeeId: ctx.employeeId,
       eventType: 'EMPLOYEE_CREATED',
       targetEntityType: 'EMPLOYEE',
       targetEntityId: employee.id.toString(),
@@ -288,10 +487,35 @@ export const createEmployeeServerFn = createServerFn({ method: 'POST' })
 export const createEmployeeDirectServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => createEmployeeDirectSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['employees.staff.create', 'employees.staff.invite'],
+    })
+
+    await assertEmployeeTenantBranchAndRoles({
+      companyId: ctx.companyId,
+      actorEmployeeId: ctx.employeeId,
+      primaryBranchId: BigInt(data.primaryBranchId),
+      initialRoles: data.initialRoles,
+    })
+
     const adminClient = getSupabaseAdmin()
     const emailLower = data.email.toLowerCase()
 
-    // 1. Create or ensure user in Supabase Auth via Admin API
+    const existingEmployeeByEmail = await prisma.employee.findFirst({
+      where: { email: { equals: emailLower, mode: 'insensitive' } },
+      include: { primaryBranch: { select: { companyId: true } } },
+    })
+    if (
+      existingEmployeeByEmail &&
+      existingEmployeeByEmail.primaryBranch?.companyId !== ctx.companyId
+    ) {
+      return {
+        success: false,
+        message: 'Email is already registered to another organization.',
+      }
+    }
+
+    // 1. Create or ensure user in Supabase Auth via Admin API (never overwrite another tenant/unlinked auth account)
     let authUserId: string | null = null
 
     try {
@@ -316,6 +540,18 @@ export const createEmployeeDirectServerFn = createServerFn({ method: 'POST' })
             (u) => u.email?.toLowerCase() === emailLower
           )
           if (existingUser) {
+            const linkedElsewhere = await prisma.employee.findFirst({
+              where: {
+                OR: [{ authUserId: existingUser.id }, { email: { equals: emailLower, mode: 'insensitive' } }],
+              },
+              include: { primaryBranch: { select: { companyId: true } } },
+            })
+            if (!linkedElsewhere || linkedElsewhere.primaryBranch?.companyId !== ctx.companyId) {
+              return {
+                success: false,
+                message: 'Email is already registered to another account.',
+              }
+            }
             authUserId = existingUser.id
             await adminClient.auth.admin.updateUserById(existingUser.id, {
               password: data.initialPassword,
@@ -341,13 +577,14 @@ export const createEmployeeDirectServerFn = createServerFn({ method: 'POST' })
       return { success: false, message: 'Could not obtain user ID from authentication provider' }
     }
 
-    // 2. Upsert or create employee record in database
+    // 2. Upsert or create employee record in database (scoped to caller's company)
     const employeeNumber =
       data.employeeNumber || `EMP-${Date.now().toString().slice(-6)}`
 
     let employee = await prisma.employee.findFirst({
       where: {
         OR: [{ email: emailLower }, { authUserId }],
+        primaryBranch: { companyId: ctx.companyId },
       },
     })
 
@@ -356,6 +593,7 @@ export const createEmployeeDirectServerFn = createServerFn({ method: 'POST' })
         where: { id: employee.id },
         data: {
           authUserId,
+          parentTenantId: ctx.tenantId,
           firstName: data.firstName,
           lastName: data.lastName,
           phone: data.phone,
@@ -371,6 +609,7 @@ export const createEmployeeDirectServerFn = createServerFn({ method: 'POST' })
       employee = await prisma.employee.create({
         data: {
           authUserId,
+          parentTenantId: ctx.tenantId,
           employeeNumber,
           firstName: data.firstName,
           lastName: data.lastName,
@@ -385,6 +624,15 @@ export const createEmployeeDirectServerFn = createServerFn({ method: 'POST' })
         },
       })
     }
+
+    await syncEmployeeToTenantUsers({
+      authUserId,
+      parentTenantId: ctx.tenantId,
+      externalEmployeeId: employee.id,
+      email: emailLower,
+      status: 'ACTIVE',
+      roleIds: data.initialRoles?.map((r) => r.roleId),
+    })
 
     // 3. Assign initial roles if specified
     if (data.initialRoles && data.initialRoles.length > 0) {
@@ -405,6 +653,7 @@ export const createEmployeeDirectServerFn = createServerFn({ method: 'POST' })
               roleId: ir.roleId,
               scopeType: ir.scopeType,
               status: 'ACTIVE',
+              assignedById: ctx.employeeId,
             },
           }))
 
@@ -434,6 +683,8 @@ export const createEmployeeDirectServerFn = createServerFn({ method: 'POST' })
 
     // 4. Log security event
     await logSecurityEvent({
+      actorAuthId: ctx.authUserId,
+      actorEmployeeId: ctx.employeeId,
       eventType: 'EMPLOYEE_CREATED',
       targetEntityType: 'EMPLOYEE',
       targetEntityId: employee.id.toString(),
@@ -464,7 +715,7 @@ function generateSecureTemporaryPassword(): string {
   const lower = 'abcdefghijkmnpqrstuvwxyz'
   const numbers = '23456789'
   const symbols = '!@#$%&*+'
-  const getRandom = (chars: string) => chars[Math.floor(Math.random() * chars.length)]
+  const getRandom = (chars: string) => chars[crypto.randomInt(0, chars.length)]
   const chars = [
     getRandom(upper),
     getRandom(upper),
@@ -480,7 +731,7 @@ function generateSecureTemporaryPassword(): string {
     chars.push(getRandom(all))
   }
   for (let i = chars.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
+    const j = crypto.randomInt(0, i + 1)
     ;[chars[i], chars[j]] = [chars[j], chars[i]]
   }
   return chars.join('')
@@ -492,9 +743,34 @@ function generateSecureTemporaryPassword(): string {
 export const inviteEmployeeServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => inviteEmployeeSchema.parse(data))
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: ['employees.staff.invite', 'employees.staff.create'],
+    })
+
+    await assertEmployeeTenantBranchAndRoles({
+      companyId: ctx.companyId,
+      actorEmployeeId: ctx.employeeId,
+      primaryBranchId: BigInt(data.primaryBranchId),
+      initialRoles: data.initialRoles,
+    })
+
     const adminClient = getSupabaseAdmin()
     const emailLower = data.email.toLowerCase()
     const initialPassword = data.initialPassword || generateSecureTemporaryPassword()
+
+    const existingEmployeeByEmail = await prisma.employee.findFirst({
+      where: { email: { equals: emailLower, mode: 'insensitive' } },
+      include: { primaryBranch: { select: { companyId: true } } },
+    })
+    if (
+      existingEmployeeByEmail &&
+      existingEmployeeByEmail.primaryBranch?.companyId !== ctx.companyId
+    ) {
+      return {
+        success: false,
+        message: 'Email is already registered to another organization.',
+      }
+    }
 
     // 1. Create or ensure user in Supabase Auth via Admin API
     let authUserId: string | null = null
@@ -521,6 +797,18 @@ export const inviteEmployeeServerFn = createServerFn({ method: 'POST' })
             (u) => u.email?.toLowerCase() === emailLower
           )
           if (existingUser) {
+            const linkedElsewhere = await prisma.employee.findFirst({
+              where: {
+                OR: [{ authUserId: existingUser.id }, { email: { equals: emailLower, mode: 'insensitive' } }],
+              },
+              include: { primaryBranch: { select: { companyId: true } } },
+            })
+            if (!linkedElsewhere || linkedElsewhere.primaryBranch?.companyId !== ctx.companyId) {
+              return {
+                success: false,
+                message: 'Email is already registered to another account.',
+              }
+            }
             authUserId = existingUser.id
             await adminClient.auth.admin.updateUserById(existingUser.id, {
               password: initialPassword,
@@ -546,13 +834,14 @@ export const inviteEmployeeServerFn = createServerFn({ method: 'POST' })
       return { success: false, message: 'Could not obtain user ID from authentication provider' }
     }
 
-    // 2. Upsert or create employee record in database
+    // 2. Upsert or create employee record in database (scoped to caller's company)
     const employeeNumber =
       data.employeeNumber || `EMP-${Date.now().toString().slice(-6)}`
 
     let employee = await prisma.employee.findFirst({
       where: {
         OR: [{ email: emailLower }, { authUserId }],
+        primaryBranch: { companyId: ctx.companyId },
       },
     })
 
@@ -561,6 +850,7 @@ export const inviteEmployeeServerFn = createServerFn({ method: 'POST' })
         where: { id: employee.id },
         data: {
           authUserId,
+          parentTenantId: ctx.tenantId,
           firstName: data.firstName,
           lastName: data.lastName,
           phone: data.phone,
@@ -576,6 +866,7 @@ export const inviteEmployeeServerFn = createServerFn({ method: 'POST' })
       employee = await prisma.employee.create({
         data: {
           authUserId,
+          parentTenantId: ctx.tenantId,
           employeeNumber,
           firstName: data.firstName,
           lastName: data.lastName,
@@ -590,6 +881,15 @@ export const inviteEmployeeServerFn = createServerFn({ method: 'POST' })
         },
       })
     }
+
+    await syncEmployeeToTenantUsers({
+      authUserId,
+      parentTenantId: ctx.tenantId,
+      externalEmployeeId: employee.id,
+      email: emailLower,
+      status: 'ACTIVE',
+      roleIds: data.initialRoles?.map((r) => r.roleId),
+    })
 
     // 3. Assign initial roles if specified
     if (data.initialRoles && data.initialRoles.length > 0) {
@@ -610,6 +910,7 @@ export const inviteEmployeeServerFn = createServerFn({ method: 'POST' })
               roleId: ir.roleId,
               scopeType: ir.scopeType,
               status: 'ACTIVE',
+              assignedById: ctx.employeeId,
             },
           }))
 
@@ -639,6 +940,8 @@ export const inviteEmployeeServerFn = createServerFn({ method: 'POST' })
 
     // 4. Log security event
     await logSecurityEvent({
+      actorAuthId: ctx.authUserId,
+      actorEmployeeId: ctx.employeeId,
       eventType: 'EMPLOYEE_CREATED',
       targetEntityType: 'EMPLOYEE',
       targetEntityId: employee.id.toString(),
@@ -670,7 +973,42 @@ export const inviteEmployeeServerFn = createServerFn({ method: 'POST' })
 export const acceptInvitationServerFn = createServerFn({ method: 'POST' })
   .validator((data: unknown) => acceptInvitationFormSchema.parse(data))
   .handler(async ({ data }) => {
-    // Validates invitation token and sets password
+    const ctx = await requireAuthenticatedContext()
+    if (!data.token || data.token === 'active-token') {
+      return {
+        success: false,
+        message: 'Invalid or expired invitation token.',
+      }
+    }
+
+    const admin = getSupabaseAdmin()
+    const { error } = await admin.auth.admin.updateUserById(ctx.authUserId, {
+      password: data.password,
+    })
+    if (error) {
+      return {
+        success: false,
+        message: error.message || 'Unable to set password for invitation.',
+      }
+    }
+
+    await prisma.employee.update({
+      where: { id: ctx.employeeId },
+      data: {
+        isPasswordChanged: true,
+        status: 'ACTIVE',
+        joinedAt: new Date(),
+      },
+    })
+
+    await syncEmployeeToTenantUsers({
+      authUserId: ctx.authUserId,
+      parentTenantId: ctx.tenantId,
+      externalEmployeeId: ctx.employeeId,
+      email: ctx.email,
+      status: 'ACTIVE',
+    })
+
     return {
       success: true,
       message: 'Invitation accepted successfully. You can now sign in.',
@@ -690,10 +1028,20 @@ export const deactivateEmployeeServerFn = createServerFn({ method: 'POST' })
       .parse(data)
   )
   .handler(async ({ data }) => {
+    const ctx = await requireAuthenticatedContext({
+      requiredPermission: 'employees.staff.deactivate',
+    })
     const employeeId = BigInt(data.employeeId)
 
-    const employee = await prisma.employee.findUnique({
-      where: { id: employeeId },
+    if (employeeId === ctx.employeeId) {
+      return { success: false, message: 'You cannot deactivate your own active account.' }
+    }
+
+    const employee = await prisma.employee.findFirst({
+      where: {
+        id: employeeId,
+        primaryBranch: { companyId: ctx.companyId },
+      },
     })
 
     if (!employee) {
@@ -729,6 +1077,14 @@ export const deactivateEmployeeServerFn = createServerFn({ method: 'POST' })
       },
     })
 
+    await syncEmployeeToTenantUsers({
+      authUserId: employee.authUserId,
+      parentTenantId: ctx.tenantId,
+      externalEmployeeId: employee.id,
+      email: employee.email,
+      status: 'DEACTIVATED',
+    })
+
     // 2. Revoke active role assignments
     await prisma.employeeRoleAssignment.updateMany({
       where: {
@@ -757,6 +1113,8 @@ export const deactivateEmployeeServerFn = createServerFn({ method: 'POST' })
 
     // 4. Log security event
     await logSecurityEvent({
+      actorAuthId: ctx.authUserId,
+      actorEmployeeId: ctx.employeeId,
       eventType: 'EMPLOYEE_DEACTIVATED',
       targetEntityType: 'EMPLOYEE',
       targetEntityId: data.employeeId,

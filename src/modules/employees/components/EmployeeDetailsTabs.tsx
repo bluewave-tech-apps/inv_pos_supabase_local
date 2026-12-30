@@ -143,7 +143,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
   return (
     <div className="space-y-6">
       {/* Employee Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl border border-slate-800 bg-[#0f1420] p-6 shadow-xl">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl border border-border bg-card p-6 shadow-xl">
         <div className="flex items-center gap-4">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-400 font-bold text-xl border border-amber-500/30">
             {employee.firstName[0]}
@@ -151,8 +151,8 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
           </div>
           <div>
             <div className="flex items-center gap-2.5">
-              <h2 className="text-xl font-bold text-white tracking-tight">{employee.fullName}</h2>
-              <span className="font-mono text-xs text-slate-400 bg-slate-800 px-2 py-0.5 rounded">
+              <h2 className="text-xl font-bold text-foreground tracking-tight">{employee.fullName}</h2>
+              <span className="font-mono text-xs text-muted-foreground bg-secondary px-2 py-0.5 rounded">
                 {employee.employeeNumber}
               </span>
               {employee.isAuthLinked ? (
@@ -160,7 +160,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
                   Supabase Linked
                 </span>
               ) : (
-                <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] text-slate-400">
+                <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground">
                   Unlinked
                 </span>
               )}
@@ -171,7 +171,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               {employee.jobTitle || 'Corporate Staff'} &bull; {employee.primaryBranchName || 'No Branch'}
             </p>
           </div>
@@ -201,13 +201,13 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
       </div>
 
       {/* Tabs Bar */}
-      <div className="flex items-center gap-2 border-b border-slate-800 pb-2">
+      <div className="flex items-center gap-2 border-b border-border pb-2">
         <button
           onClick={() => setActiveTab('profile')}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
             activeTab === 'profile'
-              ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/10'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+              ? 'bg-primary text-primary-foreground font-bold shadow-md'
+              : 'text-muted-foreground hover:text-white hover:bg-secondary/80'
           }`}
         >
           <User className="h-3.5 w-3.5" />
@@ -218,8 +218,8 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
           onClick={() => setActiveTab('roles')}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
             activeTab === 'roles'
-              ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/10'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+              ? 'bg-primary text-primary-foreground font-bold shadow-md'
+              : 'text-muted-foreground hover:text-white hover:bg-secondary/80'
           }`}
         >
           <Shield className="h-3.5 w-3.5" />
@@ -230,8 +230,8 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
           onClick={() => setActiveTab('overrides')}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
             activeTab === 'overrides'
-              ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/10'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+              ? 'bg-primary text-primary-foreground font-bold shadow-md'
+              : 'text-muted-foreground hover:text-white hover:bg-secondary/80'
           }`}
         >
           <Sliders className="h-3.5 w-3.5" />
@@ -242,39 +242,39 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
       {/* TAB 1: Profile Overview */}
       {activeTab === 'profile' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Card className="border-slate-800 bg-[#111622] text-slate-100">
+          <Card className="border-border bg-card text-foreground">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold text-slate-300">
+              <CardTitle className="text-sm font-semibold text-foreground/85">
                 {t('employees.detail.personalInfo')}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400 flex items-center gap-1.5">
+              <div className="flex items-center justify-between py-1.5 border-b border-border/60">
+                <span className="text-muted-foreground flex items-center gap-1.5">
                   <Mail className="h-3.5 w-3.5" /> {t('employees.detail.email')}
                 </span>
-                <span className="font-mono text-white">{employee.email}</span>
+                <span className="font-mono text-foreground">{employee.email}</span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400 flex items-center gap-1.5">
+              <div className="flex items-center justify-between py-1.5 border-b border-border/60">
+                <span className="text-muted-foreground flex items-center gap-1.5">
                   <Phone className="h-3.5 w-3.5" /> {t('employees.detail.phone')}
                 </span>
-                <span className="text-white">{employee.phone || '—'}</span>
+                <span className="text-foreground">{employee.phone || '—'}</span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400 flex items-center gap-1.5">
+              <div className="flex items-center justify-between py-1.5 border-b border-border/60">
+                <span className="text-muted-foreground flex items-center gap-1.5">
                   <Briefcase className="h-3.5 w-3.5" /> {t('admin.deptLabel')}
                 </span>
-                <span className="text-white">{employee.departmentName || 'General Staff'}</span>
+                <span className="text-foreground">{employee.departmentName || 'General Staff'}</span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400 flex items-center gap-1.5">
+              <div className="flex items-center justify-between py-1.5 border-b border-border/60">
+                <span className="text-muted-foreground flex items-center gap-1.5">
                   <Building2 className="h-3.5 w-3.5" /> {t('employees.detail.primaryBranch')}
                 </span>
-                <span className="text-white">{employee.primaryBranchName || 'Unassigned'}</span>
+                <span className="text-foreground">{employee.primaryBranchName || 'Unassigned'}</span>
               </div>
               <div className="flex items-center justify-between py-1.5">
-                <span className="text-slate-400 flex items-center gap-1.5">
+                <span className="text-muted-foreground flex items-center gap-1.5">
                   <GitBranch className="h-3.5 w-3.5 text-amber-400" /> {t('employees.detail.managedBranch', 'Managed Branch')}
                 </span>
                 <span className="font-semibold text-amber-400">
@@ -286,32 +286,32 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
             </CardContent>
           </Card>
 
-          <Card className="border-slate-800 bg-[#111622] text-slate-100">
+          <Card className="border-border bg-card text-foreground">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold text-slate-300">
+              <CardTitle className="text-sm font-semibold text-foreground/85">
                 {t('employees.detail.tabActivity')}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400">{t('employees.table.colStatus')}</span>
+              <div className="flex items-center justify-between py-1.5 border-b border-border/60">
+                <span className="text-muted-foreground">{t('employees.table.colStatus')}</span>
                 <span className="font-semibold text-amber-400">{employee.status}</span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400">{t('employees.detail.invitedAt')}</span>
-                <span className="text-slate-300 font-mono">
+              <div className="flex items-center justify-between py-1.5 border-b border-border/60">
+                <span className="text-muted-foreground">{t('employees.detail.invitedAt')}</span>
+                <span className="text-foreground/85 font-mono">
                   {employee.invitedAt ? new Date(employee.invitedAt).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US') : '—'}
                 </span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
-                <span className="text-slate-400">{t('employees.detail.joinedAt')}</span>
-                <span className="text-slate-300 font-mono">
+              <div className="flex items-center justify-between py-1.5 border-b border-border/60">
+                <span className="text-muted-foreground">{t('employees.detail.joinedAt')}</span>
+                <span className="text-foreground/85 font-mono">
                   {employee.joinedAt ? new Date(employee.joinedAt).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US') : '—'}
                 </span>
               </div>
               <div className="flex items-center justify-between py-1.5">
-                <span className="text-slate-400">{t('employees.detail.createdAt')}</span>
-                <span className="text-slate-300 font-mono">
+                <span className="text-muted-foreground">{t('employees.detail.createdAt')}</span>
+                <span className="text-foreground/85 font-mono">
                   {new Date(employee.createdAt).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US')}
                 </span>
               </div>
@@ -324,7 +324,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
       {activeTab === 'roles' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <div className="text-xs text-slate-400">
+            <div className="text-xs text-muted-foreground">
               Active operational roles granted to this employee with operational scope bounds.
             </div>
 
@@ -337,7 +337,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
               defaultEmployeeId={employee.id}
               onSubmitAssignment={handleCreateAssignment}
               trigger={
-                <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold gap-1.5 text-xs h-8">
+                <Button className="bg-primary hover:bg-primary-hover text-primary-foreground font-semibold gap-1.5 text-xs h-8">
                   <Plus className="h-3.5 w-3.5" />
                   {t('security.assignments.assignRole')}
                 </Button>
@@ -346,12 +346,12 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
           </div>
 
           {employee.roles.length === 0 ? (
-            <Card className="border-slate-800 bg-[#111622] p-8 text-center text-slate-500 text-xs">
+            <Card className="border-border bg-card p-8 text-center text-muted-foreground text-xs">
               {t('employees.detail.noRoles')}
             </Card>
           ) : (
             employee.roles.map((r) => (
-              <Card key={r.assignmentId} className="border-slate-800 bg-[#111622] text-slate-100">
+              <Card key={r.assignmentId} className="border-border bg-card text-foreground">
                 <CardContent className="p-4 flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 font-bold border border-amber-500/20">
@@ -359,15 +359,15 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-white text-sm">{r.roleName}</span>
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-400">
+                        <span className="font-bold text-foreground text-sm">{r.roleName}</span>
+                        <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
                           {r.roleType}
                         </span>
                         <span className="rounded bg-blue-500/10 border border-blue-500/20 px-1.5 py-0.5 text-[10px] font-medium text-blue-400">
                           {r.scopeType} {t('security.roles.colScope')}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-1">
+                      <div className="text-[11px] text-muted-foreground mt-1">
                         {t('security.assignments.colValidFrom')} {new Date(r.effectiveFrom).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US')}
                         {r.effectiveTo ? ` ${t('admin.to')} ${new Date(r.effectiveTo).toLocaleDateString(i18n.language.startsWith('ar') ? 'ar-EG' : 'en-US')}` : ` (${t('security.assignments.indefinite')})`}
                       </div>
@@ -402,7 +402,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
       {activeTab === 'overrides' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <div className="text-xs text-slate-400">
+            <div className="text-xs text-muted-foreground">
               Exceptional GRANT or strict DENY rules configured for this employee.
             </div>
 
@@ -415,7 +415,7 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
               defaultEmployeeId={employee.id}
               onSubmitOverride={handleCreateOverride}
               trigger={
-                <Button className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold gap-1.5 text-xs h-8">
+                <Button className="bg-primary hover:bg-primary-hover text-primary-foreground font-bold gap-1.5 text-xs h-8">
                   <Plus className="h-3.5 w-3.5" />
                   {t('security.overrides.createOverride')}
                 </Button>
@@ -424,12 +424,12 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
           </div>
 
           {employee.overrides.length === 0 ? (
-            <Card className="border-slate-800 bg-[#111622] p-8 text-center text-slate-500 text-xs">
+            <Card className="border-border bg-card p-8 text-center text-muted-foreground text-xs">
               {t('security.overrides.noOverrides')}
             </Card>
           ) : (
             employee.overrides.map((ov) => (
-              <Card key={ov.id} className="border-slate-800 bg-[#111622] text-slate-100">
+              <Card key={ov.id} className="border-border bg-card text-foreground">
                 <CardContent className="p-4 flex items-center justify-between">
                   <div>
                     <div className="flex items-center gap-2">
@@ -442,16 +442,16 @@ export function EmployeeDetailsTabs({ employee, onDeactivate }: EmployeeDetailsT
                       >
                         {ov.effect}
                       </span>
-                      <span className="font-mono text-xs text-white">{ov.permissionKey}</span>
-                      <span className="text-xs text-slate-400">({ov.permissionDisplayName})</span>
+                      <span className="font-mono text-xs text-foreground">{ov.permissionKey}</span>
+                      <span className="text-xs text-muted-foreground">({ov.permissionDisplayName})</span>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1">
-                      {t('security.overrides.colReason')}: <span className="text-slate-300 italic">"{ov.reason}"</span>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                      {t('security.overrides.colReason')}: <span className="text-foreground/85 italic">"{ov.reason}"</span>
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-400">{ov.status}</span>
+                    <span className="text-xs text-muted-foreground">{ov.status}</span>
 
                     {ov.status === 'ACTIVE' && (
                       <Button

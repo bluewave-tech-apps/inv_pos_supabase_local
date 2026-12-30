@@ -1,6 +1,5 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
-import LanguageDetector from 'i18next-browser-languagedetector'
 import enTranslations from './locales/en.json'
 import arTranslations from './locales/ar.json'
 
@@ -50,6 +49,8 @@ import enStockCount from '@/locales/en/stock-count.json'
 import arStockCount from '@/locales/ar/stock-count.json'
 import enStores from '@/locales/en/stores.json'
 import arStores from '@/locales/ar/stores.json'
+import enTaxes from '@/locales/en/taxes.json'
+import arTaxes from '@/locales/ar/taxes.json'
 import enSuppliers from '@/locales/en/suppliers.json'
 import arSuppliers from '@/locales/ar/suppliers.json'
 import enTransactions from '@/locales/en/transactions.json'
@@ -62,12 +63,14 @@ import enWarehouse from '@/locales/en/warehouse.json'
 import arWarehouse from '@/locales/ar/warehouse.json'
 import enPwa from '@/locales/en/pwa.json'
 import arPwa from '@/locales/ar/pwa.json'
+import enTenant from '@/locales/en/tenant.json'
+import arTenant from '@/locales/ar/tenant.json'
 
 const resources = {
   en: {
     translation: {
       ...enTranslations,
-      admin: { ...(enTranslations.admin || {}), ...enAdmin },
+      admin: enAdmin,
       auth: enAuth,
       customers: enCustomers,
       documents: enDocuments,
@@ -79,7 +82,14 @@ const resources = {
       payments: enPayments,
       pos: { ...(enTranslations.pos || {}), ...enPos },
       pricing: enPricing,
-      products: { ...(enTranslations.products || {}), ...enProducts },
+      products: {
+        ...(enTranslations.products || {}),
+        ...enProducts,
+        importExport: {
+          ...(enTranslations.products?.importExport || {}),
+          ...(enProducts.importExport || {}),
+        },
+      },
       promotions: enPromotions,
       purchasing: enPurchasing,
       rbac: enRbac,
@@ -87,10 +97,11 @@ const resources = {
       returns: enReturns,
       sales: enSales,
       salesChannels: enSalesChannels,
-      stockBalance: { ...(enTranslations.stockBalance || {}), ...enStockBalance },
+      stockBalance: enStockBalance,
       stockCount: { ...(enTranslations.stockCount || {}), ...enStockCount },
       stores: enStores,
       suppliers: enSuppliers,
+      taxes: enTaxes,
       transactions: { ...(enTranslations.transactions || {}), ...enTransactions },
       transfers: enTransfers,
       units: enUnits,
@@ -124,16 +135,18 @@ const resources = {
     stockCount: enStockCount,
     stores: enStores,
     suppliers: enSuppliers,
+    taxes: enTaxes,
     transactions: enTransactions,
     transfers: enTransfers,
     units: enUnits,
     warehouse: enWarehouse,
     pwa: enPwa,
+    tenant: enTenant,
   },
   ar: {
     translation: {
       ...arTranslations,
-      admin: { ...(arTranslations.admin || {}), ...arAdmin },
+      admin: arAdmin,
       auth: arAuth,
       customers: arCustomers,
       documents: arDocuments,
@@ -145,7 +158,14 @@ const resources = {
       payments: arPayments,
       pos: { ...(arTranslations.pos || {}), ...arPos },
       pricing: arPricing,
-      products: { ...(arTranslations.products || {}), ...arProducts },
+      products: {
+        ...(arTranslations.products || {}),
+        ...arProducts,
+        importExport: {
+          ...(arTranslations.products?.importExport || {}),
+          ...(arProducts.importExport || {}),
+        },
+      },
       promotions: arPromotions,
       purchasing: arPurchasing,
       rbac: arRbac,
@@ -153,10 +173,11 @@ const resources = {
       returns: arReturns,
       sales: arSales,
       salesChannels: arSalesChannels,
-      stockBalance: { ...(arTranslations.stockBalance || {}), ...arStockBalance },
+      stockBalance: arStockBalance,
       stockCount: { ...(arTranslations.stockCount || {}), ...arStockCount },
       stores: arStores,
       suppliers: arSuppliers,
+      taxes: arTaxes,
       transactions: { ...(arTranslations.transactions || {}), ...arTransactions },
       transfers: arTransfers,
       units: arUnits,
@@ -190,34 +211,47 @@ const resources = {
     stockCount: arStockCount,
     stores: arStores,
     suppliers: arSuppliers,
+    taxes: arTaxes,
     transactions: arTransactions,
     transfers: arTransfers,
     units: arUnits,
     warehouse: arWarehouse,
     pwa: arPwa,
+    tenant: arTenant,
   },
 }
 
 if (!i18n.isInitialized) {
   i18n
-    .use(LanguageDetector)
     .use(initReactI18next)
     .init({
       resources,
+      lng: 'en',
       fallbackLng: 'en',
       supportedLngs: ['en', 'ar'],
       interpolation: {
         escapeValue: false,
       },
-      detection: {
-        order: ['localStorage', 'navigator'],
-        lookupLocalStorage: 'app_i18n_lang',
-        caches: ['localStorage'],
-      },
       react: {
         useSuspense: false,
       },
     })
+}
+
+export function detectPreferredBrowserLanguage(): 'en' | 'ar' {
+  if (typeof window === 'undefined') {
+    return 'en'
+  }
+  try {
+    const saved = window.localStorage?.getItem('app_i18n_lang')
+    if (saved === 'ar' || saved === 'en') {
+      return saved
+    }
+  } catch {
+    // Ignore storage access restrictions
+  }
+  const browserLang = window.navigator?.language?.toLowerCase() ?? ''
+  return browserLang.startsWith('ar') ? 'ar' : 'en'
 }
 
 export default i18n

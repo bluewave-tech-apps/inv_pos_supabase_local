@@ -1,11 +1,13 @@
 import React, { useState } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useMutation } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { ArrowLeft, PauseCircle, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import i18nInstance from '@/lib/i18n'
 import { generateSeoMeta } from '@/lib/seo/meta'
 import { ScreenGuard } from '@/modules/rbac/components/PermissionGate'
 import { PosRouteErrorFallback } from '@/modules/pos/components/PosErrorBoundary'
@@ -17,8 +19,8 @@ import { usePOSCartStore } from '@/modules/pos/stores/pos-cart.store'
 export const Route = createFileRoute('/pos/hold-cart')({
   head: () => ({
     meta: generateSeoMeta({
-      title: 'Hold POS Cart',
-      description: 'Suspend the active POS cart without reserving physical stock.',
+      title: i18nInstance.t('pos:opsSeo.holdCartTitle'),
+      description: i18nInstance.t('pos:opsSeo.holdCartDesc'),
     }),
   }),
   errorComponent: ({ error, reset }) => (
@@ -28,6 +30,7 @@ export const Route = createFileRoute('/pos/hold-cart')({
 })
 
 function PosHoldCartPage() {
+  const { t } = useTranslation('pos')
   const navigate = useNavigate()
   const {
     customerId,
@@ -59,7 +62,7 @@ function PosHoldCartPage() {
   const suspendMutation = useMutation({
     mutationFn: () => {
       if (!activeTerminalId || !activeSessionId || items.length === 0) {
-        throw new Error('Select a terminal with an OPEN session and add items before holding cart.')
+        throw new Error(t('opsRoutes.holdCart.requirementsError'))
       }
       return suspendPOSCartServerFn({
         data: {
@@ -99,22 +102,22 @@ function PosHoldCartPage() {
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/pos">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                Terminal
+                <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+                {t('opsRoutes.nav.terminal')}
               </Link>
             </Button>
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold">
                 <PauseCircle className="h-5 w-5 text-amber-500" />
-                Hold Active Cart
+                {t('opsRoutes.holdCart.title')}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Park cart safely for later resumption (does not reserve warehouse inventory).
+                {t('opsRoutes.holdCart.subtitle')}
               </p>
             </div>
           </div>
           <Button variant="outline" size="sm" asChild>
-            <Link to="/pos/suspended-carts">View Held Carts</Link>
+            <Link to="/pos/suspended-carts">{t('opsRoutes.holdCart.viewHeldCarts')}</Link>
           </Button>
         </div>
 
@@ -134,25 +137,28 @@ function PosHoldCartPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">
-                Cart Summary ({items.length} line(s) · ${Number(totals.grandTotal).toFixed(2)})
+                {t('opsRoutes.holdCart.cartSummary', {
+                  count: items.length,
+                  total: Number(totals.grandTotal).toFixed(2),
+                })}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
-                <Label>Hold Reference Tag (Optional)</Label>
+                <Label>{t('opsRoutes.holdCart.referenceLabel')}</Label>
                 <Input
                   value={cartReference}
                   onChange={(e) => setCartReference(e.target.value)}
-                  placeholder="e.g. TABLE-4, JOHN-RETURN-SOON"
+                  placeholder={t('opsRoutes.holdCart.referencePlaceholder')}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label>Notes</Label>
+                <Label>{t('opsRoutes.holdCart.notesLabel')}</Label>
                 <Input
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Customer stepped out to get wallet..."
+                  placeholder={t('opsRoutes.holdCart.notesPlaceholder')}
                 />
               </div>
 
@@ -160,7 +166,7 @@ function PosHoldCartPage() {
                 <p className="text-xs text-destructive">
                   {suspendMutation.error instanceof Error
                     ? suspendMutation.error.message
-                    : 'Failed to suspend cart'}
+                    : t('opsRoutes.holdCart.failedSuspend')}
                 </p>
               )}
 
@@ -171,8 +177,10 @@ function PosHoldCartPage() {
                 }}
                 className="w-full"
               >
-                <CheckCircle2 className="h-4 w-4 mr-2" />
-                {suspendMutation.isPending ? 'Suspending Cart...' : 'Confirm Hold Cart'}
+                <CheckCircle2 className="h-4 w-4 me-2" />
+                {suspendMutation.isPending
+                  ? t('opsRoutes.holdCart.suspending')
+                  : t('opsRoutes.holdCart.confirmButton')}
               </Button>
             </CardContent>
           </Card>

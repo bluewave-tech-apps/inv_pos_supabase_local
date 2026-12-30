@@ -27,6 +27,9 @@ vi.mock('@/lib/db/prisma', () => ({
     fulfillmentStatusHistory: {
       create: vi.fn(),
     },
+    shipmentStatusHistory: {
+      create: vi.fn(),
+    },
     $transaction: vi.fn((callback) => callback(prisma)),
   },
 }));
@@ -62,6 +65,7 @@ describe('POS Delivery & Fulfillment Link Tests', () => {
             inventoryItemId: 501n,
             orderedQuantity: '2.0000',
             unitOfMeasureId: 1n,
+            inventoryItem: { stockUomId: 1n },
           },
         ],
         customer: {
@@ -78,7 +82,7 @@ describe('POS Delivery & Fulfillment Link Tests', () => {
           {
             id: 401n,
             inventoryItemId: 501n,
-            allocatedQuantity: '2.0000',
+            reservedQuantity: '2.0000',
             unitOfMeasureId: 1n,
           },
         ],
@@ -115,6 +119,15 @@ describe('POS Delivery & Fulfillment Link Tests', () => {
             fulfillmentNumber: 'FUL-2026-0001',
             status: 'ALLOCATED',
             sourceChannel: 'POS',
+            lines: {
+              create: [
+                expect.objectContaining({
+                  reservedQuantity: '2.0000',
+                  baseUnitOfMeasureId: 1n,
+                  unitOfMeasureId: 1n,
+                }),
+              ],
+            },
           }),
         })
       );
@@ -139,6 +152,29 @@ describe('POS Delivery & Fulfillment Link Tests', () => {
           data: { fulfillmentStatus: 'PENDING' },
         })
       );
+      expect(prisma.fulfillmentStatusHistory.create).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          fulfillmentId: 301n,
+          previousStatus: 'DRAFT',
+          newStatus: 'ALLOCATED',
+          changedByEmployeeId: null,
+          operationType: 'POS_CREATE_FULFILLMENT',
+          reason: 'Auto-created from POS Order #SO-2026-0001 (STORE_DELIVERY)',
+          metadata: undefined,
+        },
+      });
+      expect(prisma.shipmentStatusHistory.create).toHaveBeenCalledWith({
+        data: {
+          companyId: 1n,
+          shipmentId: 601n,
+          previousStatus: 'DRAFT',
+          newStatus: 'DRAFT',
+          changedByEmployeeId: null,
+          externalEventId: null,
+          reason: 'Shipment created from POS Order #SO-2026-0001',
+        },
+      });
     });
 
     it('generates 6-character pickup verification code for CUSTOMER_PICKUP delivery method', async () => {
@@ -159,7 +195,7 @@ describe('POS Delivery & Fulfillment Link Tests', () => {
       vi.mocked(prisma.shipment.create).mockResolvedValue({
         id: 602n,
         shipmentNumber: 'SHP-2026-0002',
-        status: 'READY_FOR_PICKUP',
+        status: 'DRAFT',
       } as any);
 
       await linkService.createFulfillmentForOrder({
@@ -179,7 +215,7 @@ describe('POS Delivery & Fulfillment Link Tests', () => {
         expect.objectContaining({
           data: expect.objectContaining({
             shipmentType: 'CUSTOMER_PICKUP',
-            status: 'READY_FOR_PICKUP',
+            status: 'DRAFT',
             pickupVerificationCode: expect.stringMatching(/^[A-Z0-9]{6}$/),
           }),
         })

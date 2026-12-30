@@ -7,6 +7,8 @@
 import React, { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { formatLocaleDate } from '@/lib/i18n/format';
 import {
   Plus,
   Search,
@@ -43,6 +45,7 @@ export const Route = createFileRoute('/purchasing/receipts/')({
 });
 
 function PurchaseReceiptsListPage() {
+  const { t, i18n } = useTranslation('purchasing');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [page, setPage] = useState(1);
@@ -66,42 +69,42 @@ function PurchaseReceiptsListPage() {
       case 'DRAFT':
         return (
           <Badge variant="outline" className="bg-slate-500/10 text-slate-600 border-slate-300 gap-1">
-            <Clock className="h-3 w-3" /> Draft
+            <Clock className="h-3 w-3" /> {t('status.DRAFT')}
           </Badge>
         );
       case 'PENDING_APPROVAL':
         return (
           <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-300 gap-1">
-            <Clock className="h-3 w-3" /> QA Pending
+            <Clock className="h-3 w-3" /> {t('status.QA_PENDING')}
           </Badge>
         );
       case 'APPROVED':
         return (
           <Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-300 gap-1">
-            <ShieldCheck className="h-3 w-3" /> Approved
+            <ShieldCheck className="h-3 w-3" /> {t('status.APPROVED')}
           </Badge>
         );
       case 'POSTED':
         return (
           <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-300 gap-1">
-            <CheckCircle2 className="h-3 w-3" /> Posted
+            <CheckCircle2 className="h-3 w-3" /> {t('status.POSTED')}
           </Badge>
         );
       case 'REVERSED':
         return (
           <Badge variant="outline" className="bg-purple-500/10 text-purple-600 border-purple-300 gap-1">
-            <RotateCcw className="h-3 w-3" /> Reversed
+            <RotateCcw className="h-3 w-3" /> {t('status.REVERSED')}
           </Badge>
         );
       case 'REJECTED':
       case 'CANCELLED':
         return (
           <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/30 gap-1">
-            <ShieldAlert className="h-3 w-3" /> {status}
+            <ShieldAlert className="h-3 w-3" /> {t(`status.${status}`, { defaultValue: status })}
           </Badge>
         );
       default:
-        return <Badge variant="secondary">{status}</Badge>;
+        return <Badge variant="secondary">{t(`status.${status}`, { defaultValue: status })}</Badge>;
     }
   };
 
@@ -116,10 +119,10 @@ function PurchaseReceiptsListPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
             <Truck className="h-6 w-6 text-primary" />
-            Goods Receipts (GRN)
+            {t('receipts.listTitle')}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Track warehouse dock deliveries, quality inspections, and inventory ledger postings
+            {t('receipts.listSubtitle')}
           </p>
         </div>
 
@@ -136,7 +139,7 @@ function PurchaseReceiptsListPage() {
           <Link to="/purchasing/receipts/create">
             <Button className="gap-2">
               <Plus className="h-4 w-4" />
-              Receive Inbound Goods
+              {t('receipts.receiveInbound')}
             </Button>
           </Link>
         </div>
@@ -147,15 +150,15 @@ function PurchaseReceiptsListPage() {
         <CardContent className="pt-6">
           <div className="flex flex-col sm:flex-row items-center gap-4">
             <div className="relative flex-1 w-full">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search by GRN number, PO #, delivery note, or supplier..."
+                placeholder={t('receipts.searchPlaceholder')}
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                className="pl-9 h-9"
+                className="ps-9 h-9"
               />
             </div>
 
@@ -168,13 +171,13 @@ function PurchaseReceiptsListPage() {
                   setPage(1);
                 }}
               >
-                <option value="">All Statuses</option>
-                <option value="DRAFT">Draft</option>
-                <option value="PENDING_APPROVAL">QA Pending</option>
-                <option value="APPROVED">Approved</option>
-                <option value="POSTED">Posted</option>
-                <option value="REVERSED">Reversed</option>
-                <option value="CANCELLED">Cancelled</option>
+                <option value="">{t('common.allStatuses')}</option>
+                <option value="DRAFT">{t('status.DRAFT')}</option>
+                <option value="PENDING_APPROVAL">{t('status.QA_PENDING')}</option>
+                <option value="APPROVED">{t('status.APPROVED')}</option>
+                <option value="POSTED">{t('status.POSTED')}</option>
+                <option value="REVERSED">{t('status.REVERSED')}</option>
+                <option value="CANCELLED">{t('status.CANCELLED')}</option>
               </select>
             </div>
           </div>
@@ -186,7 +189,7 @@ function PurchaseReceiptsListPage() {
         <CardHeader className="pb-2">
           <div className="flex justify-between items-center">
             <CardTitle className="text-base font-semibold">
-              Receipt Records ({totalCount})
+              {t('receipts.recordsTitle', { count: totalCount })}
             </CardTitle>
           </div>
         </CardHeader>
@@ -195,21 +198,21 @@ function PurchaseReceiptsListPage() {
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/50">
-                  <TableHead className="w-36">Receipt #</TableHead>
-                  <TableHead className="w-32">PO #</TableHead>
-                  <TableHead className="min-w-[180px]">Supplier</TableHead>
-                  <TableHead className="w-40">Warehouse</TableHead>
-                  <TableHead className="w-32">Received Date</TableHead>
-                  <TableHead className="w-28 text-center">Status</TableHead>
-                  <TableHead className="w-24 text-center">Inspection</TableHead>
-                  <TableHead className="w-20 text-right">Actions</TableHead>
+                  <TableHead className="w-36">{t('receipts.colReceiptNo')}</TableHead>
+                  <TableHead className="w-32">{t('receipts.colPoNo')}</TableHead>
+                  <TableHead className="min-w-[180px]">{t('receipts.colSupplier')}</TableHead>
+                  <TableHead className="w-40">{t('receipts.colWarehouse')}</TableHead>
+                  <TableHead className="w-32">{t('receipts.colReceivedDate')}</TableHead>
+                  <TableHead className="w-28 text-center">{t('receipts.colStatus')}</TableHead>
+                  <TableHead className="w-24 text-center">{t('receipts.colInspection')}</TableHead>
+                  <TableHead className="w-20 text-end">{t('receipts.colActions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {isLoading ? (
                   <TableRow>
                     <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
-                      Loading goods receipts...
+                      {t('receipts.loadingList')}
                     </TableCell>
                   </TableRow>
                 ) : receipts.length === 0 ? (
@@ -217,10 +220,10 @@ function PurchaseReceiptsListPage() {
                     <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <Truck className="h-8 w-8 text-muted-foreground/60" />
-                        <p>No Goods Receipts found.</p>
+                        <p>{t('receipts.emptyList')}</p>
                         <Link to="/purchasing/receipts/create">
                           <Button variant="outline" size="sm" className="mt-1 gap-1">
-                            <Plus className="h-3.5 w-3.5" /> Receive Goods Now
+                            <Plus className="h-3.5 w-3.5" /> {t('receipts.receiveNow')}
                           </Button>
                         </Link>
                       </div>
@@ -251,7 +254,7 @@ function PurchaseReceiptsListPage() {
                         <div className="font-medium text-foreground">{rcpt.supplierName}</div>
                         {rcpt.deliveryNoteNumber && (
                           <div className="text-xs text-muted-foreground">
-                            Waybill: {rcpt.deliveryNoteNumber}
+                            {t('receipts.waybillMeta', { num: rcpt.deliveryNoteNumber })}
                           </div>
                         )}
                       </TableCell>
@@ -261,13 +264,13 @@ function PurchaseReceiptsListPage() {
                           <span className="truncate">{rcpt.warehouseName}</span>
                           {rcpt.isVirtualTransitWarehouse && (
                             <Badge variant="destructive" className="text-[10px] py-0 px-1 shrink-0">
-                              Transit
+                              {t('receipts.transitBadge')}
                             </Badge>
                           )}
                         </div>
                       </TableCell>
                       <TableCell className="text-sm">
-                        {new Date(rcpt.receivedDate).toLocaleDateString()}
+                        {formatLocaleDate(rcpt.receivedDate, i18n.language)}
                       </TableCell>
                       <TableCell className="text-center">
                         {getStatusBadge(rcpt.status as PurchaseReceiptStatus)}
@@ -283,10 +286,10 @@ function PurchaseReceiptsListPage() {
                               : 'bg-muted text-muted-foreground'
                           }
                         >
-                          {rcpt.inspectionStatus}
+                          {t(`status.${rcpt.inspectionStatus}`, { defaultValue: rcpt.inspectionStatus })}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <Link
                           to="/purchasing/receipts/$receiptId"
                           params={{ receiptId: rcpt.id }}
@@ -307,7 +310,7 @@ function PurchaseReceiptsListPage() {
           {totalPages > 1 && (
             <div className="flex items-center justify-between pt-4">
               <span className="text-xs text-muted-foreground">
-                Page {page} of {totalPages}
+                {t('common.pageOf', { page, totalPages })}
               </span>
               <div className="flex items-center gap-2">
                 <Button
@@ -316,7 +319,7 @@ function PurchaseReceiptsListPage() {
                   onClick={() => setPage((p) => Math.max(p - 1, 1))}
                   disabled={page <= 1}
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
                 </Button>
                 <Button
                   variant="outline"
@@ -324,7 +327,7 @@ function PurchaseReceiptsListPage() {
                   onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
                   disabled={page >= totalPages}
                 >
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight className="h-4 w-4 rtl:rotate-180" />
                 </Button>
               </div>
             </div>

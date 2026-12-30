@@ -4,10 +4,18 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { CheckCircle2, CreditCard, Receipt, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 export interface PosCheckoutResultSummary {
   invoiceId: string;
@@ -37,83 +45,90 @@ export function PosCheckoutModal({
   onClose,
   onPrintReceipt,
 }: PosCheckoutModalProps) {
-  if (!open || !result) return null;
+  const { t } = useTranslation('pos');
+  if (!result) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <Card className="w-full max-w-md shadow-xl">
-        <CardHeader className="pb-3 border-b">
-          <CardTitle className="flex items-center gap-2 text-lg text-emerald-700">
-            <CheckCircle2 className="w-5 h-5" />
-            POS Checkout Completed
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-5 space-y-4">
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md p-5">
+        <DialogHeader className="pb-3 border-b border-border">
+          <DialogTitle className="flex items-center gap-2 text-lg text-[var(--status-emerald-text)]">
+            <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
+            <span>{t('checkout.modal.title')}</span>
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            {result.invoiceNumber}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
           <div className="space-y-1.5 text-sm">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Invoice #</span>
+              <span className="text-muted-foreground">{t('checkout.modal.invoiceNumber')}</span>
               <span className="font-mono font-medium">{result.invoiceNumber}</span>
             </div>
             {result.salesOrderNumber && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Sales Order #</span>
+                <span className="text-muted-foreground">{t('checkout.modal.salesOrderNumber')}</span>
                 <span className="font-mono font-medium">{result.salesOrderNumber}</span>
               </div>
             )}
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Payment Status</span>
+              <span className="text-muted-foreground">{t('checkout.modal.paymentStatus')}</span>
               <Badge variant={result.paymentStatus === 'PAID' ? 'default' : 'secondary'}>
-                {result.paymentStatus}
+                {t(`checkout.modal.paymentStatuses.${result.paymentStatus}`, {
+                  defaultValue: result.paymentStatus,
+                })}
               </Badge>
             </div>
           </div>
 
-          <div className="border-t pt-3 space-y-1.5 text-sm">
+          <div className="border-t border-border pt-3 space-y-1.5 text-sm">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Subtotal</span>
+              <span className="text-muted-foreground">{t('checkout.modal.subtotal')}</span>
               <span className="font-mono">{result.subtotal}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Discount</span>
+              <span className="text-muted-foreground">{t('checkout.modal.discount')}</span>
               <span className="font-mono">-{result.discountAmount}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Tax</span>
+              <span className="text-muted-foreground">{t('checkout.modal.tax')}</span>
               <span className="font-mono">{result.taxAmount}</span>
             </div>
-            <div className="flex justify-between font-bold text-base border-t pt-2">
-              <span>Total</span>
+            <div className="flex justify-between font-bold text-base border-t border-border pt-2">
+              <span>{t('checkout.modal.total')}</span>
               <span className="font-mono">{result.totalAmount}</span>
             </div>
-            <div className="flex justify-between text-emerald-700">
+            <div className="flex justify-between text-[var(--status-emerald-text)]">
               <span className="flex items-center gap-1">
-                <CreditCard className="w-3.5 h-3.5" />
-                Paid
+                <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
+                {t('checkout.modal.paid')}
               </span>
               <span className="font-mono font-medium">{result.paidAmount}</span>
             </div>
             {Number(result.changeDue) > 0 && (
               <div className="flex justify-between font-medium">
-                <span>Change Due</span>
+                <span>{t('checkout.modal.changeDue')}</span>
                 <span className="font-mono">{result.changeDue}</span>
               </div>
             )}
           </div>
+        </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2">
-            {onPrintReceipt && (
-              <Button variant="outline" size="sm" onClick={onPrintReceipt}>
-                <Printer className="w-4 h-4 mr-1.5" />
-                Print Receipt
-              </Button>
-            )}
-            <Button size="sm" onClick={onClose}>
-              <Receipt className="w-4 h-4 mr-1.5" />
-              New Sale
+        <DialogFooter className="pt-2">
+          {onPrintReceipt && (
+            <Button variant="outline" size="sm" onClick={onPrintReceipt}>
+              <Printer className="w-4 h-4 me-1.5" aria-hidden="true" />
+              {t('checkout.modal.printReceipt')}
             </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+          )}
+          <Button size="sm" onClick={onClose}>
+            <Receipt className="w-4 h-4 me-1.5" aria-hidden="true" />
+            {t('checkout.modal.newSale')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

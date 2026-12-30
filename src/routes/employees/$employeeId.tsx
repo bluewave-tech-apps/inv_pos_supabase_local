@@ -45,8 +45,8 @@ function EmployeeDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="flex h-64 items-center justify-center text-slate-400 gap-2 text-xs">
-        <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
+      <div className="flex h-64 items-center justify-center text-muted-foreground gap-2 text-xs">
+        <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
         {t('employees.detail.loadingProfile')}
       </div>
     )
@@ -55,9 +55,9 @@ function EmployeeDetailPage() {
   if (!employee) {
     return (
       <div className="p-8 text-center space-y-4">
-        <p className="text-sm text-slate-400">{t('employees.detail.notFound')}</p>
+        <p className="text-sm text-muted-foreground">{t('employees.detail.notFound')}</p>
         <Link to="/employees">
-          <Button variant="outline" className="border-slate-700 text-slate-300">
+          <Button variant="outline" className="border-border text-foreground/85">
             <ArrowLeft className="mr-2 h-4 w-4" />
             {t('employees.detail.backToDirectory')}
           </Button>
@@ -68,7 +68,7 @@ function EmployeeDetailPage() {
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <Link to="/employees" className="inline-flex items-center text-xs text-slate-400 hover:text-white">
+      <Link to="/employees" className="inline-flex items-center text-xs text-muted-foreground hover:text-white">
         <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
         {t('employees.detail.backToDirectory')}
       </Link>

@@ -7,11 +7,16 @@ export const Route = createFileRoute('/api/coupons/validate')({
       POST: async ({ request }) => {
         try {
           const body = await parseJsonBody(request)
-          const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
+          const { requireAuthorizedPromotionContext } = await import(
+            '@/modules/promotions/utils/promotion-request-guard.server'
+          )
           const { couponLifecycleService } = await import('@/modules/promotions/services/coupon-lifecycle.service')
-          const ctx = await getTenantContext()
+          const ctx = await requireAuthorizedPromotionContext(
+            ['promotions.coupon.validate', 'pos.sale.create'],
+            request
+          )
           const res = await couponLifecycleService.validateCoupon({
-            companyId: String(body.companyId ?? ctx.companyId),
+            companyId: ctx.companyId.toString(),
             code: String(body.code ?? ''),
             customerId: body.customerId ?? null,
             channel: body.channel ?? null,

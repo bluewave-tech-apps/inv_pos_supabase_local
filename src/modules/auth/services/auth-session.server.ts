@@ -10,9 +10,12 @@ import { getRequest } from '@tanstack/react-start/server'
 import { prisma } from '@/lib/db/prisma'
 import {
   createCookieSupabaseClient,
+  createSSRClient,
   createServerSupabaseClient,
 } from '@/lib/supabase/server'
 import type { AuthEmployeeProfile } from '../types/auth.types'
+import { extractClientIp } from '@/lib/rate-limit/identity.server'
+import { shouldTrustProxy } from '@/lib/rate-limit/policies.server'
 
 export const BLOCKED_EMPLOYEE_STATUSES = new Set([
   'DEACTIVATED',
@@ -118,6 +121,48 @@ export async function resolveAuthenticatedUser(
 }
 
 /**
+ * Resolve the authenticated Supabase user directly from an incoming Request
+ * before TanStack Start's async request store is initialized (e.g. src/server.ts).
+ */
+export async function resolveAuthenticatedUserFromRequest(
+  request: Request,
+): Promise<User | null> {
+  const authHeader =
+    request.headers.get('authorization') ?? request.headers.get('Authorization')
+  if (authHeader && /^Bearer\s+.+/i.test(authHeader)) {
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim()
+    if (token) {
+      try {
+        const tokenClient = createServerSupabaseClient(token)
+        const { data, error } = await tokenClient.auth.getUser(token)
+        if (!error && data?.user) {
+          return data.user
+        }
+      } catch (err) {
+        console.warn('[auth-session] Request Bearer verification failed:', err)
+      }
+    }
+  }
+
+  const cookieHeader = request.headers.get('cookie') ?? ''
+  if (!cookieHeader.includes('sb-')) {
+    return null
+  }
+
+  try {
+    const ssrClient = createSSRClient({ request })
+    const { data, error } = await ssrClient.auth.getUser()
+    if (!error && data?.user) {
+      return data.user
+    }
+  } catch (err) {
+    console.warn('[auth-session] Request cookie verification failed:', err)
+  }
+
+  return null
+}
+
+/**
  * Deterministic two-step employee lookup:
  * 1. Exact UUID match by unique `authUserId`.
  * 2. Case-insensitive email match ONLY for unlinked (`authUserId: null`) rows.
@@ -206,11 +251,7 @@ export function extractRequestAuditContext(): {
       return { ipAddress: null, userAgent: null, origin: null }
     }
 
-    const forwardedFor = request.headers.get('x-forwarded-for')
-    const realIp = request.headers.get('x-real-ip')
-    const ipAddress = forwardedFor
-      ? forwardedFor.split(',')[0]?.trim() || null
-      : realIp?.trim() || null
+    const ipAddress = extractClientIp(request, shouldTrustProxy())
     const userAgent = request.headers.get('user-agent') || null
 
     let origin: string | null = null

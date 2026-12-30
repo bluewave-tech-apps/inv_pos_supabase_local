@@ -71,7 +71,8 @@ export class DeliveryReviewService {
         await tx.fulfillment.update({
           where: { id: shipment.fulfillmentId },
           data: {
-            status: 'DELIVERED',
+            status: 'COMPLETED',
+            completedAt: new Date(),
           },
         });
 
@@ -79,10 +80,11 @@ export class DeliveryReviewService {
           {
             companyId: companyIdBig,
             fulfillmentId: shipment.fulfillmentId,
-            fromStatus: shipment.fulfillment.status,
-            toStatus: 'DELIVERED',
+            previousStatus: shipment.fulfillment.status,
+            newStatus: 'COMPLETED',
+            changedByEmployeeId: reviewerEmployeeId,
+            operationType: 'DELIVERY_REVIEW_APPROVED',
             reason: 'Delivery review approved by manager',
-            actorEmployeeId: reviewerEmployeeId,
           },
           tx
         );
@@ -92,7 +94,7 @@ export class DeliveryReviewService {
           data: {
             companyId: companyIdBig,
             fulfillmentId: shipment.fulfillmentId,
-            exceptionType: 'DELIVERY_FAILURE',
+            exceptionType: 'DELIVERY_FAILED',
             severity: 'HIGH',
             status: 'OPEN',
             reportedByEmployeeId: reviewerEmpIdBig,
@@ -105,12 +107,12 @@ export class DeliveryReviewService {
         {
           companyId: companyIdBig,
           shipmentId: shipmentIdBig,
-          fromStatus: shipment.status,
-          toStatus: targetStatus,
+          previousStatus: shipment.status,
+          newStatus: targetStatus,
+          changedByEmployeeId: reviewerEmployeeId,
           reason: isApproved
             ? 'Delivery review approved'
             : `Delivery review rejected: ${validated.rejectionReasonCode}`,
-          actorEmployeeId: reviewerEmployeeId,
         },
         tx
       );

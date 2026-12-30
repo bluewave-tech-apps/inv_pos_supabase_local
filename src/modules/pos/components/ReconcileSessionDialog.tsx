@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -52,6 +53,7 @@ export function ReconcileSessionDialog({
   onClose,
   onConfirmReconcile,
 }: ReconcileSessionDialogProps) {
+  const { t } = useTranslation('pos');
   const [notes, setNotes] = useState('');
 
   useEffect(() => {
@@ -81,11 +83,10 @@ export function ReconcileSessionDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-primary" />
-            Reconcile POS Session #{session?.id}
+            {t('cartOps.reconcileSession.title', { sessionId: session?.id ?? '' })}
           </DialogTitle>
           <DialogDescription>
-            Confirm drawer reconciliation sign-off. Non-zero cash variances enforce separation of
-            duties.
+            {t('cartOps.reconcileSession.description')}
           </DialogDescription>
         </DialogHeader>
 
@@ -93,29 +94,29 @@ export function ReconcileSessionDialog({
           <div className="space-y-4 py-2">
             <div className="rounded-md border border-border bg-muted/30 p-3 text-xs space-y-1.5">
               <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground">Terminal:</span>
+                <span className="text-muted-foreground">{t('cartOps.reconcileSession.terminalLabel')}</span>
                 <span className="font-medium">
                   {session.terminalCode} — {session.terminalName}
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground">Cashier:</span>
+                <span className="text-muted-foreground">{t('cartOps.reconcileSession.cashierLabel')}</span>
                 <span className="font-medium">{session.cashierName || '—'}</span>
               </div>
               <div className="flex justify-between gap-2 pt-1 border-t border-border">
-                <span className="text-muted-foreground">Expected Cash:</span>
+                <span className="text-muted-foreground">{t('cartOps.reconcileSession.expectedCashLabel')}</span>
                 <span className="font-mono font-semibold">
                   ${Number(session.expectedCash).toFixed(2)}
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground">Actual Counted Cash:</span>
+                <span className="text-muted-foreground">{t('cartOps.reconcileSession.actualCashLabel')}</span>
                 <span className="font-mono font-semibold">
                   {session.actualCash !== null ? `$${Number(session.actualCash).toFixed(2)}` : '—'}
                 </span>
               </div>
               <div className="flex justify-between gap-2 pt-1 border-t border-border font-bold">
-                <span>Cash Variance:</span>
+                <span>{t('cartOps.reconcileSession.cashVarianceLabel')}</span>
                 <span className={`font-mono ${varianceColorClass}`}>
                   {session.cashVariance !== null
                     ? `${varianceNum > 0 ? '+' : ''}$${varianceNum.toFixed(2)}`
@@ -128,19 +129,20 @@ export function ReconcileSessionDialog({
               <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
-                  This session has a cash variance. Separation of duties requires a different
-                  manager (not the cashier or closer) to approve and reconcile.
+                  {t('cartOps.reconcileSession.sodNotice')}
                 </span>
               </div>
             )}
 
             <div className="space-y-1.5">
-              <Label htmlFor="reconcile-manager-notes">Manager Sign-Off Notes</Label>
+              <Label htmlFor="reconcile-manager-notes">
+                {t('cartOps.reconcileSession.notesLabel')}
+              </Label>
               <Textarea
                 id="reconcile-manager-notes"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Document variance verification or reconciliation notes..."
+                placeholder={t('cartOps.reconcileSession.notesPlaceholder')}
                 rows={3}
                 maxLength={500}
                 disabled={isSubmitting}
@@ -160,7 +162,7 @@ export function ReconcileSessionDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
-            Cancel
+            {t('cartOps.reconcileSession.cancel')}
           </Button>
           <Button
             disabled={isSubmitting || !session}
@@ -174,8 +176,10 @@ export function ReconcileSessionDialog({
               });
             }}
           >
-            <CheckCircle2 className="mr-1.5 h-4 w-4" />
-            {isSubmitting ? 'Reconciling...' : 'Confirm Reconciliation'}
+            <CheckCircle2 className="me-1.5 h-4 w-4" />
+            {isSubmitting
+              ? t('cartOps.reconcileSession.reconciling')
+              : t('cartOps.reconcileSession.confirmButton')}
           </Button>
         </DialogFooter>
       </DialogContent>

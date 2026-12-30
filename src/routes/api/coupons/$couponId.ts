@@ -4,11 +4,13 @@ import { jsonError, jsonOk } from '@/modules/promotions/utils/api-response'
 export const Route = createFileRoute('/api/coupons/$couponId')({
   server: {
     handlers: {
-      GET: async ({ params }) => {
+      GET: async ({ params, request }) => {
         try {
-          const { getTenantContext } = await import('@/modules/products/api/tenant-context.server')
+          const { requireAuthorizedPromotionContext } = await import(
+            '@/modules/promotions/utils/promotion-request-guard.server'
+          )
           const { couponLifecycleService } = await import('@/modules/promotions/services/coupon-lifecycle.service')
-          const ctx = await getTenantContext()
+          const ctx = await requireAuthorizedPromotionContext('promotions.coupon.view', request)
           const detail = await couponLifecycleService.getCouponDetail(
             ctx.companyId.toString(),
             params.couponId

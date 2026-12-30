@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   History,
   User,
@@ -22,6 +23,8 @@ export interface StoreAuditHistoryTabProps {
 }
 
 export const StoreAuditHistoryTab: React.FC<StoreAuditHistoryTabProps> = ({ storeId }) => {
+  const { t, i18n } = useTranslation('stores')
+  const isAr = i18n.language?.startsWith('ar')
   const [logs, setLogs] = useState<any[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [expandedLogIds, setExpandedLogIds] = useState<Set<string>>(new Set())
@@ -71,7 +74,7 @@ export const StoreAuditHistoryTab: React.FC<StoreAuditHistoryTabProps> = ({ stor
     return (
       <div className="p-12 text-center text-xs text-zinc-500">
         <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-zinc-400" />
-        Loading immutable security audit records...
+        {t('auditUi.loading')}
       </div>
     )
   }
@@ -82,10 +85,10 @@ export const StoreAuditHistoryTab: React.FC<StoreAuditHistoryTabProps> = ({ stor
         <div>
           <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
             <History className="h-4 w-4 text-purple-600" />
-            Operational & Security Audit Trail
+            {t('audit.title')}
           </h3>
           <p className="text-xs text-zinc-500">
-            Immutable log of store profile mutations, warehouse links, default source promotions, and status changes.
+            {t('auditUi.subtitle')}
           </p>
         </div>
 
@@ -96,8 +99,8 @@ export const StoreAuditHistoryTab: React.FC<StoreAuditHistoryTabProps> = ({ stor
           disabled={isLoading}
           className="h-8 text-xs"
         >
-          <RefreshCw className={`h-3.5 w-3.5 mr-1 ${isLoading ? 'animate-spin' : ''}`} />
-          Refresh Audit Trail
+          <RefreshCw className={`h-3.5 w-3.5 me-1 ${isLoading ? 'animate-spin' : ''}`} />
+          {t('audit.refresh')}
         </Button>
       </div>
 
@@ -105,10 +108,10 @@ export const StoreAuditHistoryTab: React.FC<StoreAuditHistoryTabProps> = ({ stor
         <div className="p-12 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl bg-zinc-50/50 dark:bg-zinc-900/50">
           <History className="h-8 w-8 text-zinc-400 mx-auto mb-2" />
           <h4 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
-            No Audit Logs Recorded
+            {t('auditUi.emptyTitle')}
           </h4>
           <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
-            Mutations and administrative actions performed on this store will appear here with full traceability.
+            {t('auditUi.emptySubtitle')}
           </p>
         </div>
       ) : (
@@ -133,7 +136,7 @@ export const StoreAuditHistoryTab: React.FC<StoreAuditHistoryTabProps> = ({ stor
                     </span>
 
                     <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                      {log.reason || 'Operational adjustment'}
+                      {log.reason || t('auditUi.defaultReason')}
                     </span>
                   </div>
 
@@ -143,13 +146,13 @@ export const StoreAuditHistoryTab: React.FC<StoreAuditHistoryTabProps> = ({ stor
                       <span>
                         {log.actorEmployee
                           ? `${log.actorEmployee.firstName} ${log.actorEmployee.lastName}`
-                          : 'System / Automated'}
+                          : t('auditUi.systemActor')}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-1">
                       <Clock className="h-3.5 w-3.5 text-zinc-400" />
-                      <span>{new Date(log.createdAt).toLocaleString()}</span>
+                      <span>{new Date(log.createdAt).toLocaleString(isAr ? 'ar-EG' : 'en-US')}</span>
                     </div>
 
                     {hasPayload && (
@@ -160,12 +163,12 @@ export const StoreAuditHistoryTab: React.FC<StoreAuditHistoryTabProps> = ({ stor
                         {isExpanded ? (
                           <>
                             <ChevronDown className="h-3.5 w-3.5" />
-                            Hide Diff
+                            {t('audit.hideDiff')}
                           </>
                         ) : (
                           <>
-                            <ChevronRight className="h-3.5 w-3.5" />
-                            View Diff
+                            <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                            {t('audit.viewDiff')}
                           </>
                         )}
                       </button>
@@ -179,7 +182,7 @@ export const StoreAuditHistoryTab: React.FC<StoreAuditHistoryTabProps> = ({ stor
                     {log.oldValues && (
                       <div className="bg-zinc-50 dark:bg-zinc-800/60 rounded-lg p-3">
                         <span className="font-semibold text-[11px] text-zinc-500 uppercase tracking-wider block mb-1">
-                          Previous State (Old)
+                          {t('auditUi.previousState')}
                         </span>
                         <pre className="text-[10px] font-mono text-zinc-700 dark:text-zinc-300 overflow-x-auto">
                           {JSON.stringify(log.oldValues, null, 2)}
@@ -190,7 +193,7 @@ export const StoreAuditHistoryTab: React.FC<StoreAuditHistoryTabProps> = ({ stor
                     {log.newValues && (
                       <div className="bg-purple-50/50 dark:bg-purple-950/20 rounded-lg p-3 border border-purple-100 dark:border-purple-900/40">
                         <span className="font-semibold text-[11px] text-purple-700 dark:text-purple-300 uppercase tracking-wider block mb-1">
-                          Updated State (New)
+                          {t('auditUi.updatedState')}
                         </span>
                         <pre className="text-[10px] font-mono text-purple-900 dark:text-purple-200 overflow-x-auto">
                           {JSON.stringify(log.newValues, null, 2)}

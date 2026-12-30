@@ -18,7 +18,7 @@ export function SalesChannelStatusBadge({ status }: { status: SalesChannelStatus
       variant="outline"
       className={STATUS_STYLE[status] ?? STATUS_STYLE.DRAFT}
     >
-      {t(`status.${status}`, { defaultValue: status })}
+      {t(`statuses.${status}`, { defaultValue: status })}
     </Badge>
   )
 }

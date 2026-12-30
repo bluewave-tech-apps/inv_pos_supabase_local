@@ -48,27 +48,29 @@ export class FulfillmentSettingsService {
     const branchIdBig = branchId ? BigInt(branchId) : null;
     const warehouseIdBig = warehouseId ? BigInt(warehouseId) : null;
 
-    // 1. Warehouse level
-    if (warehouseIdBig) {
-      const whConfig = await prisma.fulfillmentConfiguration.findFirst({
-        where: { companyId: companyIdBig, warehouseId: warehouseIdBig },
-      });
-      if (whConfig) return whConfig;
-    }
+    if (typeof prisma.fulfillmentConfiguration?.findFirst === 'function') {
+      // 1. Warehouse level
+      if (warehouseIdBig) {
+        const whConfig = await prisma.fulfillmentConfiguration.findFirst({
+          where: { companyId: companyIdBig, warehouseId: warehouseIdBig },
+        });
+        if (whConfig) return whConfig;
+      }
 
-    // 2. Branch level
-    if (branchIdBig) {
-      const branchConfig = await prisma.fulfillmentConfiguration.findFirst({
-        where: { companyId: companyIdBig, branchId: branchIdBig, warehouseId: null },
-      });
-      if (branchConfig) return branchConfig;
-    }
+      // 2. Branch level
+      if (branchIdBig) {
+        const branchConfig = await prisma.fulfillmentConfiguration.findFirst({
+          where: { companyId: companyIdBig, branchId: branchIdBig, warehouseId: null },
+        });
+        if (branchConfig) return branchConfig;
+      }
 
-    // 3. Company level
-    const companyConfig = await prisma.fulfillmentConfiguration.findFirst({
-      where: { companyId: companyIdBig, branchId: null, warehouseId: null },
-    });
-    if (companyConfig) return companyConfig;
+      // 3. Company level
+      const companyConfig = await prisma.fulfillmentConfiguration.findFirst({
+        where: { companyId: companyIdBig, branchId: null, warehouseId: null },
+      });
+      if (companyConfig) return companyConfig;
+    }
 
     // 4. In-memory defaults if no configuration exists yet
     return {
